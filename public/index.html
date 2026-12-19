@@ -32,7 +32,7 @@
     body { padding-bottom: calc(var(--dock-h) + 20px + env(safe-area-inset-bottom, 0px)); }
     body.has-bar { padding-bottom: calc(var(--dock-h) + 74px + env(safe-area-inset-bottom, 0px)); }
     body.has-both { padding-bottom: calc(var(--dock-h) + 124px + env(safe-area-inset-bottom, 0px)); }
-    body.in-thread { background: var(--chat-bg); padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+    body.in-thread { background: var(--chat-bg); padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
     body.in-profile { background: var(--bg); padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
     body.privacy-blur .wrap, body.privacy-blur .hdr, body.privacy-blur .radio-bar, body.privacy-blur .composer { filter: blur(16px) brightness(0.65); }
     body.no-copy .bubble, body.no-copy .chat-box { user-select: none; -webkit-user-select: none; }
@@ -66,11 +66,14 @@
     .row-item:last-child { border-bottom: none; }
     .row-item:hover { background: var(--surface-2); }
     .avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); color: var(--accent); font-weight: 800; font-size: 17px; display: grid; place-items: center; flex-shrink: 0; }
+    .chat-meta-col { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+    .chat-preview { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
     .muted { color: var(--muted); font-size: 12.5px; }
     .pill { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; font-size: 11.5px; font-weight: 800; }
     .pill.ok { background: rgba(39,179,118,0.14); color: #36b37e; border-color: rgba(39,179,118,0.34); }
     .pill.live { background: rgba(217,75,75,0.16); color: #e06666; border-color: rgba(217,75,75,0.38); }
     .badge-cnt { position: absolute; top: 3px; inset-inline-end: 10px; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px; background: #d9534f; color: #fff; font-size: 10px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; }
+    .row-cnt { position: static; background: var(--ok); }
 
     .inp, select { width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 14px; padding: 11px 13px; font-family: var(--font); font-size: 14.5px; outline: none; }
     .btn { border: none; border-radius: 12px; padding: 9px 13px; font-weight: 800; font-family: var(--font); font-size: 13px; cursor: pointer; touch-action: manipulation; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
@@ -79,7 +82,6 @@
     .btn.ok { background: linear-gradient(145deg, #34d38b, #198754); color: #08150f; }
     .btn.danger { background: linear-gradient(145deg, #e45c5c, #b32b2b); color: #fff; }
     .btn.mini { padding: 6px 11px; font-size: 12px; border-radius: 10px; }
-    .btn.compact-dial { padding: 5px 9px; font-size: 11.5px; border-radius: 10px; }
     .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     @media (max-width: 520px) { .grid2.stack-sm { grid-template-columns: 1fr; } }
     .plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
@@ -118,7 +120,9 @@
     .wa-call-pill button { border: none; background: transparent; color: var(--text); padding: 7px 11px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
     .wa-call-pill button + button { border-inline-start: 1px solid var(--border); }
 
-    .chat-box { position: relative; background: var(--chat-bg); padding: 12px 4px 16px; min-height: calc(100dvh - 150px); display: flex; flex-direction: column; gap: 7px; overflow: hidden; }
+    .thread-search { display: none; gap: 6px; margin-bottom: 6px; }
+    .thread-search.open { display: flex; }
+    .chat-box { position: relative; background: var(--chat-bg); padding: 12px 4px 16px; min-height: calc(100dvh - 155px); display: flex; flex-direction: column; gap: 7px; overflow: hidden; }
     .chat-box::before { content: ""; position: fixed; inset: 58px 0 64px 0; pointer-events: none; z-index: 0; opacity: 0; transition: opacity .22s ease; }
     body.in-thread.bg-arabesque .chat-box::before { opacity: 1; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='rgba(214,174,122,0.085)' stroke-width='1.1'%3E%3Cpath d='M48 8 L60 36 L88 48 L60 60 L48 88 L36 60 L8 48 L36 36 Z'/%3E%3Ccircle cx='48' cy='48' r='11'/%3E%3Ccircle cx='0' cy='0' r='8'/%3E%3Ccircle cx='96' cy='0' r='8'/%3E%3Ccircle cx='0' cy='96' r='8'/%3E%3Ccircle cx='96' cy='96' r='8'/%3E%3C/g%3E%3C/svg%3E"); background-size: 96px 96px; }
     body.light.in-thread.bg-arabesque .chat-box::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='rgba(122,88,48,0.095)' stroke-width='1.1'%3E%3Cpath d='M48 8 L60 36 L88 48 L60 60 L48 88 L36 60 L8 48 L36 36 Z'/%3E%3Ccircle cx='48' cy='48' r='11'/%3E%3Ccircle cx='0' cy='0' r='8'/%3E%3Ccircle cx='96' cy='0' r='8'/%3E%3Ccircle cx='0' cy='96' r='8'/%3E%3Ccircle cx='96' cy='96' r='8'/%3E%3C/g%3E%3C/svg%3E"); }
@@ -128,7 +132,7 @@
     .msg { width: fit-content; max-width: 84%; display: flex; flex-direction: column; }
     .msg.out { align-self: flex-start; }
     .msg.in { align-self: flex-end; }
-    .bubble { position: relative; display: inline-flex; flex-direction: column; gap: 3px; min-width: 78px; max-width: 100%; padding: 7px 11px 6px; border-radius: 16px; font-size: 14.8px; line-height: 1.48; white-space: pre-wrap; word-break: break-word; box-shadow: var(--bubble-shadow); cursor: pointer; }
+    .bubble { position: relative; display: inline-flex; flex-direction: column; gap: 3px; min-width: 82px; max-width: 100%; padding: 7px 11px 6px; border-radius: 16px; font-size: 14.8px; line-height: 1.48; white-space: pre-wrap; word-break: break-word; box-shadow: var(--bubble-shadow); cursor: pointer; }
     .msg.out .bubble { background: var(--wa-out); border: 1px solid var(--wa-out-border); border-start-start-radius: 5px; }
     .msg.in .bubble { background: var(--wa-in); border: 1px solid var(--wa-in-border); border-start-end-radius: 5px; }
     .profile-hero { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px 16px 16px; text-align: center; }
@@ -137,7 +141,8 @@
     .profile-act-btn { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 11px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--accent); font-family: var(--font); font-size: 11.5px; font-weight: 800; cursor: pointer; }
     .reply-quote { background: rgba(0,0,0,0.08); border-inline-start: 3px solid var(--accent); border-radius: 7px; padding: 4px 8px; margin-bottom: 3px; font-size: 11.5px; opacity: 0.9; }
     .reply-banner { max-width: 900px; margin: 0 auto 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--surface-2); border-inline-start: 3px solid var(--accent); border-radius: 10px; padding: 6px 10px; font-size: 12.5px; }
-    .msg-sheet { position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px) + var(--kb-offset)); z-index: 105; max-width: 420px; margin: 0 auto; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 8px; display: none; flex-direction: column; gap: 4px; box-shadow: 0 10px 28px rgba(0,0,0,0.4); }
+    .reactions { display: inline-flex; gap: 4px; margin-top: 2px; font-size: 12px; }
+    .msg-sheet { position: fixed; left: 12px; right: 12px; bottom: calc(82px + env(safe-area-inset-bottom, 0px) + var(--kb-offset)); z-index: 105; max-width: 420px; margin: 0 auto; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 8px; display: none; flex-direction: column; gap: 5px; box-shadow: 0 10px 28px rgba(0,0,0,0.4); }
     .msg-sheet.open { display: flex; }
 
     .vn-box { display: flex; align-items: center; gap: 9px; min-width: 210px; max-width: 270px; }
@@ -156,6 +161,7 @@
     .call-card-btn { width: 100%; border: 1px solid var(--border); border-radius: 999px; background: rgba(127,127,127,0.08); color: var(--text); padding: 5px 10px; font-family: var(--font); font-size: 12px; font-weight: 800; cursor: pointer; }
     .msg-meta { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 10.5px; color: var(--bubble-meta); margin-top: 2px; align-self: flex-end; }
     .tick-ok { color: #3f9ed6; font-weight: 900; }
+    .tick-q { color: var(--accent); font-weight: 800; }
     .media-img { max-width: 230px; max-height: 230px; border-radius: 10px; margin-top: 2px; display: block; }
     .media-vid { max-width: 250px; max-height: 230px; border-radius: 10px; margin-top: 2px; display: block; background: #000; }
     .file-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 3px; padding: 6px 9px; border-radius: 8px; background: rgba(127,127,127,0.12); color: inherit; text-decoration: none; font-size: 12.5px; font-weight: 700; }
@@ -262,7 +268,13 @@
   <main class="wrap" id="view"></main>
 
   <div class="msg-sheet" id="msgSheet">
+    <div class="row" style="justify-content:center;padding:4px;">
+      <button type="button" class="btn sec mini" data-react="👍">👍</button>
+      <button type="button" class="btn sec mini" data-react="❤️">❤️</button>
+      <button type="button" class="btn sec mini" data-react="😂">😂</button>
+    </div>
     <button type="button" class="btn sec mini" data-action="msg-sheet-reply">↩ رد على الرسالة</button>
+    <button type="button" class="btn sec mini" data-action="msg-sheet-edit">✏️ تعديل الرسالة</button>
     <button type="button" class="btn sec mini" data-action="msg-sheet-copy">📋 نسخ النص</button>
     <button type="button" class="btn danger mini" data-action="msg-sheet-delete">🗑 حذف الرسالة</button>
   </div>
@@ -418,9 +430,10 @@
       "use strict";
       const STORE_KEY = "sanad_global_unified_v102_master";
       const LEGACY_KEYS = [
-        "sanad_global_unified_v101_clean", "sanad_global_unified_v100_merged",
+        "sanad_meta_v1", "sanad_global_unified_v101_clean", "sanad_global_unified_v100_merged",
         "sanad_global_unified_v99_merged", "sanad_global_unified_v98_smart_contacts_calls",
-        "sanad_global_unified_v97_bg_pattern", "sanad_global_unified_v96_wa_clean"
+        "sanad_global_unified_v97_bg_pattern", "sanad_global_unified_v96_wa_clean",
+        "sanad_global_unified_v95_comfort", "sanad_global_unified_v94_8digit", "sanad_global_unified_v93_wa"
       ];
       const API_BASES = ["", "https://my-server-t0s5.onrender.com"];
       const ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
@@ -456,8 +469,8 @@
         ar: {
           sub: "منظومة الاتصالات والذكاء", notActive: "غير مفعّل", accountBtn: "حسابي",
           chats: "الدردشات", contacts: "الجهات", calls: "المكالمات", radio: "الراديو", ai: "سند AI", settings: "الإعدادات",
-          all: "الكل", personal: "شخصية", groups: "مجموعات", rooms: "غرف", noChats: "لا توجد محادثات بعد",
-          writeMsg: "رسالة", searchPh: "بحث في المحادثات أو الأسماء...",
+          all: "الكل", personal: "شخصية", groups: "مجموعات", rooms: "غرف", archived: "الأرشيف", noChats: "لا توجد محادثات بعد",
+          writeMsg: "رسالة", searchPh: "بحث في المحادثات أو الأسماء...", threadSearchPh: "بحث داخل المحادثة...",
           root: "الفهرس", backIndex: "رجوع للفهرس",
           grpIdentity: "الهوية والأرقام", grpSecurity: "الأمان والمحادثات", grpSystem: "النظام والاتصال", grpSupport: "خدمة العملاء ومختبر الاختبار",
           account: "حسابي", cards: "البطائق والاشتراكات", ttl: "رسائل المؤقت", privacy: "الخصوصية والأمان",
@@ -501,8 +514,8 @@
         en: {
           sub: "Communications & AI Suite", notActive: "Inactive", accountBtn: "Account",
           chats: "Chats", contacts: "Contacts", calls: "Calls", radio: "Radio", ai: "Sanad AI", settings: "Settings",
-          all: "All", personal: "Direct", groups: "Groups", rooms: "Rooms", noChats: "No conversations yet",
-          writeMsg: "Message", searchPh: "Search chats or names...",
+          all: "All", personal: "Direct", groups: "Groups", rooms: "Rooms", archived: "Archived", noChats: "No conversations yet",
+          writeMsg: "Message", searchPh: "Search chats or names...", threadSearchPh: "Search in chat...",
           root: "Index", backIndex: "Back to Index",
           grpIdentity: "Identity & Numbers", grpSecurity: "Security & Chats", grpSystem: "System & Network", grpSupport: "Customer Care & Lab",
           account: "My Account", cards: "Cards & Subscriptions", ttl: "Disappearing Messages", privacy: "Privacy & Security",
@@ -526,7 +539,8 @@
           supportTitle: "Support & Sanad Central", supportDesc: "Sanad team is ready to assist.",
           chatSupport: "Chat with Support", callCentral: "Call Sanad Central", sendTicket: "Send Quick Ticket",
           ticketPh: "Briefly describe your issue...", serverStatus: "Server Status",
-          recordVoiceNote: "Record voice note", genTestVn: "🎙 Generate Test VN", simIncomingCall: "📞 Simulate Incoming Call", simTestNotif: "🔔 Test Notification",
+          recordVoiceNote: "Record voice note",
+          genTestVn: "🎙 Generate Test VN", simIncomingCall: "📞 Simulate Incoming Call", simTestNotif: "🔔 Test Notification",
           faq1q: "Account vs Cards?", faq1a: "Account manages identity; Cards issues numbers and vouchers.",
           faq2q: "Quick activation?", faq2a: "Request OTP then verify.", faq3q: "How to secure chats?", faq3a: "Enable E2EE, PIN, and blur on leave.",
           audioCall: "Call", videoCall: "Video", clear: "Clear", accept: "Accept", reject: "Reject",
@@ -554,14 +568,15 @@
 
       const S = {
         tab: "chats", setBranch: "root", chatView: "list", chatFilter: "all",
-        search: "", peerNum: "", replyTo: null, selectedMsgId: "",
+        search: "", threadSearch: "", threadSearchOpen: false, peerNum: "", replyTo: null, editingId: "", selectedMsgId: "",
         callTarget: SUPPORT_CODE, callScope: "personal", dial: "88", dialPopOpen: false,
-        wsOn: false, myNum: "", myNumbers: [], issuedRegistry: [], selectedPlanId: "vip10",
+        wsOn: false, lastSyncTs: 0, myNum: "", myNumbers: [], issuedRegistry: [], plan: "", selectedPlanId: "vip10",
         cardForm: { fullName: "", country: "اليمن", contact: "" },
         lastIssuedCard: null, redeemInput: "", ticketDraft: "",
         e2eNext: true, viewOnceNext: false, silentDispatch: false,
         recording: false, recSec: 0, recPreviewUrl: "", recPreviewDur: "", recPreviewPlaying: false,
         aiListening: false, pinCode: "", lockedPeers: {}, unlockedPeers: {},
+        archivedByPeer: {}, pinnedByPeer: {},
         themeMode: "auto", theme: "dark", chatBgPattern: "arabesque", fontSize: 15, language: "ar",
         profile: { fullName: "", country: "اليمن", email: "", phone: "", socialHandle: "", channel: "email", otpSent: "", otpInput: "", otpDelivery: "", verified: false, securityMode: "general" },
         presenceMode: "online",
@@ -651,7 +666,7 @@
       function closeMsgSheet() { S.selectedMsgId = ""; document.getElementById("msgSheet")?.classList.remove("open"); }
       function askConfirm(title, body, cb) { confirmCb = cb; document.getElementById("confirmTitle").textContent = title; document.getElementById("confirmBody").textContent = body; document.getElementById("confirmModal").classList.add("open"); }
       function closeConfirm(run = false) { document.getElementById("confirmModal").classList.remove("open"); const fn = confirmCb; confirmCb = null; if (run && typeof fn === "function") fn(); }
-      function getTotalUnread() { return Object.values(S.unreadByPeer || {}).reduce((a, b) => a + Number(b || 0), 0); }
+      function getTotalUnread() { return Object.entries(S.unreadByPeer || {}).reduce((a, [k, b]) => S.archivedByPeer?.[k] ? a : a + Number(b || 0), 0); }
       function syncAppBadge() {
         const t = getTotalUnread();
         document.title = t > 0 ? `(${t}) Sanad` : "Sanad | سَنَد العالمي";
@@ -682,16 +697,21 @@
       function pruneExpiredMessages() { const now = Date.now(), b = S.messages.length; S.messages = S.messages.filter(m => !m.expiresAt || m.expiresAt > now); if (S.messages.length !== b) save(); }
       function buildSnapshot() {
         return {
-          myNum: S.myNum, myNumbers: S.myNumbers, issuedRegistry: S.issuedRegistry, selectedPlanId: S.selectedPlanId,
+          myNum: S.myNum, myNumbers: S.myNumbers, issuedRegistry: S.issuedRegistry, plan: S.plan || S.selectedPlanId, selectedPlanId: S.selectedPlanId,
           cardForm: S.cardForm, lastIssuedCard: S.lastIssuedCard, presenceMode: S.presenceMode, pinCode: S.pinCode,
-          lockedPeers: S.lockedPeers, themeMode: S.themeMode, theme: S.theme, chatBgPattern: S.chatBgPattern, fontSize: S.fontSize, language: S.language,
+          lockedPeers: S.lockedPeers, archivedByPeer: S.archivedByPeer, pinnedByPeer: S.pinnedByPeer, lastSyncTs: S.lastSyncTs,
+          themeMode: S.themeMode, theme: S.theme, chatBgPattern: S.chatBgPattern, fontSize: S.fontSize, language: S.language,
           profile: S.profile, priv: S.priv, notif: S.notif, lowBw: S.lowBw, disappearByPeer: S.disappearByPeer, unreadByPeer: S.unreadByPeer,
-          contacts: S.contacts, groups: S.groups, rooms: S.rooms, messages: S.messages.slice(-400), callLogs: S.callLogs.slice(-120),
-          pendingQueue: S.pendingQueue.slice(-120), aiMsgs: S.aiMsgs.slice(-60), callTarget: S.callTarget,
+          contacts: S.contacts, groups: S.groups, rooms: S.rooms, messages: S.messages.slice(-600), callLogs: S.callLogs.slice(-150),
+          pendingQueue: S.pendingQueue.slice(-200), aiMsgs: S.aiMsgs.slice(-60), callTarget: S.callTarget,
           radio: { station: S.radio.station, sources: S.radio.sources, activeSrc: S.radio.activeSrc, liveAnchor: S.radio.liveAnchor }
         };
       }
-      function save() { const snap = buildSnapshot(); try { localStorage.setItem(STORE_KEY, JSON.stringify(snap)); } catch (_) {} saveIdbSnapshot(snap); }
+      function save() {
+        const snap = buildSnapshot();
+        try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...snap, messages: snap.messages.slice(-150) })); } catch (_) {}
+        saveIdbSnapshot(snap);
+      }
       function applyLang() {
         const meta = LANGUAGES.find(x => x.code === S.language) || LANGUAGES[0];
         document.documentElement.lang = meta.code; document.documentElement.dir = meta.dir;
@@ -715,19 +735,25 @@
       }
       async function load() {
         try {
-          let raw = localStorage.getItem(STORE_KEY);
-          if (!raw) for (const k of LEGACY_KEYS) { const v = localStorage.getItem(k); if (v) { raw = v; break; } }
-          let d = raw ? JSON.parse(raw) : null;
-          if (!d) d = await loadIdbSnapshot();
+          let d = await loadIdbSnapshot();
+          if (!d) {
+            let raw = localStorage.getItem(STORE_KEY);
+            if (!raw) for (const k of LEGACY_KEYS) { const v = localStorage.getItem(k); if (v) { raw = v; break; } }
+            d = raw ? JSON.parse(raw) : null;
+          }
           if (d) {
             Object.assign(S, d);
             S.profile = { ...S.profile, ...(d.profile || {}) }; S.cardForm = { ...S.cardForm, ...(d.cardForm || {}) };
             S.priv = { ...S.priv, ...(d.priv || {}) }; S.notif = { ...S.notif, ...(d.notif || {}) }; S.lowBw = { ...S.lowBw, ...(d.lowBw || {}) };
             if (!d.themeMode && d.theme) S.themeMode = d.theme;
-            S.unlockedPeers = {}; S.typingByPeer = {}; S.replyTo = null; S.selectedMsgId = ""; S.recording = false; S.recPreviewUrl = ""; S.recPreviewPlaying = false;
+            if (!S.selectedPlanId && d.plan) S.selectedPlanId = d.plan;
+            S.unlockedPeers = {}; S.typingByPeer = {}; S.replyTo = null; S.editingId = ""; S.selectedMsgId = ""; S.recording = false; S.recPreviewUrl = ""; S.recPreviewPlaying = false;
             if (d.radio) S.radio = { ...S.radio, ...d.radio, playing: false, status: "READY" };
           }
         } catch (_) {}
+        if (!Array.isArray(S.messages)) S.messages = [];
+        if (!Array.isArray(S.contacts)) S.contacts = [];
+        if (!Array.isArray(S.groups)) S.groups = [];
         if (S.myNum) S.myNum = normalize88(S.myNum);
         S.myNumbers = (Array.isArray(S.myNumbers) ? S.myNumbers : []).map(n => ({ ...n, code: normalize88(n.code) })).filter(n => valid88(n.code));
         S.issuedRegistry = (Array.isArray(S.issuedRegistry) ? S.issuedRegistry : []).map(normalize88).filter(valid88);
@@ -759,7 +785,7 @@
       function registerOwnedNumber(code, planId = S.selectedPlanId) {
         const norm = normalize88(code);
         if (!valid88(norm)) return "";
-        S.myNum = norm;
+        S.myNum = norm; S.plan = planId;
         if (!S.issuedRegistry.includes(norm)) S.issuedRegistry.push(norm);
         if (!S.myNumbers.some(x => x.code === norm) && S.myNumbers.length < MAX_NUMBERS) {
           const pl = PLANS.find(x => x.id === planId) || PLANS[0];
@@ -780,21 +806,34 @@
           const res = await apiPost(item.path, item.body, false);
           if (!res) S.pendingQueue.push(item);
           else if (item.path === "/api/messages/send" && item.body?.id) {
-            const m = S.messages.find(x => x.id === item.body.id); if (m) m.status = "✓";
+            const m = S.messages.find(x => x.id === item.body.id); if (m) m.status = "✓✓";
           }
         }
         save(); render();
       }
       async function syncFromServer() {
+        const sinceQuery = S.lastSyncTs ? `&since=${encodeURIComponent(S.lastSyncTs)}` : "";
         const [dir, msgs, calls] = await Promise.all([
           apiGet("/api/contacts/directory"),
-          S.myNum ? apiGet(`/api/messages?threadId=${encodeURIComponent(clean(S.myNum))}`) : Promise.resolve(null),
+          S.myNum ? apiGet(`/api/messages/sync?sanadId=${encodeURIComponent(clean(S.myNum))}${sinceQuery}`).then(r => r || apiGet(`/api/messages?threadId=${encodeURIComponent(clean(S.myNum))}`)) : Promise.resolve(null),
           apiGet("/api/calls")
         ]);
         if (dir?.contacts?.length) {
           for (const sc of dir.contacts) { const c = clean(sc.code); if (!c) continue; if (!S.issuedRegistry.includes(c)) S.issuedRegistry.push(c); const ex = getContact(c); if (ex) { if (sc.name && (!ex.name || ex.name === ex.code)) ex.name = sc.name; } else S.contacts.push({ code: c, name: sc.name || c, role: sc.plan || "", tier: "verified", muted: false, blocked: false, fav: c === SUPPORT_CODE }); }
         }
-        if (msgs?.messages?.length) { const seen = new Set(S.messages.map(m => m.id)); for (const m of msgs.messages) if (m?.id && !seen.has(m.id)) S.messages.push(m); }
+        if (msgs?.messages?.length) {
+          const seen = new Set(S.messages.map(m => m.id));
+          for (const m of msgs.messages) {
+            if (!m?.id) continue;
+            if (seen.has(m.id)) {
+              const ex = S.messages.find(x => x.id === m.id);
+              if (ex && m.text !== undefined) { ex.text = m.text; ex.edited = !!m.edited; ex.reactions = m.reactions || ex.reactions || {}; }
+              continue;
+            }
+            S.messages.push({ ...m, ts: m.ts || Date.now(), reactions: m.reactions || {} });
+            S.lastSyncTs = Math.max(S.lastSyncTs, Number(m.ts || 0));
+          }
+        }
         if (calls?.calls?.length) { const seenC = new Set(S.callLogs.map(x => x.id)); for (const c of calls.calls) if (c?.id && !seenC.has(c.id)) S.callLogs.push(c); }
         save(); render();
       }
@@ -899,7 +938,7 @@
         S.callTarget = peer; S.dialPopOpen = false; document.getElementById("dialPopover").classList.remove("open");
         S.call = { active: true, minimized: false, kind, scope: isGroup ? "group" : "personal", target: peer, statusText: "جاري الاتصال...", muted: false, speaker: true, sec: 0 };
         S.callLogs.unshift({ id: "c_" + Date.now(), peer, kind, scope: S.call.scope, time: nowTime() });
-        if (!isGroup) S.messages.push({ id: "m_call_" + Date.now(), threadId: peer, from: clean(S.myNum), to: peer, kind: "call_event", callKind: kind, text: kind === "video" ? "مكالمة فيديو" : "مكالمة صوتية", time: nowTime(), status: "✓✓" });
+        if (!isGroup) S.messages.push({ id: "m_call_" + Date.now(), threadId: peer, from: clean(S.myNum), to: peer, kind: "call_event", callKind: kind, text: kind === "video" ? "مكالمة فيديو" : "مكالمة صوتية", time: nowTime(), ts: Date.now(), status: "✓✓", reactions: {} });
         save(); render(); renderCallOverlay(); startRinging(false);
         try {
           pc = new RTCPeerConnection({ iceServers: ICE }); remoteStream = new MediaStream();
@@ -968,11 +1007,13 @@
             } else if (p?.type === "read_receipt" && p.id && S.priv.readReceipts) {
               const m = S.messages.find(x => x.id === p.id); if (m) { m.status = "👁"; save(); render(); }
             } else if (p?.type === "new_message" && p.message?.id && !S.messages.some(m => m.id === p.message.id)) {
-              const m = p.message, sender = normPeer(m.from); if (getContact(sender)?.blocked) return;
+              const m = { ...p.message, ts: p.message.ts || Date.now(), reactions: p.message.reactions || {} }, sender = normPeer(m.from);
+              if (getContact(sender)?.blocked) return;
               if (m.enc && peerSharedKeys.has(sender)) { const dec = await decryptCipherForPeer(sender, m.enc); if (dec !== null) { m.text = dec; m.encrypted = true; } }
               const ttl = Number(S.disappearByPeer[sender] || 0);
               if (ttl > 0 && !m.expiresAt) m.expiresAt = Date.now() + ttl * 1000;
-              S.messages.push(m);
+              S.messages.push(m); S.lastSyncTs = Math.max(S.lastSyncTs, Number(m.ts || 0));
+              if (S.archivedByPeer[sender]) delete S.archivedByPeer[sender];
               const viewing = (S.tab === "chats" && S.chatView === "thread" && normPeer(S.peerNum) === sender);
               if (viewing && S.priv.readReceipts && !m.viewOnce) sendWs({ type: "read_receipt", id: m.id, to: sender, from: clean(S.myNum) });
               else if (!viewing && sender !== clean(S.myNum)) {
@@ -993,14 +1034,28 @@
       async function sendPayload({ text = "", audioUrl = "", audioDur = "", mediaName = "", mediaUrl = "", mediaType = "", kind = "text", folderEntries = [] }) {
         if (!S.myNum) { S.tab = "settings"; S.setBranch = "account"; render(); return toast(tr("pendingOtp")); }
         const to = normPeer(S.peerNum || SUPPORT_CODE); if (!to || getContact(to)?.blocked) return toast(tr("blockedPeer"));
+        if (S.editingId && kind === "text" && text) {
+          const target = S.messages.find(m => m.id === S.editingId);
+          if (target) {
+            target.text = text; target.edited = true; S.editingId = "";
+            save(); render();
+            apiPost("/api/messages/edit", { id: target.id, text: target.text }, true);
+            toast("تم تعديل الرسالة");
+            return;
+          }
+          S.editingId = "";
+        }
         const isDirect = !to.startsWith("grp-") && !to.startsWith("chn-") && !to.startsWith("ROOM-");
         let enc = null;
         if (S.priv.e2eMessages && S.e2eNext && isDirect && text) { const pubKey = await exportPublicJwk(); if (pubKey) sendWs({ type: "key_exchange", from: clean(S.myNum), to, pubKey }); enc = await encryptTextForPeer(to, text); }
         const ttl = Number(S.disappearByPeer[to] || 0);
         const replySnap = S.replyTo ? { id: S.replyTo.id, text: S.replyTo.text, from: S.replyTo.from } : null; S.replyTo = null;
         const msgId = "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-        const wireMsg = { id: msgId, threadId: to, from: clean(S.myNum), to, kind, text: enc ? "" : text, enc, encrypted: !!enc, replyTo: replySnap, audioUrl, audioDur, mediaName, mediaUrl, mediaType, folderEntries, viewOnce: !!S.viewOnceNext, openedOnce: false, silent: !!S.silentDispatch, status: "⏳", ttlSec: ttl, expiresAt: ttl > 0 ? Date.now() + ttl * 1000 : 0, time: nowTime() };
-        S.viewOnceNext = false; S.messages.push({ ...wireMsg, text }); save(); render(true);
+        const ts = Date.now();
+        const wireMsg = { id: msgId, threadId: to, from: clean(S.myNum), to, kind, text: enc ? "" : text, enc, encrypted: !!enc, replyTo: replySnap, reactions: {}, audioUrl, audioDur, mediaName, mediaUrl, mediaType, folderEntries, viewOnce: !!S.viewOnceNext, openedOnce: false, silent: !!S.silentDispatch, status: "⏳", ttlSec: ttl, expiresAt: ttl > 0 ? ts + ttl * 1000 : 0, time: nowTime(), ts };
+        S.viewOnceNext = false; S.lastSyncTs = Math.max(S.lastSyncTs, ts);
+        if (S.archivedByPeer[to]) delete S.archivedByPeer[to];
+        S.messages.push({ ...wireMsg, text }); save(); render(true);
         sendWs({ type: "new_message", message: wireMsg });
         const res = await apiPost("/api/messages/send", wireMsg, true);
         if (res?.ok) { const m = S.messages.find(x => x.id === msgId); if (m) m.status = res.delivered ? "✓✓" : "✓"; save(); render(); }
@@ -1135,7 +1190,7 @@
           if (b === "notifications") { const nf = S.notif, r = (k,t) => `<div class="row-item" data-notif="${k}"><strong>${t}</strong><div class="switch ${nf[k]?"on":""}"></div></div>`; return back + `<div class="card"><div class="pad"><button type="button" class="btn pri" data-action="enable-notif">🔔 ${tr("notifications")}</button></div>${r("chats",tr("chats"))}${r("groups",tr("groups"))}${r("sound","🔊")}${r("vibrate","📳")}</div>`; }
           if (b === "lowbw") return back + `<div class="card"><div class="row-item" data-lowbw="mobile"><strong>Mobile Data</strong><div class="switch ${S.lowBw.mobile?"on":""}"></div></div><div class="row-item" data-lowbw="wifi"><strong>Wi-Fi</strong><div class="switch ${S.lowBw.wifi?"on":""}"></div></div></div>`;
           if (b === "appearance") return back + `<div class="card"><div class="pad"><div class="row"><button type="button" class="btn ${S.themeMode==="auto"?"pri":"sec"} mini" data-theme-mode="auto">${tr("themeAuto")}</button><button type="button" class="btn ${S.themeMode==="dark"?"pri":"sec"} mini" data-theme-mode="dark">${tr("themeDark")}</button><button type="button" class="btn ${S.themeMode==="light"?"pri":"sec"} mini" data-theme-mode="light">${tr("themeLight")}</button></div><label class="muted">خلفية شاشة الدردشة</label><div class="row"><button type="button" class="btn ${S.chatBgPattern==="arabesque"?"pri":"sec"} mini" data-bg-pattern="arabesque">${tr("bgArabesque")}</button><button type="button" class="btn ${S.chatBgPattern==="dots"?"pri":"sec"} mini" data-bg-pattern="dots">${tr("bgDots")}</button><button type="button" class="btn ${S.chatBgPattern==="none"?"pri":"sec"} mini" data-bg-pattern="none">${tr("bgNone")}</button></div><select data-bind="language">${LANGUAGES.map(l => `<option value="${l.code}" ${S.language===l.code?"selected":""}>${l.name}</option>`).join("")}</select><input type="range" min="13" max="20" value="${S.fontSize}" data-bind="fontSize" /></div></div>`;
-          return back + `<div class="card"><div class="pad"><div class="muted">الرسائل: ${S.messages.length} · المكالمات: ${S.callLogs.length} · المعلّقة: ${S.pendingQueue.length}</div><div class="row"><button type="button" class="btn sec" data-action="prune-now">TTL</button><button type="button" class="btn pri" data-action="check-update">${tr("updateNow")}</button><button type="button" class="btn danger" data-action="ask-reset">إعادة ضبط المصنع</button></div></div></div>`;
+          return back + `<div class="card"><div class="pad"><div class="muted">الرسائل: ${S.messages.length} · المكالمات: ${S.callLogs.length} · المعلّقة: ${S.pendingQueue.length}</div><div class="row"><button type="button" class="btn sec" data-action="sync-now">مزامنة</button><button type="button" class="btn sec" data-action="prune-now">TTL</button><button type="button" class="btn pri" data-action="check-update">${tr("updateNow")}</button><button type="button" class="btn danger" data-action="ask-reset">إعادة ضبط المصنع</button></div></div></div>`;
         }
         const groups = [
           { title: tr("grpIdentity"), items: [["account", tr("account"), `${S.myNumbers.length}/${MAX_NUMBERS}`],["cards", tr("cards"), "$1–$10"]] },
@@ -1148,6 +1203,7 @@
 
       function renderMessageBubble(m) {
         const isOut = clean(m.from) === clean(S.myNum), src = safeUrl(m.mediaUrl), audSrc = safeUrl(m.audioUrl);
+        const reactText = Object.entries(m.reactions || {}).filter(([,v]) => v).map(([k,v]) => `${k} ${v}`).join(" ");
         let bodyHtml = "";
         if (m.viewOnce && !isOut && m.openedOnce) bodyHtml = `<div class="vo-locked-card">🔒 1x</div>`;
         else if (m.viewOnce && !isOut && !m.openedOnce) bodyHtml = `<button type="button" class="btn pri mini" data-open-vo="${esc(m.id)}">👁 1x</button>`;
@@ -1162,7 +1218,7 @@
           const isVid = src && (String(m.mediaType||"").startsWith("video/") || /\.(mp4|webm|mov)(\?|$)/i.test(src));
           bodyHtml = `${m.replyTo?`<div class="reply-quote">${esc(m.replyTo.text||"")}</div>`:""}${m.text?`<span>${m.encrypted?"🔒 ":""}${esc(m.text)}</span>`:""}${isImg?`<img class="media-img" src="${esc(src)}" alt="" loading="lazy" />`:""}${isVid?`<video class="media-vid" src="${esc(src)}" controls playsinline></video>`:""}${Array.isArray(m.folderEntries)&&m.folderEntries.length?`<div class="muted" style="margin-top:3px;">📁 ${m.folderEntries.length}</div>`:""}${(src&&!isImg&&!isVid)?`<a class="file-link" href="${esc(src)}" download="${esc(m.mediaName||"file")}">📎 ${esc(m.mediaName||"file")}</a>`:""}`;
         }
-        return `<div class="msg ${isOut?"out":"in"}"><div class="bubble" data-msg-menu="${esc(m.id)}">${bodyHtml}<span class="msg-meta"><span class="ltr">${esc(m.time||"")}</span>${m.viewOnce?`<span>·1x</span>`:""}${isOut?`<span class="tick-ok">${esc(m.status||"")}</span>`:""}</span></div></div>`;
+        return `<div class="msg ${isOut?"out":"in"}"><div class="bubble" data-msg-menu="${esc(m.id)}">${bodyHtml}${reactText?`<span class="reactions">${esc(reactText)}</span>`:""}<span class="msg-meta">${m.edited?`<span>معدّلة</span>`:""}<span class="ltr">${esc(m.time||"")}</span>${m.viewOnce?`<span>·1x</span>`:""}${isOut?`<span class="${m.status==="⏳"?"tick-q":"tick-ok"}">${esc(m.status||"")}</span>`:""}</span></div></div>`;
       }
 
       function renderHdr() {
@@ -1175,13 +1231,19 @@
           hdrInfo.classList.add("clickable"); hdrInfo.setAttribute("data-action", "open-peer-profile");
           document.getElementById("hdrTitle").textContent = contactName(S.peerNum);
           document.getElementById("hdrSub").textContent = S.typingByPeer[S.peerNum] ? "يكتب الآن..." : S.peerNum;
-          hr.innerHTML = `<div class="wa-call-pill"><button type="button" data-action="call-audio">${SVG_PHONE}</button><button type="button" data-action="call-video">${SVG_VIDEO}</button></div>`;
+          hr.innerHTML = `<button type="button" class="btn sec mini" data-action="toggle-tsearch">🔎</button><div class="wa-call-pill"><button type="button" data-action="call-audio">${SVG_PHONE}</button><button type="button" data-action="call-video">${SVG_VIDEO}</button></div>`;
         } else if (S.tab === "chats" && S.chatView === "profile") {
           backHost.innerHTML = `<button type="button" class="wa-nav-btn back" data-action="back-thread">${SVG_CHEV_RIGHT}</button>`;
           hdrAvatar.textContent = (contactName(S.peerNum)[0] || "س");
           document.getElementById("hdrTitle").textContent = "معلومات جهة الاتصال";
           document.getElementById("hdrSub").textContent = contactName(S.peerNum);
           hr.innerHTML = "";
+        } else if (S.tab === "settings" && S.setBranch !== "root") {
+          backHost.innerHTML = `<button type="button" class="wa-nav-btn back" data-branch="root">${SVG_CHEV_RIGHT}</button>`;
+          hdrAvatar.textContent = "س";
+          document.getElementById("hdrTitle").textContent = tr(S.setBranch) || "Sanad";
+          document.getElementById("hdrSub").textContent = S.myNum ? `${S.myNum} · ${tr(S.presenceMode)}` : tr("notActive");
+          hr.innerHTML = `<button type="button" class="btn sec mini" data-action="toggle-theme">${S.theme==="dark"?"☀":"🌙"}</button>`;
         } else {
           backHost.innerHTML = ""; hdrAvatar.textContent = "س";
           document.getElementById("hdrTitle").textContent = "Sanad";
@@ -1209,7 +1271,9 @@
         document.body.classList.toggle("has-both", !inThread && !inProfile && showSearch && showRadioBar);
 
         const rbHost = document.getElementById("replyBannerHost");
-        if (rbHost) rbHost.innerHTML = S.replyTo ? `<div class="reply-banner"><span>↩ ${esc(S.replyTo.text)}</span><button type="button" class="btn sec mini" data-action="clear-reply">✕</button></div>` : "";
+        if (rbHost) rbHost.innerHTML = S.editingId
+          ? `<div class="reply-banner"><span>✏️ تعديل رسالة</span><button type="button" class="btn sec mini" data-action="clear-edit">✕</button></div>`
+          : (S.replyTo ? `<div class="reply-banner"><span>↩ ${esc(S.replyTo.text)}</span><button type="button" class="btn sec mini" data-action="clear-reply">✕</button></div>` : "");
 
         const tabs = [["chats","💬",tr("chats"),getTotalUnread()],["contacts","👥",tr("contacts"),0],["calls","📞",tr("calls"),0],["radio","📻",tr("radio"),0],["ai","✨",tr("ai"),0],["settings","⚙",tr("settings"),0]];
         document.getElementById("dock").innerHTML = tabs.map(([id,ic,lb,cnt]) => `<button type="button" class="tab-btn ${S.tab===id?"active":""}" data-tab="${id}">${cnt>0?`<span class="badge-cnt">${cnt}</span>`:""}<span>${ic}</span><span>${lb}</span></button>`).join("");
@@ -1221,19 +1285,35 @@
           if (peerLocked) { view.innerHTML = `<div class="card" style="margin-top:20px;"><div class="pad" style="text-align:center;"><strong>🔒 المحادثة مقفلة برمز PIN</strong><input id="peerPinInp" type="password" class="inp ltr" style="text-align:center;max-width:220px;margin:0 auto;" /><button type="button" class="btn pri" data-action="unlock-peer">فتح المحادثة</button></div></div>`; return; }
           const me = clean(S.myNum), isGroup = peer.startsWith("grp-") || peer.startsWith("chn-") || peer.startsWith("ROOM-");
           const cMeta = !isGroup ? getContact(peer) : null;
+          const tq = (S.threadSearch || "").trim().toLowerCase();
           const authNotice = !S.myNum ? `<div class="auth-banner"><span>⚠️ ${tr("pendingOtp")}</span><button type="button" class="btn sec mini" data-action="go-account">${tr("accountBtn")}</button></div>` : "";
           const blockNotice = cMeta?.blocked ? `<div class="auth-banner">🚫 ${tr("blockedPeer")}</div>` : "";
-          const list = S.messages.filter(m => isGroup ? (m.to === peer || m.threadId === peer) : ((clean(m.from)===me&&clean(m.to)===peer)||(clean(m.from)===peer&&clean(m.to)===me)));
-          view.innerHTML = `${authNotice}${blockNotice}<div class="chat-box"><span class="date-chip">اليوم</span>${list.map(renderMessageBubble).join("") || `<div class="muted" style="text-align:center;margin:auto;">${tr("noChats")}</div>`}</div><div class="typing-bar" id="typingBar"></div>`;
+          const list = S.messages.filter(m => {
+            const matchPeer = isGroup ? (m.to === peer || m.threadId === peer) : ((clean(m.from)===me&&clean(m.to)===peer)||(clean(m.from)===peer&&clean(m.to)===me));
+            return matchPeer && (!tq || String(m.text || m.mediaName || "").toLowerCase().includes(tq));
+          });
+          view.innerHTML = `<div class="thread-search ${S.threadSearchOpen?"open":""}"><input id="tSearchInp" class="inp" value="${esc(S.threadSearch)}" placeholder="${esc(tr("threadSearchPh"))}" /></div>${authNotice}${blockNotice}<div class="chat-box"><span class="date-chip">اليوم</span>${list.map(renderMessageBubble).join("") || `<div class="muted" style="text-align:center;margin:auto;">${tr("noChats")}</div>`}</div><div class="typing-bar" id="typingBar"></div>`;
           if (scrollToBottom) window.scrollTo(0, document.body.scrollHeight);
           return;
         }
         if (S.tab === "chats") {
-          const filterBar = `<div class="row"><button type="button" class="btn ${S.chatFilter==="all"?"pri":"sec"} mini" data-filter="all">${tr("all")}</button><button type="button" class="btn ${S.chatFilter==="personal"?"pri":"sec"} mini" data-filter="personal">${tr("personal")}</button><button type="button" class="btn ${S.chatFilter==="groups"?"pri":"sec"} mini" data-filter="groups">${tr("groups")}</button><button type="button" class="btn ${S.chatFilter==="rooms"?"pri":"sec"} mini" data-filter="rooms">${tr("rooms")}</button></div>`;
+          const filterBar = `<div class="row"><button type="button" class="btn ${S.chatFilter==="all"?"pri":"sec"} mini" data-filter="all">${tr("all")}</button><button type="button" class="btn ${S.chatFilter==="personal"?"pri":"sec"} mini" data-filter="personal">${tr("personal")}</button><button type="button" class="btn ${S.chatFilter==="groups"?"pri":"sec"} mini" data-filter="groups">${tr("groups")}</button><button type="button" class="btn ${S.chatFilter==="rooms"?"pri":"sec"} mini" data-filter="rooms">${tr("rooms")}</button><button type="button" class="btn ${S.chatFilter==="archived"?"pri":"sec"} mini" data-filter="archived">${tr("archived")}</button></div>`;
           let rows = "";
-          if (S.chatFilter !== "groups" && S.chatFilter !== "rooms") rows += S.contacts.filter(c => !q || c.name.toLowerCase().includes(q) || c.code.includes(q)).map(c => `<div class="row-item" data-open-chat="${esc(c.code)}"><div class="row"><span class="avatar">${esc((c.name||"س")[0])}</span><div><strong>${c.fav?"★ ":""}${S.lockedPeers[c.code]?"🔒 ":""}${esc(c.name)}</strong><div class="muted ltr">${esc(c.code)}</div></div></div><div class="row">${Number(S.unreadByPeer[c.code]||0)>0?`<span class="pill live">${S.unreadByPeer[c.code]}</span>`:""}${navArrowHtml()}</div></div>`).join("");
-          if (S.chatFilter !== "personal" && S.chatFilter !== "rooms") rows += S.groups.filter(g => !q || g.name.toLowerCase().includes(q)).map(g => `<div class="row-item" data-open-chat="${esc(g.id)}"><div class="row"><span class="avatar">${g.kind==="channel"?"📢":"👥"}</span><div><strong>${esc(g.name)}</strong></div></div>${navArrowHtml()}</div>`).join("");
-          if (S.chatFilter !== "personal" && S.chatFilter !== "groups") rows += S.rooms.filter(r => !q || r.name.toLowerCase().includes(q)).map(r => `<div class="row-item" data-open-chat="${esc(r.code)}"><div class="row"><span class="avatar">🔐</span><div><strong>${esc(r.name)}</strong></div></div>${navArrowHtml()}</div>`).join("");
+          if (S.chatFilter === "archived") {
+            rows += S.contacts.filter(c => !!S.archivedByPeer[c.code] && (!q || c.name.toLowerCase().includes(q) || c.code.includes(q)))
+              .map(c => `<div class="row-item" data-open-chat="${esc(c.code)}"><div class="row"><span class="avatar">${esc((c.name||"س")[0])}</span><div><strong>${esc(c.name)}</strong><div class="muted ltr">${esc(c.code)}</div></div></div><button type="button" class="btn sec mini" data-archive="${esc(c.code)}">استعادة</button></div>`).join("");
+          } else {
+            if (S.chatFilter !== "groups" && S.chatFilter !== "rooms") {
+              rows += S.contacts.filter(c => !S.archivedByPeer[c.code] && (!q || c.name.toLowerCase().includes(q) || c.code.includes(q)))
+                .map(c => {
+                  const lm = [...S.messages].reverse().find(m => m.threadId === c.code || clean(m.to) === c.code || clean(m.from) === c.code);
+                  const u = Number(S.unreadByPeer[c.code] || 0);
+                  return `<div class="row-item" data-open-chat="${esc(c.code)}"><div class="row"><span class="avatar">${esc((c.name||"س")[0])}</span><div><strong>${S.pinnedByPeer[c.code]?"📌 ":""}${c.fav?"★ ":""}${S.lockedPeers[c.code]?"🔒 ":""}${esc(c.name)}</strong><div class="chat-preview">${esc(lm?.text || lm?.mediaName || c.code)}</div></div></div><div class="chat-meta-col"><span class="muted ltr">${esc(lm?.time||"")}</span><div class="row">${u>0?`<span class="badge-cnt row-cnt">${u}</span>`:""}<button type="button" class="btn sec mini" data-archive="${esc(c.code)}">أرشفة</button>${navArrowHtml()}</div></div></div>`;
+                }).join("");
+            }
+            if (S.chatFilter !== "personal" && S.chatFilter !== "rooms") rows += S.groups.filter(g => !q || g.name.toLowerCase().includes(q)).map(g => `<div class="row-item" data-open-chat="${esc(g.id)}"><div class="row"><span class="avatar">${g.kind==="channel"?"📢":"👥"}</span><div><strong>${esc(g.name)}</strong></div></div>${navArrowHtml()}</div>`).join("");
+            if (S.chatFilter !== "personal" && S.chatFilter !== "groups") rows += S.rooms.filter(r => !q || r.name.toLowerCase().includes(q)).map(r => `<div class="row-item" data-open-chat="${esc(r.code)}"><div class="row"><span class="avatar">🔐</span><div><strong>${esc(r.name)}</strong></div></div>${navArrowHtml()}</div>`).join("");
+          }
           view.innerHTML = filterBar + `<div class="card">${rows || `<div class="pad muted">${tr("noChats")}</div>`}</div>`; return;
         }
         if (S.tab === "contacts") {
@@ -1260,6 +1340,14 @@
       document.addEventListener("contextmenu", (e) => { if (S.priv.noCopy && e.target.closest(".bubble, .chat-box")) e.preventDefault(); });
       document.addEventListener("click", (e) => {
         if (!e.target.closest("#msgSheet, [data-msg-menu]")) closeMsgSheet();
+        const reactBtn = e.target.closest("[data-react]");
+        if (reactBtn && S.selectedMsgId) {
+          const m = S.messages.find(x => x.id === S.selectedMsgId);
+          if (m) { const emo = reactBtn.dataset.react; m.reactions = m.reactions || {}; m.reactions[emo] = (m.reactions[emo] || 0) + 1; save(); render(); }
+          closeMsgSheet(); return;
+        }
+        const archBtn = e.target.closest("[data-archive]");
+        if (archBtn) { e.stopPropagation(); const code = archBtn.dataset.archive; if (S.archivedByPeer[code]) delete S.archivedByPeer[code]; else S.archivedByPeer[code] = true; save(); render(); return; }
         const msgMenu = e.target.closest("[data-msg-menu]");
         if (msgMenu && !e.target.closest("[data-play-vn],[data-open-vo],a,video")) { const mid = msgMenu.dataset.msgMenu; if (S.messages.some(x => x.id === mid)) { S.selectedMsgId = mid; document.getElementById("msgSheet")?.classList.add("open"); } return; }
         const targetChip = e.target.closest("[data-select-call-target]"); if (targetChip) { S.callTarget = targetChip.dataset.selectCallTarget; save(); render(); return; }
@@ -1276,7 +1364,7 @@
         if (t.dataset.branch) { S.tab = "settings"; S.setBranch = t.dataset.branch; render(); return; }
         if (t.dataset.filter) { S.chatFilter = t.dataset.filter; render(); return; }
         if (t.dataset.openChat) {
-          S.peerNum = t.dataset.openChat; S.replyTo = null; S.tab = "chats"; S.chatView = "thread";
+          S.peerNum = t.dataset.openChat; S.replyTo = null; S.editingId = ""; S.threadSearchOpen = false; S.tab = "chats"; S.chatView = "thread";
           delete S.unreadByPeer[S.peerNum]; syncAppBadge(); save(); render(true);
           if (S.priv.readReceipts && !S.peerNum.startsWith("grp-") && !S.peerNum.startsWith("chn-") && !S.peerNum.startsWith("ROOM-")) {
             S.messages.filter(m => clean(m.from) === clean(S.peerNum) && !m.viewOnce && m.status !== "👁").forEach(m => sendWs({ type: "read_receipt", id: m.id, to: clean(S.peerNum), from: clean(S.myNum) }));
@@ -1296,7 +1384,7 @@
         }
         if (t.dataset.presence) { S.presenceMode = t.dataset.presence; S.priv.hidePresence = S.presenceMode !== "online"; save(); sendWs({ type: "presence_update", sanadId: clean(S.myNum), presence: S.presenceMode }); render(); return; }
         if (t.dataset.scope) { S.callScope = t.dataset.scope; render(); return; }
-        if (t.dataset.selectPlan) { S.selectedPlanId = t.dataset.selectPlan; save(); render(); return; }
+        if (t.dataset.selectPlan) { S.selectedPlanId = t.dataset.selectPlan; S.plan = t.dataset.selectPlan; save(); render(); return; }
         if (t.dataset.switchNum) { S.myNum = normalize88(t.dataset.switchNum); save(); render(); toast(S.myNum); return; }
         if (t.dataset.flag) { const k = t.dataset.flag; S[k] = !S[k]; document.getElementById("e2eSw")?.classList.toggle("on", !!S.e2eNext); document.getElementById("voSw")?.classList.toggle("on", !!S.viewOnceNext); document.getElementById("silSw")?.classList.toggle("on", !!S.silentDispatch); save(); return; }
         if (t.dataset.pick) {
@@ -1311,8 +1399,10 @@
         const act = t.dataset.action;
         if (act === "open-peer-profile") { S.chatView = "profile"; closeMsgSheet(); render(); }
         else if (act === "back-thread") { S.chatView = "thread"; render(); }
-        else if (act === "back-chats") { S.chatView = "list"; S.replyTo = null; closeMsgSheet(); render(); }
+        else if (act === "back-chats") { S.chatView = "list"; S.replyTo = null; S.editingId = ""; S.threadSearchOpen = false; closeMsgSheet(); render(); }
+        else if (act === "toggle-tsearch") { S.threadSearchOpen = !S.threadSearchOpen; render(); }
         else if (act === "clear-reply") { S.replyTo = null; render(); }
+        else if (act === "clear-edit") { S.editingId = ""; const inp = document.getElementById("msgInp"); if (inp) { inp.value = ""; autoResizeTextarea(inp); } render(); }
         else if (act === "copy-peer-num") { if (navigator.clipboard && S.peerNum) navigator.clipboard.writeText(S.peerNum).then(() => toast("تم نسخ الرقم")); }
         else if (act === "share-peer-card") { sendPayload({ text: `👤 بطاقة رقم سند: ${contactName(S.peerNum)} (${S.peerNum})` }); S.chatView = "thread"; render(true); }
         else if (act === "toggle-mute") { const c = ensureContactMeta(S.peerNum, contactName(S.peerNum)); if (c) { c.muted = !c.muted; save(); render(); } }
@@ -1328,12 +1418,13 @@
         else if (act === "lock-now") { S.unlockedPeers = {}; document.getElementById("lockScreen").classList.add("active"); }
         else if (act === "unlock-pin") { const v = (document.getElementById("unlockPin")?.value||"").trim(); if (!S.pinCode || v === S.pinCode) document.getElementById("lockScreen").classList.remove("active"); else toast("PIN"); }
         else if (act === "save-pin") { S.pinCode = (document.getElementById("newPinInp")?.value||"").trim(); save(); toast("PIN ✓"); }
+        else if (act === "sync-now") { syncFromServer().then(() => toast("تمت المزامنة")); }
         else if (act === "prune-now") { pruneExpiredMessages(); render(); toast("TTL ✓"); }
         else if (act === "check-update") { if (swRegistration) swRegistration.update().then(() => toast("OK")).catch(() => {}); else location.reload(); }
         else if (act === "enable-notif") { if ("Notification" in window) Notification.requestPermission().then(p => toast(p === "granted" ? "تم تفعيل الإشعارات" : "تم الرفض")); }
         else if (act === "toggle-sheet") document.getElementById("attachSheet").classList.toggle("open");
         else if (act === "close-sheet") document.getElementById("attachSheet").classList.remove("open");
-        else if (act === "toggle-dial-pop") { S.dialPopOpen = !S.dialPopOpen; document.getElementById("dialPopover").classList.toggle("open", S.dialPopOpen); document.getElementById("dialPopKeys").innerHTML = ["1","2","3","4","5","6","7","8","9","*","0","#"].map(k => `<button type="button" class="key" data-k="${k}">${k}</button>`).join(""); }
+        else if (act === "toggle-dial-pop") { S.dialPopOpen = !S.dialPopOpen; document.getElementById("dialPopover").classList.toggle("open", S.dialPopOpen); document.getElementById("dialPopKeys").innerHTML = ["1","2","3","4","5","6","7","8","9","*","0","#"].map(k => `<button type="button" class="key" data-k="${k}">${k}</button>`).join(""); document.getElementById("dialPopDigits").textContent = S.dial || "88"; }
         else if (act === "dial-back") { S.dial = (clean(S.dial||"88")).slice(0, -1) || "88"; document.getElementById("dialPopDigits").textContent = S.dial; }
         else if (act === "dial-clear") { S.dial = "88"; document.getElementById("dialPopDigits").textContent = S.dial; }
         else if (act === "save-dial-contact") { const code = normalize88(S.dial); const res = upsertContactSystematic({ code, name: `جهة ${code}` }); if (!res.ok) return toast("رقم غير صالح"); S.dialPopOpen = false; document.getElementById("dialPopover").classList.remove("open"); render(); toast("تم اختيار " + code); }
@@ -1353,7 +1444,7 @@
         else if (act === "voice-preview-toggle") toggleVoicePreviewPlay();
         else if (act === "voice-send-now") sendRecordedPreview();
         else if (act === "composer-primary") { const inp = document.getElementById("msgInp"); const t = (inp?.value||"").trim(); if (t) { inp.value = ""; autoResizeTextarea(inp); syncComposerActionBtn(); sendPayload({ text: t }); } else startOrStopVoice(); }
-        else if (act === "gen-test-vn") { if (!S.myNum) registerOwnedNumber(issueUnique88(S.selectedPlanId)); S.messages.push({ id: "m_vn_"+Date.now(), threadId: SUPPORT_CODE, from: SUPPORT_CODE, to: clean(S.myNum), kind: "audio", audioUrl: generateTestWavDataUrl(2.2), audioDur: "0:02", time: nowTime(), status: "✓✓" }); S.peerNum = SUPPORT_CODE; S.tab = "chats"; S.chatView = "thread"; save(); render(true); }
+        else if (act === "gen-test-vn") { if (!S.myNum) registerOwnedNumber(issueUnique88(S.selectedPlanId)); S.messages.push({ id: "m_vn_"+Date.now(), threadId: SUPPORT_CODE, from: SUPPORT_CODE, to: clean(S.myNum), kind: "audio", audioUrl: generateTestWavDataUrl(2.2), audioDur: "0:02", time: nowTime(), ts: Date.now(), status: "✓✓", reactions: {} }); S.peerNum = SUPPORT_CODE; S.tab = "chats"; S.chatView = "thread"; save(); render(true); }
         else if (act === "sim-incoming-call") showIncomingRing({ from: SUPPORT_CODE, kind: "audio", simulated: true });
         else if (act === "sim-test-notif") { playTone(784, 0.25); toast("🔔 إشعار اختباري"); if ("Notification" in window && Notification.permission === "granted") { try { new Notification("Sanad | سَنَد", { body: "إشعار اختباري للمنظومة" }); } catch (_) {} } }
         else if (act === "send-loc") { document.getElementById("attachSheet").classList.remove("open"); sendPayload({ text: "📍 موقعي الحالي (مشاركة آمنة)" }); }
@@ -1380,9 +1471,10 @@
         else if (act === "radio-play") startRadioLive();
         else if (act === "radio-stop") stopRadioLive();
         else if (act === "apply-update") { if (swRegistration?.waiting) swRegistration.waiting.postMessage({ type: "SKIP_WAITING" }); document.getElementById("updateBanner")?.classList.remove("show"); location.reload(); }
-        else if (act === "msg-sheet-reply") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m) S.replyTo = { id: m.id, text: m.text || m.mediaName || "مرفق", from: m.from }; closeMsgSheet(); render(); }
+        else if (act === "msg-sheet-reply") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m) { S.editingId = ""; S.replyTo = { id: m.id, text: m.text || m.mediaName || "مرفق", from: m.from }; } closeMsgSheet(); render(); }
+        else if (act === "msg-sheet-edit") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m) { S.replyTo = null; S.editingId = m.id; closeMsgSheet(); render(); const inp = document.getElementById("msgInp"); if (inp) { inp.value = m.text || ""; autoResizeTextarea(inp); syncComposerActionBtn(); inp.focus(); } } }
         else if (act === "msg-sheet-copy") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m?.text && navigator.clipboard) navigator.clipboard.writeText(m.text).then(() => toast("تم النسخ")); closeMsgSheet(); }
-        else if (act === "msg-sheet-delete") { S.messages = S.messages.filter(m => m.id !== S.selectedMsgId); closeMsgSheet(); save(); render(); }
+        else if (act === "msg-sheet-delete") { S.messages = S.messages.filter(x => x.id !== S.selectedMsgId); closeMsgSheet(); save(); render(); }
       });
 
       document.addEventListener("change", (e) => {
@@ -1391,6 +1483,7 @@
         if (peer !== undefined) { S.disappearByPeer[peer] = Number(e.target.value || 0); save(); }
       });
       document.addEventListener("input", (e) => {
+        if (e.target?.id === "tSearchInp") { S.threadSearch = e.target.value; render(); return; }
         if (e.target?.id === "msgInp") {
           autoResizeTextarea(e.target); syncComposerActionBtn();
           if (S.priv.typingIndicator && S.peerNum && S.myNum) {

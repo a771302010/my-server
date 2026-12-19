@@ -42,6 +42,24 @@ const TABS_CONFIG = [
   { id: "settings", label: "الإعدادات", order: 6, enabled: true }
 ];
 
+const SETTINGS_INDEX = [
+  { id: "account",       label: "حسابي",        meta: "الأرقام والتوثيق" },
+  { id: "cards",         label: "البطائق والتوليد", meta: "$1–$10" },
+  { id: "chats",         label: "المؤقت",        meta: "24h / 7d / 90d" },
+  { id: "privacy",       label: "الخصوصية",      meta: "PIN وE2EE" },
+  { id: "notifications", label: "الإشعارات",     meta: "صوت وتنبيه" },
+  { id: "storage",       label: "البيانات",      meta: "مزامنة وتحديث" },
+  { id: "appearance",    label: "اللغات (17)",   meta: "المظهر والخط" },
+  { id: "lowbw",         label: "نطاق منخفض",   meta: "توفير البيانات" }
+];
+
+const LAYOUT_SAFE_CONFIG = {
+  dockClearancePx: 96,
+  composerAboveDock: true,
+  hideDockOnKeyboard: true,
+  radioMode: "LIVE_BROADCAST_ONLY"
+};
+
 const defaultStore = {
   users: {},
   contacts: {},
@@ -57,10 +75,7 @@ const defaultStore = {
   ],
   calls: [],
   stations: [
-    { id: "tr-1", name: "راديو سند — مقطع 1", freq: "FM 98.4", cat: "بث متواصل", url: "/radio/tracks/01.mp3", fallbackUrl: "https://ice1.somafm.com/groovesalad-128-mp3" },
-    { id: "tr-2", name: "راديو سند — مقطع 2", freq: "FM 98.4", cat: "بث متواصل", url: "/radio/tracks/02.mp3", fallbackUrl: "https://ice1.somafm.com/groovesalad-128-mp3" },
-    { id: "tr-3", name: "راديو سند — مقطع 3", freq: "FM 98.4", cat: "بث متواصل", url: "/radio/tracks/03.mp3", fallbackUrl: "https://ice1.somafm.com/groovesalad-128-mp3" },
-    { id: "tr-4", name: "راديو سند — مقطع 4", freq: "FM 98.4", cat: "بث متواصل", url: "/radio/tracks/04.mp3", fallbackUrl: "https://ice1.somafm.com/groovesalad-128-mp3" }
+    { id: "live-main", name: "راديو سند — بث مباشر", freq: "LIVE", cat: "بث مباشر", isLive: true, url: "/api/radio/stream", fallbackUrl: "https://ice1.somafm.com/groovesalad-128-mp3" }
   ],
   otps: {}
 };
@@ -86,7 +101,7 @@ function loadStore() {
       messages: Array.isArray(parsed?.messages) ? parsed.messages : [],
       groups: Array.isArray(parsed?.groups) && parsed.groups.length ? parsed.groups : base.groups,
       rooms: Array.isArray(parsed?.rooms) && parsed.rooms.length ? parsed.rooms : base.rooms,
-      stations: Array.isArray(parsed?.stations) && parsed.stations.length >= 4 ? parsed.stations : base.stations,
+      stations: base.stations,
       otps: parsed?.otps || {}
     };
   } catch (_) {
@@ -172,19 +187,37 @@ function generateDeterministicNumber(planId) {
   return { code: `${plan.prefix}${crypto.randomInt(1000, 9999)}`, plan };
 }
 
-function listLocalRadioTracks() {
+function getLocalRadioTrackPaths() {
   if (!fs.existsSync(RADIO_TRACKS_DIR)) return [];
-  const files = fs.readdirSync(RADIO_TRACKS_DIR)
+  return fs.readdirSync(RADIO_TRACKS_DIR)
     .filter(f => /\.(mp3|ogg|aac|m4a|wav)$/i.test(f))
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-  return files.map((f, i) => ({
-    id: `local-${i + 1}`,
-    name: `راديو سند — مقطع ${i + 1}`,
-    freq: "FM 98.4",
-    cat: "بث متواصل",
-    url: `/radio/tracks/${encodeURIComponent(f)}`,
-    fallbackUrl: "https://ice1.somafm.com/groovesalad-128-mp3"
-  }));
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .map(f => path.join(RADIO_TRACKS_DIR, f));
+}
+
+async function trySendEmailBestEffort({ to, subject, text }) {
+  const email = String(to || "").trim();
+  if (!email.includes("@")) return { sent: false, reason: "no_email" };
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.MAIL_FROM || "Sanad <no-reply@sanad.local>";
+  if (!apiKey || typeof fetch !== "function") {
+    return { sent: false, reason: "mail_provider_not_configured" };
+  }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const resp = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [email], subject, text }),
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    if (!resp.ok) return { sent: false, reason: `provider_status_${resp.status}` };
+    return { sent: true };
+  } catch (_) {
+    return { sent: false, reason: "mail_delivery_skipped" };
+  }
 }
 
 const app = express();
@@ -194,6 +227,9 @@ app.use(express.json({ limit: "35mb" }));
 
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
+  if (req.path === "/sw.js" || req.path === "/index.html") {
+    res.setHeader("Cache-Control", "no-store, must-revalidate");
+  }
   next();
 });
 
@@ -278,6 +314,8 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
     to,
     kind: String(body.kind || (body.audioUrl ? "audio" : body.mediaUrl ? "media" : "text")),
     text: String(body.text || ""),
+    enc: body.enc && typeof body.enc === "object" ? body.enc : null,
+    encrypted: Boolean(body.encrypted || body.enc),
     audioUrl: String(body.audioUrl || ""),
     mediaName: String(body.mediaName || ""),
     mediaUrl: String(body.mediaUrl || ""),
@@ -322,12 +360,21 @@ app.get("/health", (_req, res) => {
     cards: Object.keys(store.cards).length,
     calls: store.calls.length,
     profiles: Object.keys(store.users).length,
-    tabs: TABS_CONFIG
+    tabs: TABS_CONFIG,
+    settingsIndex: SETTINGS_INDEX,
+    layout: LAYOUT_SAFE_CONFIG
   });
 });
 
 app.get("/api/tabs/config", (_req, res) => {
-  res.json({ ok: true, tabs: TABS_CONFIG, plans: PLANS, maxNumbers: MAX_NUMBERS });
+  res.json({
+    ok: true,
+    tabs: TABS_CONFIG,
+    settingsIndex: SETTINGS_INDEX,
+    layout: LAYOUT_SAFE_CONFIG,
+    plans: PLANS,
+    maxNumbers: MAX_NUMBERS
+  });
 });
 
 /* Uploads */
@@ -369,7 +416,7 @@ app.post("/api/uploads", (req, res) => {
 });
 
 /* OTP */
-function handleOtp(req, res) {
+async function handleOtp(req, res) {
   const channel = String(req.body?.channel || "email").toLowerCase();
   const target = String(req.body?.target || req.body?.phone || req.body?.email || req.body?.socialHandle || "").trim();
   if (!target) return res.status(400).json({ ok: false, error: "target_required" });
@@ -378,7 +425,18 @@ function handleOtp(req, res) {
   store.otps[target.toLowerCase()] = { code, channel, expiresAt: Date.now() + 10 * 60 * 1000 };
   persistStore();
 
-  res.json({ ok: true, channel, devOtp: code });
+  const mailResult = channel === "email"
+    ? await trySendEmailBestEffort({ to: target, subject: "كود تفعيل سَنَد | Sanad OTP", text: `كود التفعيل الخاص بك: ${code}` })
+    : { sent: false, reason: "channel_local" };
+
+  res.json({
+    ok: true,
+    channel,
+    devOtp: code,
+    autoFillCode: code,
+    mailDelivered: mailResult.sent,
+    delivery: mailResult.sent ? `تم الإرسال إلى ${target}` : `تم توليد الكود وتعبئته تلقائياً`
+  });
 }
 app.post("/api/auth/otp", handleOtp);
 app.post("/api/auth/request-otp", handleOtp);
@@ -394,12 +452,12 @@ app.post("/api/auth/verify-otp", (req, res) => {
   res.json({ ok: true, verified: true });
 });
 
-/* Cards & Numbers (مع بيانات الشخص: الاسم الرباعي + البلد + الإيميل/الجوال) */
+/* Cards & Numbers */
 app.get("/api/cards", (_req, res) => {
   res.json({ ok: true, cards: Object.values(store.cards).slice(-100) });
 });
 
-app.post("/api/cards/issue", (req, res) => {
+app.post("/api/cards/issue", async (req, res) => {
   const body = req.body || {};
   const ownerCode = normalizePeerId(body.ownerCode || body.sanadCode || "account");
   const planId = String(body.planId || "vip10");
@@ -429,7 +487,6 @@ app.post("/api/cards/issue", (req, res) => {
   };
   store.cards[voucherCode] = card;
 
-  // تسجيل الرقم مباشرة كملف مستخدم مستقل بالاسم الرباعي
   store.users[code] = {
     sanadCode: code,
     activeCode: code,
@@ -459,7 +516,20 @@ app.post("/api/cards/issue", (req, res) => {
   store.users[ownerCode] = owner;
   persistStore();
 
-  res.json({ ok: true, card, numbers: owner.numbers });
+  const mailResult = await trySendEmailBestEffort({
+    to: contact,
+    subject: "بطاقة رقم سَنَد | Sanad Card",
+    text: `الرقم: ${code}\nكود التفعيل: ${voucherCode}`
+  });
+
+  res.json({
+    ok: true,
+    card,
+    autoFillCode: voucherCode,
+    activeNumber: code,
+    mailDelivered: mailResult.sent,
+    numbers: owner.numbers
+  });
 });
 
 app.post("/api/cards/redeem", (req, res) => {
@@ -579,15 +649,66 @@ app.post("/api/calls/log", (req, res) => {
   res.json({ ok: true, call: entry });
 });
 
-/* Radio */
-app.get("/api/radio/tracks-status", (_req, res) => {
-  const local = listLocalRadioTracks();
-  res.json({ ok: true, dir: RADIO_TRACKS_DIR, count: local.length, tracks: local });
+/* Radio — بث مباشر فقط دون إظهار مقاطع أو MP3 */
+app.get("/api/radio/stations", (_req, res) => {
+  res.json({
+    ok: true,
+    mode: "LIVE_BROADCAST",
+    stations: [
+      { id: "live-main", name: "راديو سند — بث مباشر", freq: "LIVE", cat: "بث مباشر", isLive: true, url: "/api/radio/stream" }
+    ]
+  });
 });
 
-app.get("/api/radio/stations", (_req, res) => {
-  const local = listLocalRadioTracks();
-  res.json({ ok: true, stations: local.length ? local : store.stations });
+app.get("/api/radio/stream", (req, res) => {
+  res.setHeader("Content-Type", "audio/mpeg");
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+
+  const localTracks = getLocalRadioTrackPaths();
+  let activeStream = null;
+  let closed = false;
+  let idx = 0;
+
+  const cleanup = () => {
+    closed = true;
+    if (activeStream && typeof activeStream.destroy === "function") {
+      try { activeStream.destroy(); } catch (_) {}
+    }
+  };
+  req.on("close", cleanup);
+  req.on("aborted", cleanup);
+
+  if (localTracks.length) {
+    const pumpTrack = () => {
+      if (closed) return;
+      const filePath = localTracks[idx % localTracks.length];
+      idx++;
+      activeStream = fs.createReadStream(filePath);
+      activeStream.pipe(res, { end: false });
+      activeStream.on("end", () => {
+        if (!closed) setImmediate(pumpTrack);
+      });
+      activeStream.on("error", () => {
+        if (!closed) setTimeout(pumpTrack, 500);
+      });
+    };
+    pumpTrack();
+    return;
+  }
+
+  const upstreamUrl = process.env.RADIO_UPSTREAM_URL || "https://ice1.somafm.com/groovesalad-128-mp3";
+  const client = upstreamUrl.startsWith("https:") ? require("https") : http;
+  const upstreamReq = client.get(upstreamUrl, (upRes) => {
+    activeStream = upRes;
+    upRes.pipe(res);
+    upRes.on("error", () => { if (!res.writableEnded) res.end(); });
+  });
+  upstreamReq.on("error", () => {
+    if (!res.headersSent) res.status(503).end();
+    else if (!res.writableEnded) res.end();
+  });
 });
 
 /* AI Assist */
@@ -687,6 +808,14 @@ wss.on("connection", (ws) => {
       return;
     }
 
+    if (data.type === "key_exchange") {
+      const to = normalizePeerId(data.to);
+      if (to && data.pubKey) {
+        broadcast({ type: "key_exchange", from: boundId, to, pubKey: data.pubKey }, [to]);
+      }
+      return;
+    }
+
     if (data.type === "typing") {
       const to = normalizePeerId(data.to);
       if (to && clientEntry?.presence === "online") {
@@ -697,7 +826,7 @@ wss.on("connection", (ws) => {
 
     if (data.type === "read_receipt") {
       const to = normalizePeerId(data.to);
-      if (to) broadcast({ type: "read_receipt", from: boundId, to, messageId: data.messageId }, [to]);
+      if (to) broadcast({ type: "read_receipt", from: boundId, to, id: data.id || data.messageId, messageId: data.messageId || data.id }, [to]);
       return;
     }
 

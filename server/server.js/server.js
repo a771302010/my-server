@@ -53,7 +53,9 @@ const SETTINGS_INDEX = [
   { id: "notifications", label: "الإشعارات",         meta: "صوت وتنبيه" },
   { id: "storage",       label: "البيانات",          meta: "مزامنة وتحديث" },
   { id: "appearance",    label: "اللغات (17)",       meta: "المظهر والخط" },
-  { id: "lowbw",         label: "نطاق منخفض",       meta: "توفير البيانات" }
+  { id: "lowbw",         label: "نطاق منخفض",       meta: "توفير البيانات" },
+  { id: "support",       label: "الدعم وسنترال سند", meta: "88885059" },
+  { id: "faq",           label: "دليل العميل والأسئلة", meta: "3" }
 ];
 
 const LAYOUT_SAFE_CONFIG = {
@@ -63,12 +65,32 @@ const LAYOUT_SAFE_CONFIG = {
   radioMode: "LIVE_BROADCAST_ONLY"
 };
 
+const RADIO_LIVE_META = {
+  sanad: {
+    id: "sanad",
+    name: "راديو سند — بث مباشر",
+    freq: "LIVE",
+    cat: "بث مباشر",
+    isLive: true,
+    url: "/api/radio/stream/sanad"
+  },
+  quran: {
+    id: "quran",
+    name: "إذاعة القرآن الكريم",
+    freq: "LIVE",
+    cat: "بث مباشر",
+    isLive: true,
+    url: "/api/radio/stream/quran"
+  }
+};
+
 const defaultStore = {
   users: {},
   contacts: {},
   cards: {},
   messages: [],
   offlineInbox: {},
+  supportTickets: [],
   groups: [
     { id: "grp-8801", name: "مجموعة سند الرئيسية", kind: "group", members: ["88885059"] },
     { id: "chn-8802", name: "قناة إعلانات سند الرسمية", kind: "channel", members: [] }
@@ -77,10 +99,7 @@ const defaultStore = {
     { code: "ROOM-8801", name: "غرفة العمليات المغلقة 8801", host: "88885059" }
   ],
   calls: [],
-  stations: [
-    { id: "sanad", name: "راديو سند — بث مباشر", freq: "LIVE", cat: "بث مباشر", isLive: true, url: "/api/radio/stream/sanad" },
-    { id: "quran", name: "إذاعة القرآن الكريم", freq: "LIVE", cat: "بث مباشر", isLive: true, url: "/api/radio/stream/quran" }
-  ],
+  stations: Object.values(RADIO_LIVE_META),
   otps: {}
 };
 
@@ -102,10 +121,11 @@ function loadStore() {
       contacts: parsed?.contacts || {},
       cards: parsed?.cards || {},
       offlineInbox: parsed?.offlineInbox || {},
+      supportTickets: Array.isArray(parsed?.supportTickets) ? parsed.supportTickets : [],
       messages: Array.isArray(parsed?.messages) ? parsed.messages : [],
       groups: Array.isArray(parsed?.groups) && parsed.groups.length ? parsed.groups : base.groups,
       rooms: Array.isArray(parsed?.rooms) && parsed.rooms.length ? parsed.rooms : base.rooms,
-      stations: base.stations,
+      stations: Object.values(RADIO_LIVE_META),
       otps: parsed?.otps || {}
     };
   } catch (_) {
@@ -222,11 +242,23 @@ function generateUniqueNumber(planId) {
 }
 
 function getLocalRadioTrackPaths() {
-  if (!fs.existsSync(RADIO_TRACKS_DIR)) return [];
-  return fs.readdirSync(RADIO_TRACKS_DIR)
-    .filter(f => /\.(mp3|ogg|aac|m4a|wav)$/i.test(f))
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-    .map(f => path.join(RADIO_TRACKS_DIR, f));
+  const dirs = [RADIO_TRACKS_DIR, RADIO_DIR];
+  const seen = new Set();
+  const list = [];
+  for (const dir of dirs) {
+    if (!fs.existsSync(dir)) continue;
+    const files = fs.readdirSync(dir)
+      .filter(f => /\.(mp3|ogg|aac|m4a|wav)$/i.test(f))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    for (const f of files) {
+      const full = path.join(dir, f);
+      if (!seen.has(full)) {
+        seen.add(full);
+        list.push(full);
+      }
+    }
+  }
+  return list;
 }
 
 async function trySendEmailBestEffort({ to, subject, text }) {
@@ -287,7 +319,8 @@ function parseMultipartSingleFile(req) {
         const bodyStart = headerEnd + 4;
         const nextBoundary = buf.indexOf(boundary, bodyStart);
         if (nextBoundary === -1) break;
-        const partBody = buf.slice(bodyStart, nextBoundary - 2);
+        let partBody = buf.slice(bodyStart, nextBoundary);
+        if (partBody.slice(-2).equals(Buffer.from("\r\n"))) partBody = partBody.slice(0, -2);
 
         const nameMatch = rawHeaders.match(/name="([^"]+)"/i);
         const fileMatch = rawHeaders.match(/filename="([^"]*)"/i);
@@ -451,6 +484,7 @@ app.get("/health", (_req, res) => {
     messages: store.messages.length,
     cards: Object.keys(store.cards).length,
     calls: store.calls.length,
+    tickets: store.supportTickets.length,
     profiles: Object.keys(store.users).length,
     tabs: TABS_CONFIG,
     settingsIndex: SETTINGS_INDEX,
@@ -467,6 +501,32 @@ app.get("/api/tabs/config", (_req, res) => {
     plans: PLANS,
     maxNumbers: MAX_NUMBERS
   });
+});
+
+/* Support Tickets */
+app.get("/api/support/tickets", (_req, res) => {
+  res.json({ ok: true, tickets: store.supportTickets.slice(-100) });
+});
+
+app.post("/api/support/ticket", (req, res) => {
+  const body = req.body || {};
+  const message = String(body.message || "").trim().slice(0, 4000);
+  if (!message) return res.status(400).json({ ok: false, error: "message_required" });
+
+  const from = normalizePeerId(body.from || body.sanadCode || "") || String(body.from || "guest").slice(0, 64);
+  const ticket = {
+    id: "tkt_" + Date.now().toString(36) + "_" + crypto.randomBytes(2).toString("hex"),
+    from,
+    message,
+    status: "open",
+    createdAt: new Date().toISOString()
+  };
+
+  store.supportTickets.unshift(ticket);
+  store.supportTickets = store.supportTickets.slice(-500);
+  persistStore();
+
+  res.json({ ok: true, ticket });
 });
 
 /* Uploads (supports multipart FormData and JSON base64/dataUrl) */
@@ -763,21 +823,39 @@ app.post("/api/calls/log", (req, res) => {
   res.json({ ok: true, call: entry });
 });
 
-/* Radio */
+/* Radio — Live Broadcast Engine */
 app.get("/api/radio/stations", (_req, res) => {
-  res.json({ ok: true, mode: "LIVE_BROADCAST", stations: store.stations });
+  res.json({
+    ok: true,
+    mode: "LIVE_BROADCAST",
+    status: "on_air",
+    stations: Object.values(RADIO_LIVE_META)
+  });
 });
 
 function handleRadioStream(stationKey, req, res) {
-  res.setHeader("Content-Type", "audio/mpeg");
-  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
-  res.setHeader("Connection", "keep-alive");
-  res.setHeader("X-Content-Type-Options", "nosniff");
+  const key = stationKey === "quran" ? "quran" : "sanad";
+  const meta = RADIO_LIVE_META[key];
 
-  const localTracks = getLocalRadioTrackPaths();
+  res.setHeader("Content-Type", "audio/mpeg");
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("Accept-Ranges", "none");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("icy-name", meta.name);
+  res.setHeader("icy-genre", "Live Broadcast");
+  res.setHeader("icy-pub", "1");
+
+  const broadcastSources = getLocalRadioTrackPaths();
   let activeStream = null;
   let closed = false;
-  let idx = 0;
+
+  // بدء متزامن مع الوقت الحقيقي ليبدو البث حياً لجميع المستمعين
+  let idx = broadcastSources.length
+    ? Math.floor(Date.now() / 60000) % broadcastSources.length
+    : 0;
 
   const cleanup = () => {
     closed = true;
@@ -788,23 +866,24 @@ function handleRadioStream(stationKey, req, res) {
   req.on("close", cleanup);
   req.on("aborted", cleanup);
 
-  if (localTracks.length) {
-    const pumpTrack = () => {
+  if (key === "sanad" && broadcastSources.length) {
+    const pumpLive = () => {
       if (closed) return;
-      const filePath = localTracks[idx % localTracks.length];
+      const sourcePath = broadcastSources[idx % broadcastSources.length];
       idx++;
-      activeStream = fs.createReadStream(filePath);
+      activeStream = fs.createReadStream(sourcePath, { highWaterMark: 32 * 1024 });
       activeStream.pipe(res, { end: false });
-      activeStream.on("end", () => { if (!closed) setImmediate(pumpTrack); });
-      activeStream.on("error", () => { if (!closed) setTimeout(pumpTrack, 500); });
+      activeStream.on("end", () => { if (!closed) setImmediate(pumpLive); });
+      activeStream.on("error", () => { if (!closed) setTimeout(pumpLive, 300); });
     };
-    pumpTrack();
+    pumpLive();
     return;
   }
 
-  const upstreamUrl = stationKey === "quran"
+  const upstreamUrl = key === "quran"
     ? (process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || "https://ice1.somafm.com/groovesalad-128-mp3")
     : (process.env.RADIO_UPSTREAM_URL || "https://ice1.somafm.com/groovesalad-128-mp3");
+
   const client = upstreamUrl.startsWith("https:") ? https : http;
   const upstreamReq = client.get(upstreamUrl, (upRes) => {
     activeStream = upRes;
@@ -971,6 +1050,7 @@ server.listen(PORT, "0.0.0.0", () => {
   console.log(`SANAD Unified Server listening on port ${PORT}`);
   console.log(`Public dir: ${PUBLIC_DIR}`);
   console.log(`Uploads dir: ${UPLOADS_DIR}`);
+  console.log(`Radio dir: ${RADIO_DIR}`);
   console.log(`Radio tracks dir: ${RADIO_TRACKS_DIR}`);
   console.log(`Data file: ${STORE_FILE}`);
 });

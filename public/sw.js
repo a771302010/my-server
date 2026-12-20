@@ -1,5 +1,5 @@
 /* Service Worker — سَنَد / my-server */
-const CACHE_VERSION = 'sanad-sw-v3';
+const CACHE_VERSION = 'sanad-sw-v4';
 const CACHE_NAME = CACHE_VERSION;
 const CORE_ASSETS = [
   '/',
@@ -135,14 +135,22 @@ self.addEventListener('push', (event) => {
     payload = { title: 'سَنَد', body: event.data.text() };
   }
 
+  const peer = payload.peer || payload.from || '';
+  const data = {
+    url: payload.url || (peer ? `/?peer=${encodeURIComponent(peer)}` : '/'),
+    peer,
+    msgId: payload.msgId || '',
+    kind: payload.kind || 'message'
+  };
+
   const title = payload.title || 'سَنَد';
   const options = {
     body: payload.body || 'لديك إشعار جديد',
     icon: payload.icon || '/index.html',
     badge: payload.badge || '/index.html',
-    tag: payload.tag || 'sanad-alert',
+    tag: payload.tag || (peer ? `sanad-${peer}` : 'sanad-alert'),
     renotify: true,
-    data: { url: payload.url || '/' }
+    data
   };
 
   event.waitUntil(self.registration.showNotification(title, options));
@@ -150,17 +158,26 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const rawUrl = (event.notification.data && event.notification.data.url) || '/';
+  const notifData = event.notification.data || {};
+  const rawUrl = notifData.url || '/';
   const targetUrl = new URL(rawUrl, self.location.origin).href;
 
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
       for (const client of clients) {
         if (client.url.startsWith(self.location.origin) && 'focus' in client) {
-          if (client.url !== targetUrl && 'navigate' in client) {
+          await client.focus();
+          if (notifData.peer && 'postMessage' in client) {
+            client.postMessage({
+              type: 'SANAD_OPEN_THREAD',
+              peer: notifData.peer,
+              msgId: notifData.msgId || '',
+              kind: notifData.kind || 'message'
+            });
+          } else if (client.url !== targetUrl && 'navigate' in client) {
             client.navigate(targetUrl).catch(() => null);
           }
-          return client.focus();
+          return client;
         }
       }
       if (self.clients.openWindow) {

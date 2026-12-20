@@ -14,11 +14,11 @@ function toAsciiDigits(value) {
 }
 
 function normalizeId(rawId) {
-  return String(rawId || '').trim().toUpperCase();
+  return String(rawId || '').trim().toUpperCase().slice(0, 40);
 }
 
 function normalizeCard(rawCard) {
-  return toAsciiDigits(rawCard).replace(/\D/g, '').trim();
+  return toAsciiDigits(rawCard).replace(/\D/g, '').trim().slice(0, 20);
 }
 
 function sanitizeFileName(rawName) {
@@ -134,13 +134,19 @@ function listGroupsForMember(stateObj, memberCard = '') {
 function findGroup(stateObj, groupId) {
   const groups = ensureGroupsStore(stateObj);
   const targetId = normalizeId(groupId);
+  if (!targetId) return null;
   return groups.find((g) => g && normalizeId(g.id) === targetId) || null;
 }
 
-function addMemberToGroup(stateObj, { groupId, memberCard } = {}) {
+function addMemberToGroup(stateObj, { groupId, memberCard, actorCard = '' } = {}) {
   const group = findGroup(stateObj, groupId);
   if (!group) {
     return { ok: false, code: 'GROUP_NOT_FOUND', message: 'المجموعة غير موجودة.' };
+  }
+
+  const cleanActor = normalizeCard(actorCard);
+  if (cleanActor && group.ownerCard && normalizeCard(group.ownerCard) !== cleanActor) {
+    return { ok: false, code: 'FORBIDDEN_OWNER_ONLY', message: 'إضافة الأعضاء متاحة لمالك المجموعة فقط.' };
   }
 
   const cleanCard = normalizeCard(memberCard);
@@ -163,10 +169,15 @@ function addMemberToGroup(stateObj, { groupId, memberCard } = {}) {
   return { ok: true, group };
 }
 
-function removeMemberFromGroup(stateObj, { groupId, memberCard } = {}) {
+function removeMemberFromGroup(stateObj, { groupId, memberCard, actorCard = '' } = {}) {
   const group = findGroup(stateObj, groupId);
   if (!group) {
     return { ok: false, code: 'GROUP_NOT_FOUND', message: 'المجموعة غير موجودة.' };
+  }
+
+  const cleanActor = normalizeCard(actorCard);
+  if (cleanActor && group.ownerCard && normalizeCard(group.ownerCard) !== cleanActor) {
+    return { ok: false, code: 'FORBIDDEN_OWNER_ONLY', message: 'إزالة الأعضاء متاحة لمالك المجموعة فقط.' };
   }
 
   const cleanCard = normalizeCard(memberCard);
@@ -198,12 +209,20 @@ function postGroupMessage(
     durationSec = 0,
     attachmentData = '',
     fileName = '',
-    mimeType = ''
+    mimeType = '',
+    enforceMembership = true
   } = {}
 ) {
   const group = findGroup(stateObj, groupId);
   if (!group) {
     return { ok: false, code: 'GROUP_NOT_FOUND', message: 'المجموعة غير موجودة.' };
+  }
+
+  const cleanSenderCard = normalizeCard(senderCard);
+  if (enforceMembership && Array.isArray(group.members) && group.members.length > 0) {
+    if (!cleanSenderCard || !isGroupMember(group, cleanSenderCard)) {
+      return { ok: false, code: 'NOT_GROUP_MEMBER', message: 'المرسل ليس عضواً في هذه المجموعة.' };
+    }
   }
 
   const rawText = String(text || '').trim();
@@ -229,7 +248,6 @@ function postGroupMessage(
     return { ok: false, code: 'EMPTY_MESSAGE', message: 'نص الرسالة أو مرفق أو مقطع صوتي مطلوب.' };
   }
 
-  const cleanSenderCard = normalizeCard(senderCard);
   const rawDuration = Number(toAsciiDigits(durationSec));
   const safeDuration = Number.isFinite(rawDuration)
     ? Math.max(0, Math.min(3600, rawDuration))

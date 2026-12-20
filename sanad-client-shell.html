@@ -1,1 +1,609 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1b26" />
+  <link rel="manifest" href="/manifest.json?v=20261221" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg?v=20261221" />
+  <link rel="apple-touch-icon" href="/icon-192.png?v=20261221" />
+  <title>سند • SANAD</title>
+  <style>
+    :root {
+      --bg: #071118;
+      --panel: #0f2230;
+      --panel-2: #142c3d;
+      --gold: #e8c482;
+      --gold-dim: #b8843e;
+      --text: #f3f7fa;
+      --muted: #9fb3c2;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "IBM Plex Sans Arabic", "Cairo", Tahoma, sans-serif;
+      overflow: hidden;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--bg);
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      padding: calc(10px + var(--safe-top)) 14px 10px;
+      background: rgba(11, 27, 38, 0.96);
+      border-bottom: 1px solid rgba(232, 196, 130, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand img { width: 38px; height: 38px; border-radius: 10px; border: 1px solid rgba(232,196,130,.45); object-fit: cover; }
+    .brand-titles { min-width: 0; }
+    .brand-name { font-weight: 800; font-size: 15px; color: var(--gold); line-height: 1.2; }
+    .peer-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .status-pill {
+      font-size: 11px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid rgba(232,196,130,.28);
+      color: var(--gold);
+      white-space: nowrap;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 8px 12px;
+      background: #091721;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      flex-shrink: 0;
+    }
+    .tab-btn {
+      padding: 9px 6px;
+      border-radius: 10px;
+      border: 1px solid rgba(232,196,130,.18);
+      background: var(--panel);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--gold); color: #09151e; border-color: var(--gold); }
+    .main {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .view { display: none; flex-direction: column; gap: 12px; height: 100%; }
+    .view.active { display: flex; }
+    .card {
+      background: var(--panel);
+      border: 1px solid rgba(232,196,130,.18);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, select, button {
+      font-family: inherit;
+      font-size: 14px;
+      border-radius: 10px;
+    }
+    input, select {
+      flex: 1;
+      min-width: 120px;
+      padding: 10px 12px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid rgba(232,196,130,.25);
+    }
+    .btn {
+      padding: 10px 14px;
+      border: 0;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--gold);
+      color: #09151e;
+    }
+    .btn.secondary { background: var(--panel-2); color: var(--text); border: 1px solid rgba(232,196,130,.25); }
+    .btn.danger { background: var(--err); color: #fff; }
+    .btn.ok { background: var(--ok); color: #06130b; }
+    .chat-log {
+      flex: 1;
+      min-height: 160px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-bottom: 6px;
+    }
+    .msg {
+      max-width: 85%;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: var(--panel-2);
+      border: 1px solid rgba(255,255,255,.06);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .msg.me { align-self: flex-start; background: rgba(232,196,130,.16); border-color: rgba(232,196,130,.4); }
+    .msg-meta { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .composer {
+      display: flex;
+      gap: 8px;
+      padding: 8px 0 calc(6px + var(--safe-bottom));
+      flex-shrink: 0;
+    }
+    .call-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: center;
+      text-align: center;
+    }
+    .caller-id-card {
+      width: 100%;
+      padding: 14px;
+      border-radius: 14px;
+      background: var(--panel-2);
+      border: 1px solid rgba(232,196,130,.3);
+    }
+    .caller-name { font-size: 20px; font-weight: 800; color: var(--gold); }
+    .caller-num { font-size: 15px; color: var(--text); direction: ltr; margin-top: 2px; }
+    .call-banner {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      background: rgba(245,158,11,.14);
+      border: 1px solid rgba(245,158,11,.45);
+      color: #fde68a;
+    }
+    .video-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      width: 100%;
+    }
+    video {
+      width: 100%;
+      height: 180px;
+      object-fit: cover;
+      border-radius: 12px;
+      background: #040a0f;
+      border: 1px solid rgba(232,196,130,.22);
+    }
+    .contact-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px;
+      border-radius: 10px;
+      background: var(--bg);
+      margin-top: 8px;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img id="appIcon" src="/icon-192.png?v=20261221" alt="SANAD" />
+        <div class="brand-titles">
+          <div class="brand-name" id="headerBrand">سند • SANAD</div>
+          <div class="peer-sub" id="headerPeer">غير متصل — أدخل رقمك 88XXXXXX</div>
+        </div>
+      </div>
+      <div class="status-pill" id="wsPill">WS: فصل</div>
+    </header>
 
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="chat">المراسلة</button>
+      <button class="tab-btn" data-tab="call">المكالمات</button>
+      <button class="tab-btn" data-tab="radio">الراديو</button>
+    </nav>
+
+    <main class="main">
+      <!-- تبويب المراسلة -->
+      <section class="view active" id="view-chat">
+        <div class="card">
+          <div class="row">
+            <input id="myCard" placeholder="رقمي (88XXXXXX)" maxlength="8" />
+            <input id="peerCard" placeholder="رقم الطرف (88XXXXXX)" maxlength="8" />
+            <input id="peerAlias" placeholder="اسم محفوظ (اختياري)" />
+            <button class="btn secondary" id="saveContactBtn">حفظ</button>
+          </div>
+          <div id="contactsList"></div>
+        </div>
+
+        <div class="card chat-log" id="chatLog"></div>
+
+        <form class="composer" id="chatForm">
+          <input id="chatInput" placeholder="اكتب رسالة مشفرة..." autocomplete="off" />
+          <button class="btn" type="submit">إرسال</button>
+        </form>
+      </section>
+
+      <!-- تبويب المكالمات -->
+      <section class="view" id="view-call">
+        <div class="card call-box">
+          <div class="caller-id-card">
+            <div class="caller-name" id="callDisplayName">لا توجد مكالمة نشطة</div>
+            <div class="caller-num" id="callDisplayNumber">--</div>
+            <div class="peer-sub" id="callTimer">00:00</div>
+          </div>
+
+          <div class="call-banner" id="callBanner">جاهز للاتصال الصوتي والمرئي</div>
+
+          <div class="video-grid">
+            <video id="remoteVideo" autoplay playsinline></video>
+            <video id="localVideo" autoplay playsinline muted></video>
+          </div>
+
+          <div class="row">
+            <button class="btn ok" id="startAudioBtn">اتصال صوتي</button>
+            <button class="btn" id="startVideoBtn">اتصال فيديو</button>
+            <button class="btn secondary" id="retryCallServerBtn">إعادة فحص الخادم</button>
+            <button class="btn danger" id="hangupBtn">إنهاء</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- تبويب الراديو -->
+      <section class="view" id="view-radio">
+        <div class="card">
+          <div class="caller-name" style="font-size:17px;">راديو سند — بث مباشر</div>
+          <div class="peer-sub" id="radioStatus" style="margin:6px 0 10px;">READY</div>
+          <div class="row">
+            <select id="radioStreamSelect">
+              <option value="https://stream.live.vc.bbcmedia.co.uk/bbc_arabic_radio">بث إخباري احتياطي</option>
+              <option value="/api/radio/stream">بث الخادم المحلي (/api/radio/stream)</option>
+            </select>
+            <button class="btn ok" id="radioPlayBtn">تشغيل البث</button>
+            <button class="btn danger" id="radioStopBtn">إيقاف البث</button>
+          </div>
+          <audio id="radioAudio" preload="none"></audio>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'sanad_client_v20261221';
+      const state = Object.assign({
+        myCard: '88851000',
+        peerCard: '88881122',
+        contacts: {},
+        messages: []
+      }, JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'));
+
+      const el = (id) => document.getElementById(id);
+      const persist = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+
+      const normCard = (v) => String(v || '').replace(/[٠-٩]/g, d => String.fromCharCode(d.charCodeAt(0) - 1632)).replace(/\D/g, '').slice(0, 8);
+      const formatCaller = (card, fallbackName) => {
+        const clean = normCard(card);
+        const saved = state.contacts[clean] || fallbackName || '';
+        return {
+          clean,
+          label: saved ? `${saved} (${clean || 'غير معروف'})` : (clean || 'رقم غير معروف'),
+          nameOnly: saved || (clean || 'رقم غير معروف'),
+          numberOnly: clean || 'غير معروف'
+        };
+      };
+
+      // تبديل التبويبات
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+          btn.classList.add('active');
+          el('view-' + btn.dataset.tab).classList.add('active');
+        });
+      });
+
+      // تحديث الترويسة وهوية الطرف
+      function syncIdentityUI() {
+        el('myCard').value = state.myCard;
+        el('peerCard').value = state.peerCard;
+        const info = formatCaller(state.peerCard);
+        el('headerPeer').textContent = `أنا: ${state.myCard || '---'} | الطرف: ${info.label}`;
+        el('callDisplayName').textContent = info.nameOnly;
+        el('callDisplayNumber').textContent = info.numberOnly;
+      }
+
+      function renderContacts() {
+        const box = el('contactsList');
+        box.innerHTML = '';
+        Object.entries(state.contacts).forEach(([card, name]) => {
+          const row = document.createElement('div');
+          row.className = 'contact-item';
+          row.innerHTML = `<div><strong>${name}</strong><div class="peer-sub">${card}</div></div>`;
+          const pick = document.createElement('button');
+          pick.className = 'btn secondary';
+          pick.textContent = 'اختيار';
+          pick.onclick = () => { state.peerCard = card; persist(); syncIdentityUI(); };
+          row.appendChild(pick);
+          box.appendChild(row);
+        });
+      }
+
+      function renderMessages() {
+        const log = el('chatLog');
+        log.innerHTML = '';
+        state.messages.slice(-60).forEach(m => {
+          const div = document.createElement('div');
+          div.className = 'msg' + (m.from === state.myCard ? ' me' : '');
+          const who = formatCaller(m.from, m.fromName).label;
+          div.innerHTML = `<div class="msg-meta">${who}</div><div>${m.text}</div>`;
+          log.appendChild(div);
+        });
+        log.scrollTop = log.scrollHeight;
+      }
+
+      el('saveContactBtn').onclick = () => {
+        state.myCard = normCard(el('myCard').value) || state.myCard;
+        const peer = normCard(el('peerCard').value);
+        const alias = el('peerAlias').value.trim();
+        if (peer) {
+          state.peerCard = peer;
+          if (alias) state.contacts[peer] = alias;
+        }
+        persist();
+        syncIdentityUI();
+        renderContacts();
+      };
+
+      // WebSocket مع إعادة اتصال تلقائية
+      let ws = null;
+      let reconnectTimer = null;
+      function connectWs() {
+        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        try {
+          ws = new WebSocket(`${proto}//${location.host}`);
+        } catch (_) {
+          scheduleReconnect();
+          return;
+        }
+        ws.onopen = () => {
+          el('wsPill').textContent = 'WS: متصل';
+          ws.send(JSON.stringify({ type: 'register', from: state.myCard, presence: 'online' }));
+        };
+        ws.onclose = () => {
+          el('wsPill').textContent = 'WS: فصل';
+          scheduleReconnect();
+        };
+        ws.onerror = () => {
+          el('wsPill').textContent = 'WS: خطأ';
+        };
+        ws.onmessage = async (ev) => {
+          let data;
+          try { data = JSON.parse(ev.data); } catch (_) { return; }
+          if (data.type === 'new_message') {
+            state.messages.push({ from: data.from, fromName: data.fromName, text: data.text, ts: Date.now() });
+            persist();
+            renderMessages();
+          } else if (data.type === 'call_signal' && data.signal) {
+            handleCallSignal(data.signal);
+          }
+        };
+      }
+      function scheduleReconnect() {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(connectWs, 3000);
+      }
+
+      el('chatForm').onsubmit = (e) => {
+        e.preventDefault();
+        const text = el('chatInput').value.trim();
+        if (!text) return;
+        const msg = {
+          type: 'chat',
+          id: 'm_' + Date.now(),
+          from: state.myCard,
+          to: state.peerCard,
+          text,
+          timestamp: Date.now()
+        };
+        if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+        state.messages.push({ from: state.myCard, text, ts: Date.now() });
+        persist();
+        renderMessages();
+        el('chatInput').value = '';
+      };
+
+      // WebRTC + إظهار هوية المتصل حتى لو غير محفوظ
+      let pc = null;
+      let localStream = null;
+      let callSeconds = 0;
+      let callTimerId = null;
+
+      const rtcConfig = {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      };
+
+      function startTimer() {
+        clearInterval(callTimerId);
+        callSeconds = 0;
+        callTimerId = setInterval(() => {
+          callSeconds += 1;
+          const mm = String(Math.floor(callSeconds / 60)).padStart(2, '0');
+          const ss = String(callSeconds % 60).padStart(2, '0');
+          el('callTimer').textContent = `${mm}:${ss}`;
+        }, 1000);
+      }
+
+      async function startCall(withVideo) {
+        const target = normCard(el('peerCard').value) || state.peerCard;
+        if (!target) {
+          el('callBanner').textContent = 'أدخل رقم الطرف أولاً (88XXXXXX).';
+          return;
+        }
+        state.peerCard = target;
+        syncIdentityUI();
+
+        try {
+          localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo });
+          el('localVideo').srcObject = localStream;
+        } catch (err) {
+          el('callBanner').textContent = 'تعذر الوصول للكاميرا/الميكروفون: ' + (err.message || err);
+          return;
+        }
+
+        pc = new RTCPeerConnection(rtcConfig);
+        localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+        pc.ontrack = (ev) => {
+          if (ev.streams && ev.streams[0]) el('remoteVideo').srcObject = ev.streams[0];
+        };
+        pc.onicecandidate = (ev) => {
+          if (ev.candidate && ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({
+              type: 'call_signal',
+              signal: { kind: 'ice', from: state.myCard, to: target, candidate: ev.candidate }
+            }));
+          }
+        };
+
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({
+            type: 'call_signal',
+            signal: { kind: 'offer', from: state.myCard, fromName: state.contacts[state.myCard] || '', to: target, sdp: offer, video: withVideo }
+          }));
+          el('callBanner').textContent = `جاري الاتصال بـ ${formatCaller(target).label}...`;
+          startTimer();
+        } else {
+          el('callBanner').textContent = 'تعذر الوصول لخادم المكالمات — إعادة المحاولة';
+        }
+      }
+
+      async function handleCallSignal(sig) {
+        const info = formatCaller(sig.from, sig.fromName);
+        el('callDisplayName').textContent = info.nameOnly;
+        el('callDisplayNumber').textContent = info.numberOnly;
+
+        if (sig.kind === 'offer') {
+          el('callBanner').textContent = `مكالمة واردة من ${info.label}`;
+          if (!localStream) {
+            localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: Boolean(sig.video) });
+            el('localVideo').srcObject = localStream;
+          }
+          pc = new RTCPeerConnection(rtcConfig);
+          localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+          pc.ontrack = (ev) => {
+            if (ev.streams && ev.streams[0]) el('remoteVideo').srcObject = ev.streams[0];
+          };
+          pc.onicecandidate = (ev) => {
+            if (ev.candidate && ws && ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({
+                type: 'call_signal',
+                signal: { kind: 'ice', from: state.myCard, to: sig.from, candidate: ev.candidate }
+              }));
+            }
+          };
+          await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          ws.send(JSON.stringify({
+            type: 'call_signal',
+            signal: { kind: 'answer', from: state.myCard, to: sig.from, sdp: answer }
+          }));
+          startTimer();
+        } else if (sig.kind === 'answer' && pc) {
+          await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+          el('callBanner').textContent = `متصل الآن مع ${info.label}`;
+        } else if (sig.kind === 'ice' && pc && sig.candidate) {
+          try { await pc.addIceCandidate(new RTCIceCandidate(sig.candidate)); } catch (_) {}
+        } else if (sig.kind === 'hangup') {
+          hangup();
+        }
+      }
+
+      function hangup() {
+        clearInterval(callTimerId);
+        if (pc) { try { pc.close(); } catch (_) {} pc = null; }
+        if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+        el('localVideo').srcObject = null;
+        el('remoteVideo').srcObject = null;
+        el('callBanner').textContent = 'تم إنهاء المكالمة';
+      }
+
+      el('startAudioBtn').onclick = () => startCall(false);
+      el('startVideoBtn').onclick = () => startCall(true);
+      el('hangupBtn').onclick = () => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'call_signal', signal: { kind: 'hangup', from: state.myCard, to: state.peerCard } }));
+        }
+        hangup();
+      };
+      el('retryCallServerBtn').onclick = async () => {
+        el('callBanner').textContent = 'جاري فحص الخادم...';
+        try {
+          const r = await fetch('/api/client/protocol-status', { cache: 'no-store' });
+          el('callBanner').textContent = r.ok ? 'الخادم متاح — أعد الاتصال.' : 'الخادم استجاب بحالة غير متوقعة.';
+        } catch (_) {
+          el('callBanner').textContent = 'تعذر الوصول لخادم المكالمات — إعادة المحاولة';
+        }
+        connectWs();
+      };
+
+      // الراديو
+      const radioAudio = el('radioAudio');
+      el('radioPlayBtn').onclick = async () => {
+        radioAudio.src = el('radioStreamSelect').value;
+        try {
+          await radioAudio.play();
+          el('radioStatus').textContent = 'يعمل الآن';
+        } catch (_) {
+          el('radioStatus').textContent = 'تعذر تشغيل البث (تحقق من الرابط أو صلاحية الصوت)';
+        }
+      };
+      el('radioStopBtn').onclick = () => {
+        radioAudio.pause();
+        radioAudio.removeAttribute('src');
+        el('radioStatus').textContent = 'متوقف';
+      };
+
+      // تحديث Service Worker لتجاوز كاش الأيقونة
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.update()));
+      }
+
+      syncIdentityUI();
+      renderContacts();
+      renderMessages();
+      connectWs();
+    })();
+  </script>
+</body>
+</html>

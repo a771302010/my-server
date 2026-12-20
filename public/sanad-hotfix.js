@@ -1,11 +1,11 @@
 /**
- * Sanad Hotfix (v2.3.0 - Unified iOS & Android Stability, Video Calls & Auto-Binding)
+ * Sanad Hotfix (v2.3.1 - Unified iOS & Android Stability, Video Calls & Auto-Binding)
  * منظومة سند الرقمية الذكية - حزمة الاستقرار الكاملة، تثبيت الشاشات، المكالمات المرئية، والربط التلقائي
  */
 (function attachSanadHotfix() {
   'use strict';
 
-  var VERSION = '2.3.0';
+  var VERSION = '2.3.1';
   var SUPPORT_LINE = '88885059';
   var LEGACY_DUPLICATE = '88885050';
   var LEGACY_WILDCARD = '88888888';
@@ -25,11 +25,17 @@
     return GROUP_PREFIX_RE.test(String(id || '').trim());
   }
 
+  function normalizeArabicDigits(str) {
+    return String(str || '').replace(/[٠-٩]/g, function (d) {
+      return String.fromCharCode(d.charCodeAt(0) - 1632);
+    });
+  }
+
   function normalizePeer(id) {
     var s = String(id || '').trim();
     if (!s) return '';
     if (isGroupId(s)) return s;
-    var digits = s.replace(/\D/g, '');
+    var digits = normalizeArabicDigits(s).replace(/\D/g, '');
     if (digits === LEGACY_DUPLICATE || digits === LEGACY_WILDCARD) {
       return SUPPORT_LINE;
     }
@@ -201,7 +207,9 @@
 
   function syncViewport() {
     if (viewportRaf) return;
-    var schedule = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : function (cb) { return setTimeout(cb, 16); };
+    var schedule = typeof requestAnimationFrame === 'function'
+      ? requestAnimationFrame
+      : function (cb) { return setTimeout(cb, 16); };
     viewportRaf = schedule(function () {
       viewportRaf = 0;
       var vv = window.visualViewport;
@@ -292,7 +300,7 @@
       var isLocal = Boolean(
         video.dataset.localVideo === '1' ||
         video.classList.contains('local-video') ||
-        /local|self|preview/i.test(video.id || '' + (video.className || ''))
+        /local|self|preview/i.test((video.id || '') + ' ' + (video.className || ''))
       );
       hardenVideoElement(video, isLocal);
     });
@@ -332,7 +340,12 @@
   // -------------------------------------------------------------------------
   // 1) منع وميض/إعادة تحميل الشاشة عند وصول إشعار تحديث الخدمة (SW)
   // -------------------------------------------------------------------------
+  var reloadGuardInstalled = false;
+
   function neutralizeForcedReload() {
+    if (reloadGuardInstalled) return;
+    reloadGuardInstalled = true;
+
     var origReload = window.location.reload.bind(window.location);
     var allowManualReload = false;
     var reloadTimer = null;
@@ -668,7 +681,12 @@
     observerAttached = true;
   }
 
+  var stabilityGuardsInstalled = false;
+
   function installStabilityGuards() {
+    if (stabilityGuardsInstalled) return;
+    stabilityGuardsInstalled = true;
+
     if (!document.getElementById('sanad-hotfix-style')) {
       var style = document.createElement('style');
       style.id = 'sanad-hotfix-style';

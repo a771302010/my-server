@@ -1,4 +1,4 @@
-use strict";
+"use strict";
 
 const path = require("path");
 const fs = require("fs");
@@ -101,7 +101,9 @@ const LAYOUT_SAFE_CONFIG = {
   preserveClientDataOnUpdate: true,
   callAutoReconnect: true,
   supportsAudioCalls: true,
-  supportsVideoCalls: true
+  supportsVideoCalls: true,
+  videoRenderMode: "playsinline-contain-safe",
+  preventScrollBounce: true
 };
 
 const RADIO_LIVE_META = {
@@ -121,7 +123,8 @@ const FEDERATION_SERVERS = parseJsonEnv("FEDERATION_SERVERS_JSON", [
 const RECEIVER_ENDPOINTS = parseJsonEnv("RECEIVER_ENDPOINTS_JSON", []);
 const ICE_SERVERS = parseJsonEnv("ICE_SERVERS_JSON", [
   { urls: "stun:stun.l.google.com:19302" },
-  { urls: "stun:stun1.l.google.com:19302" }
+  { urls: "stun:stun1.l.google.com:19302" },
+  { urls: "stun:stun2.l.google.com:19302" }
 ]);
 
 const defaultStore = {
@@ -530,10 +533,8 @@ function isSavedInContacts(peerId, ownerCode = "") {
 }
 
 function buildVCard(contact) {
-  const safeName = String(contact.name || contact.code).replace(/[
-;]/g, " ");
-  return ["BEGIN:VCARD", "VERSION:3.0", `FN:${safeName}`, "ORG:Sanad Digital Network", `TEL;TYPE=CELL,VOICE:${contact.code}`, contact.email ? `EMAIL;TYPE=INTERNET:${contact.email}` : "", `NOTE:Sanad ID ${contact.code} (${contact.plan || "Sanad"})`, "END:VCARD"].filter(Boolean).join("
-");
+  const safeName = String(contact.name || contact.code).replace(/[\r\n;]/g, " ");
+  return ["BEGIN:VCARD", "VERSION:3.0", `FN:${safeName}`, "ORG:Sanad Digital Network", `TEL;TYPE=CELL,VOICE:${contact.code}`, contact.email ? `EMAIL;TYPE=INTERNET:${contact.email}` : "", `NOTE:Sanad ID ${contact.code} (${contact.plan || "Sanad"})`, "END:VCARD"].filter(Boolean).join("\r\n");
 }
 
 function getLocalRadioTrackPaths() {
@@ -627,18 +628,14 @@ function parseMultipartSingleFile(req) {
       while (pos !== -1) {
         const start = pos + boundary.length;
         if (buf.slice(start, start + 2).equals(Buffer.from("--"))) break;
-        const headerEnd = buf.indexOf(Buffer.from("
-
-"), start);
+        const headerEnd = buf.indexOf(Buffer.from("\r\n\r\n"), start);
         if (headerEnd === -1) break;
         const rawHeaders = buf.slice(start, headerEnd).toString("utf8");
         const bodyStart = headerEnd + 4, nextBoundary = buf.indexOf(boundary, bodyStart);
         if (nextBoundary === -1) break;
         let partBody = buf.slice(bodyStart, nextBoundary);
-        if (partBody.slice(-2).equals(Buffer.from("
-"))) partBody = partBody.slice(0, -2);
-        const nameMatch = rawHeaders.match(/name="([^"]+)"/i), fileMatch = rawHeaders.match(/filename="([^"]*)"/i), typeMatch = rawHeaders.match(/Content-Type:\s*([^
-]+)/i);
+        if (partBody.slice(-2).equals(Buffer.from("\r\n"))) partBody = partBody.slice(0, -2);
+        const nameMatch = rawHeaders.match(/name="([^"]+)"/i), fileMatch = rawHeaders.match(/filename="([^"]*)"/i), typeMatch = rawHeaders.match(/Content-Type:\s*([^\r\n]+)/i);
         const fieldName = nameMatch ? nameMatch[1] : "";
         if (fileMatch && fileMatch[1]) file = { fieldName, fileName: fileMatch[1], mimeType: typeMatch ? typeMatch[1].trim() : "", buffer: partBody };
         else if (fieldName) fields[fieldName] = partBody.toString("utf8");
@@ -687,12 +684,6 @@ function isPeerOnline(peerId) {
   const norm = normalizePeerId(peerId);
   const set = onlineClients.get(norm);
   if (set && set.size) return Array.from(set).some(e => e.presence === "online");
-  return (Date.now() - (lastActivityMap.get(norm) || 0)) < 60_000;
-}
-function isPeerReachable(peerId) {
-  const norm = normalizePeerId(peerId);
-  const set = onlineClients.get(norm);
-  if (set && set.size) return Array.from(set).some(e => e.ws && e.ws.readyState === 1);
   return (Date.now() - (lastActivityMap.get(norm) || 0)) < 60_000;
 }
 function getClientPresence(sanadId) {
@@ -783,7 +774,7 @@ function clearCallSession(callId) {
   activeCalls.delete(callId);
 }
 
-function applyCallLifecycle(sig, senderWs = null) {
+function applyCallLifecycle(sig) {
   const callId = String(sig.callId || `call_${sig.from}_${sig.to}`);
   const callKind = (sig.callKind || sig.kind) === "video" ? "video" : "audio";
 
@@ -805,9 +796,7 @@ function applyCallLifecycle(sig, senderWs = null) {
 
   if (sig.action === "ringing_ack") {
     const s = activeCalls.get(callId);
-    if (s && s.state !== "connected") {
-      s.state = "ringing_confirmed";
-    }
+    if (s && s.state !== "connected") s.state = "ringing_confirmed";
     return;
   }
 
@@ -945,7 +934,14 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
 
 /* RTC & Call Signaling Endpoints */
 app.get("/api/rtc/config", (_req, res) => {
-  res.json({ ok: true, iceServers: ICE_SERVERS, supportsVideo: true, supportsAudio: true, ringTimeoutMs: CALL_RING_TIMEOUT_MS });
+  res.json({
+    ok: true,
+    iceServers: ICE_SERVERS,
+    supportsVideo: true,
+    supportsAudio: true,
+    ringTimeoutMs: CALL_RING_TIMEOUT_MS,
+    layout: LAYOUT_SAFE_CONFIG
+  });
 });
 
 app.get("/api/calls/signals", (req, res) => {
@@ -968,11 +964,12 @@ app.post("/api/calls/signal", rateLimit({ windowMs: 60_000, max: 180, keyPrefix:
     callId: String(sig.callId || `call_${from}_${to}`),
     kind: callKind,
     callKind,
+    iceServers: ICE_SERVERS,
     from,
     to,
     ts: Date.now()
   };
-  applyCallLifecycle(normSig, null);
+  applyCallLifecycle(normSig);
   const delivered = broadcast({ type: "call_signal", signal: normSig }, [to]) > 0;
   if (!delivered) {
     if (normSig.action === "candidate" && normSig.candidate) {
@@ -1024,7 +1021,7 @@ app.post("/api/push/unsubscribe", (req, res) => {
 app.get("/health", (_req, res) => {
   pruneExpiredMessages();
   res.json({
-    ok: true, service: "SANAD Unified Server", version: "10.1.0", uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
+    ok: true, service: "SANAD Unified Server", version: "10.2.0", uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     supportLine: SUPPORT_LINE, pushEnabled, onlineUsers: onlineClients.size, activeCalls: activeCalls.size,
     contacts: Object.keys(store.contacts).length, messages: store.messages.length, cards: Object.keys(store.cards).length,
     calls: store.calls.length, tabs: TABS_CONFIG, settingsIndex: SETTINGS_INDEX, layout: LAYOUT_SAFE_CONFIG, iceServers: ICE_SERVERS
@@ -1282,6 +1279,12 @@ app.get("*", (req, res, next) => {
   return next();
 });
 
+app.use((err, _req, res, _next) => {
+  console.error("Express error:", err?.message || err);
+  if (res.headersSent) return;
+  res.status(err?.status || 500).json({ ok: false, error: err?.message === "cors_blocked" ? "cors_blocked" : "internal_error" });
+});
+
 const server = http.createServer(app);
 server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;
@@ -1298,6 +1301,7 @@ wss.on("connection", (ws) => {
   let boundId = "", clientEntry = null;
   ws.isAlive = true;
   ws.on("pong", () => { ws.isAlive = true; });
+  ws.on("error", () => {});
 
   ws.on("message", (raw) => {
     let data = null;
@@ -1323,7 +1327,7 @@ wss.on("connection", (ws) => {
         pendingCallSignals.delete(boundId);
         persistStore();
       }
-      ws.send(JSON.stringify({ type: "registered", sanadId: boundId, presence, online: presence === "online", iceServers: ICE_SERVERS }));
+      ws.send(JSON.stringify({ type: "registered", sanadId: boundId, presence, online: presence === "online", iceServers: ICE_SERVERS, layout: LAYOUT_SAFE_CONFIG }));
       return;
     }
 
@@ -1345,7 +1349,7 @@ wss.on("connection", (ws) => {
       if (!from || !rawTo) return;
       const callKind = (data.signal.callKind || data.signal.kind) === "video" ? "video" : "audio";
       if (data.signal.action === "group_join" && isGroupOrRoomId(rawTo)) {
-        broadcast({ type: "call_signal", signal: { ...data.signal, from, to: rawTo, kind: callKind, callKind } }, getGroupOrRoomMembers(rawTo).filter(m => m !== from));
+        broadcast({ type: "call_signal", signal: { ...data.signal, from, to: rawTo, kind: callKind, callKind, iceServers: ICE_SERVERS } }, getGroupOrRoomMembers(rawTo).filter(m => m !== from));
         return;
       }
       const to = normalizePeerId(rawTo);
@@ -1363,7 +1367,7 @@ wss.on("connection", (ws) => {
         toName: resolveDisplayName(to, from)
       };
 
-      applyCallLifecycle(sig, ws);
+      applyCallLifecycle(sig);
 
       if (sig.action === "offer") {
         deliverNotificationToPeer(to, buildAppNotification({ kind: "call", from, to, threadId: from, callKind, callId, ring: true }));
@@ -1415,7 +1419,9 @@ function shutdown(signal) {
 }
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("unhandledRejection", (reason) => { console.error("Unhandled Rejection:", reason); });
+process.on("uncaughtException", (err) => { console.error("Uncaught Exception:", err?.message || err); flushStoreSync(); });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`SANAD Unified Server v10.1.0 listening on port ${PORT}`);
+  console.log(`SANAD Unified Server v10.2.0 listening on port ${PORT}`);
 });

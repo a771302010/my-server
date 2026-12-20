@@ -38,7 +38,6 @@
       .chat-thread, .messages-list, .thread-messages, [data-chat-scroll] {
         overscroll-behavior-y: contain;
         -webkit-overflow-scrolling: touch;
-        transform: translateZ(0);
       }
 
       .composer, .chat-composer, .message-composer, [data-composer] {
@@ -70,8 +69,8 @@
       }
 
       .sanad-tier-lit {
-        outline: 2px solid #2dd4bf !important;
-        box-shadow: 0 0 0 6px rgba(45, 212, 191, 0.22), 0 0 20px rgba(45, 212, 191, 0.35) !important;
+        outline: 2px solid #d4af37 !important;
+        box-shadow: 0 0 0 6px rgba(212, 175, 55, 0.22), 0 0 20px rgba(30, 64, 175, 0.35) !important;
         transition: box-shadow 0.25s ease, outline-color 0.25s ease !important;
       }
     `;
@@ -80,23 +79,42 @@
 
   let savedScrollY = 0;
   let isScrollLocked = false;
+  let isRecordingActive = false;
   let recordingTimer = null;
+  let focusOutTimer = null;
   let rafViewportId = 0;
+
+  function safeCssEscape(val) {
+    const str = String(val ?? '');
+    if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+      return CSS.escape(str);
+    }
+    return str.replace(/([^\w-])/g, '\\$1');
+  }
 
   function updateViewportMetrics() {
     rafViewportId = 0;
     const vv = window.visualViewport;
-    const height = vv ? vv.height : window.innerHeight;
+    const layoutHeight = document.documentElement.clientHeight || window.innerHeight;
+    const height = vv ? vv.height : layoutHeight;
     const offsetTop = vv ? vv.offsetTop : 0;
-    const kb = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - offsetTop)) : 0;
+    const kb = vv ? Math.max(0, Math.round(layoutHeight - vv.height - offsetTop)) : 0;
 
     document.documentElement.style.setProperty('--sanad-vh', `${height * 0.01}px`);
-    document.documentElement.style.setProperty('--sanad-kb', `${kb}px`);
+    document.documentElement.style.setProperty('--sanad-kb', `${kb > 80 ? kb : 0}px`);
   }
 
   function scheduleViewportUpdate() {
     if (rafViewportId) return;
     rafViewportId = requestAnimationFrame(updateViewportMetrics);
+  }
+
+  function hasOpenCallSheet() {
+    return Boolean(
+      document.querySelector(
+        '.call-overlay.is-open, .call-modal.is-open, [data-call-sheet].is-open, .call-overlay.active, .call-modal.active'
+      )
+    );
   }
 
   function lockBodyScroll() {
@@ -109,29 +127,33 @@
 
   function unlockBodyScroll() {
     if (!isScrollLocked) return;
+    const y = savedScrollY;
     isScrollLocked = false;
     document.body.classList.remove('sanad-lock-scroll');
     document.body.style.top = '';
-    window.scrollTo(0, savedScrollY);
+    requestAnimationFrame(() => window.scrollTo(0, y));
   }
 
   function isVoiceRecordTarget(target) {
-    if (!target || !target.closest) return false;
     return Boolean(
+      target &&
+      target.closest &&
       target.closest('[data-record-voice], [data-voice-record], .voice-record-btn, .mic-btn, .ptt-btn')
     );
   }
 
   function isDialpadOrCallTarget(target) {
-    if (!target || !target.closest) return false;
     return Boolean(
+      target &&
+      target.closest &&
       target.closest('.dialpad, .keypad, .call-overlay, .call-modal, [data-call-sheet], [data-dialpad]')
     );
   }
 
   function isTextInputTarget(target) {
-    if (!target || !target.closest) return false;
     return Boolean(
+      target &&
+      target.closest &&
       target.closest('textarea, input[type="text"], input[type="search"], input[type="tel"], [contenteditable="true"]')
     );
   }
@@ -144,60 +166,68 @@
       }
     } catch (_) {}
     try {
-      return String(localStorage.getItem('sanad_active_code') || localStorage.getItem('sanadCode') || '').trim();
+      return String(
+        localStorage.getItem('sanad_active_code') ||
+          localStorage.getItem('sanadCode') ||
+          ''
+      ).trim();
     } catch (_) {
       return '';
+    }
+  }
+
+  function setRecordingState(active) {
+    clearTimeout(recordingTimer);
+    isRecordingActive = Boolean(active);
+    document.body.classList.toggle('sanad-recording-active', isRecordingActive);
+
+    if (isRecordingActive) {
+      lockBodyScroll();
+      recordingTimer = setTimeout(() => setRecordingState(false), 120000);
+    } else if (!hasOpenCallSheet()) {
+      unlockBodyScroll();
     }
   }
 
   // إضاءة الباقات والبطاقات
   document.addEventListener('click', (ev) => {
     const tierEl = ev.target && ev.target.closest ? ev.target.closest('[data-tier], .tier-card') : null;
-    if (tierEl) {
-      document.querySelectorAll('.sanad-tier-lit').forEach((el) => el.classList.remove('sanad-tier-lit'));
-      tierEl.classList.add('sanad-tier-lit');
-    }
+    if (!tierEl) return;
+    document.querySelectorAll('.sanad-tier-lit').forEach((el) => el.classList.remove('sanad-tier-lit'));
+    tierEl.classList.add('sanad-tier-lit');
   }, true);
 
-  // تثبيت الشاشة أثناء تسجيل الصوت
+  // تثبيت الشاشة أثناء تسجيل الصوت فقط (دون قفل مفاجئ للوحة الاتصال أثناء النقر)
   document.addEventListener('pointerdown', (ev) => {
     if (isVoiceRecordTarget(ev.target)) {
-      document.body.classList.add('sanad-recording-active');
-      lockBodyScroll();
-      clearTimeout(recordingTimer);
-      recordingTimer = setTimeout(() => {
-        setRecordingState(false);
-      }, 120000);
-    } else if (isDialpadOrCallTarget(ev.target)) {
-      lockBodyScroll();
+      setRecordingState(true);
     }
   }, { passive: true, capture: true });
 
-  function setRecordingState(active) {
-    clearTimeout(recordingTimer);
-    document.body.classList.toggle('sanad-recording-active', Boolean(active));
-    if (!active && !document.querySelector('.call-overlay.is-open, .call-modal.is-open, [data-call-sheet].is-open')) {
-      unlockBodyScroll();
-    }
-  }
+  window.addEventListener('pointerup', () => {
+    if (isRecordingActive) setRecordingState(false);
+  }, { passive: true });
 
-  window.addEventListener('pointerup', () => setRecordingState(false), { passive: true });
-  window.addEventListener('pointercancel', () => setRecordingState(false), { passive: true });
+  window.addEventListener('pointercancel', () => {
+    if (isRecordingActive) setRecordingState(false);
+  }, { passive: true });
 
-  // منع قفز الصفحة عند التركيز على الكتابة أو أرقام المكالمات
+  // تحديث أبعاد الإطار والكيبورد
   document.addEventListener('focusin', (ev) => {
+    clearTimeout(focusOutTimer);
     if (isTextInputTarget(ev.target) || isDialpadOrCallTarget(ev.target)) {
       scheduleViewportUpdate();
     }
   }, true);
 
   document.addEventListener('focusout', () => {
-    setTimeout(() => {
+    clearTimeout(focusOutTimer);
+    focusOutTimer = setTimeout(() => {
       scheduleViewportUpdate();
-      if (!document.body.classList.contains('sanad-recording-active')) {
+      if (!isRecordingActive && !hasOpenCallSheet()) {
         unlockBodyScroll();
       }
-    }, 120);
+    }, 180);
   }, true);
 
   if (window.visualViewport) {
@@ -207,19 +237,27 @@
   window.addEventListener('resize', scheduleViewportUpdate, { passive: true });
   updateViewportMetrics();
 
-  async function deleteMessageSafe(msgId, scope = 'both') {
+  async function deleteMessageSafe(msgId, scope = 'both', options = {}) {
     if (!msgId) return false;
     const cleanId = String(msgId).trim();
-    const el = document.querySelector(`[data-msg-id="${CSS.escape(cleanId)}"]`);
-    if (el) el.remove();
+    const actor = getActiveSanadId();
+    const optimistic = options.optimistic !== false;
 
+    const el = document.querySelector(`[data-msg-id="${safeCssEscape(cleanId)}"]`);
+    const parent = el ? el.parentNode : null;
+    const nextSibling = el ? el.nextSibling : null;
+
+    let prevMessages = null;
     try {
       if (typeof globalThis.state === 'object' && globalThis.state && Array.isArray(globalThis.state.messages)) {
-        globalThis.state.messages = globalThis.state.messages.filter((m) => String(m && m.id) !== cleanId);
+        prevMessages = globalThis.state.messages.slice();
+        if (optimistic) {
+          globalThis.state.messages = globalThis.state.messages.filter((m) => String(m && m.id) !== cleanId);
+        }
       }
     } catch (_) {}
 
-    const actor = getActiveSanadId();
+    if (optimistic && el) el.remove();
 
     try {
       const resp = await fetch('/api/messages/delete', {
@@ -233,8 +271,23 @@
           scope
         })
       });
-      return resp.ok;
+
+      if (!resp.ok) {
+        if (optimistic && parent && el) parent.insertBefore(el, nextSibling);
+        if (optimistic && prevMessages && globalThis.state) globalThis.state.messages = prevMessages;
+        return false;
+      }
+
+      if (!optimistic) {
+        if (el) el.remove();
+        if (prevMessages && globalThis.state) {
+          globalThis.state.messages = prevMessages.filter((m) => String(m && m.id) !== cleanId);
+        }
+      }
+      return true;
     } catch (_) {
+      if (optimistic && parent && el) parent.insertBefore(el, nextSibling);
+      if (optimistic && prevMessages && globalThis.state) globalThis.state.messages = prevMessages;
       return false;
     }
   }

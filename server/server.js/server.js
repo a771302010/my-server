@@ -168,7 +168,8 @@ const LAYOUT_SAFE_CONFIG = {
   supportsAudioCalls: true,
   supportsVideoCalls: true,
   videoRenderMode: "playsinline-contain-safe",
-  preventScrollBounce: true
+  preventScrollBounce: true,
+  deterministicRouteLock: true
 };
 
 const RADIO_LIVE_META = {
@@ -935,7 +936,12 @@ app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
   res.setHeader("Referrer-Policy", "no-referrer");
-  if (req.path === "/sw.js" || req.path === "/sanad-hotfix.js" || req.path === "/sanad-client-shell.html") {
+  if (
+    req.path === "/sw.js" ||
+    req.path === "/sanad-hotfix.js" ||
+    req.path === "/sanad-client-shell.html" ||
+    req.path === "/index.html"
+  ) {
     res.setHeader("Cache-Control", "no-store, must-revalidate");
   }
   next();
@@ -1226,6 +1232,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   const to = normalizePeerId(body.to || body.recipientPhone || body.toNumber || body.threadId || "");
   if (!from || !to) return { ok: false, error: "invalid_parties" };
   markPeerActivity(from);
+  setPeerPresenceRecord({ sanadId: from, mode: "online", platform: "mobile", ts: Date.now() });
   if (isSpamBurst(from, to)) return { ok: false, error: "anti_spam_throttled" };
 
   const hasContent = Boolean(String(body.text || "").trim() || String(body.audioUrl || body.audioDataUrl || "").trim() || String(body.mediaUrl || body.attachmentDataUrl || "").trim() || (body.enc && typeof body.enc === "object"));
@@ -1363,6 +1370,7 @@ app.get("/api/calls/ice-config", (_req, res) => res.json({ ok: true, ...buildIce
 app.get("/api/calls/signals", (req, res) => {
   const sanadId = normalizePeerId(req.query?.sanadId || "");
   if (!sanadId) return res.json({ ok: true, signals: [] });
+  markPeerActivity(sanadId);
   const list = pendingCallSignals.get(sanadId) || [];
   pendingCallSignals.delete(sanadId);
   res.json({ ok: true, signals: list });
@@ -1373,6 +1381,8 @@ app.post("/api/calls/signal", rateLimit({ windowMs: 60_000, max: 180, keyPrefix:
   if (!sig?.action || !sig?.from || !sig?.to) return res.status(400).json({ ok: false, error: "invalid_signal" });
   const from = normalizePeerId(sig.from), to = normalizePeerId(sig.to);
   if (!from || !to) return res.status(400).json({ ok: false, error: "invalid_parties" });
+  markPeerActivity(from);
+  setPeerPresenceRecord({ sanadId: from, mode: "online", platform: "mobile", ts: Date.now() });
   const callKind = (sig.callKind || sig.kind) === "video" ? "video" : "audio";
   const rtc = buildIceServersConfig();
   const normSig = {
@@ -1396,6 +1406,7 @@ app.post("/api/calls/signal", rateLimit({ windowMs: 60_000, max: 180, keyPrefix:
 app.post("/api/presence/update", rateLimit({ windowMs: 60_000, max: 120, keyPrefix: "presence" }), (req, res) => {
   const sanadId = String(req.body?.sanadId || "").trim();
   if (!sanadId) return res.status(400).json({ ok: false, error: "missing_sanadId" });
+  markPeerActivity(sanadId);
   const rec = setPeerPresenceRecord({ sanadId, mode: req.body?.mode || "online", platform: req.body?.platform || "mobile", ts: Date.now() });
   persistStore();
   if (rec?.mode === "online") broadcast({ type: "presence_ping", ...rec }, null, { skipInvisible: true });
@@ -1414,6 +1425,7 @@ app.post("/api/push/register", rateLimit({ windowMs: 60_000, max: 30, keyPrefix:
 app.get("/api/notifications/sync", (req, res) => {
   const sanadId = normalizePeerId(req.query?.sanadId || "");
   if (!sanadId) return res.json({ ok: true, notifications: [] });
+  markPeerActivity(sanadId);
   const list = store.offlineNotifications[sanadId] || [];
   delete store.offlineNotifications[sanadId];
   persistStore();
@@ -1487,7 +1499,7 @@ function buildHealthPayload() {
   const iconInfo = resolveIconFile();
   const rtc = buildIceServersConfig();
   return {
-    ok: true, service: "SANAD Unified Server", version: "10.5.0", uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
+    ok: true, service: "SANAD Unified Server", version: "10.6.0", uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     supportLine: SUPPORT_LINE, pushEnabled, onlineUsers: onlineClients.size, activeCalls: activeCalls.size,
     contacts: Object.keys(store.contacts).length, messages: store.messages.length, cards: Object.keys(store.cards).length,
     calls: store.calls.length, tabs: TABS_CONFIG, settingsIndex: SETTINGS_INDEX, layout: LAYOUT_SAFE_CONFIG,
@@ -1620,6 +1632,7 @@ app.get("/api/messages/sync", (req, res) => {
   pruneExpiredMessages();
   const sanadId = normalizePeerId(req.query?.sanadId || "");
   if (!sanadId) return res.json({ ok: true, messages: [] });
+  markPeerActivity(sanadId);
   const since = Number(req.query?.since || 0);
   const memberGroupIds = new Set([...store.groups.filter((g) => g.members?.includes(sanadId)).map((g) => g.id), ...store.rooms.filter((r) => r.members?.includes(sanadId)).map((r) => r.code)]);
   const list = store.messages.filter((m) => (!since || Number(m.ts || 0) > since) && (isGroupOrRoomId(m.to) ? (memberGroupIds.has(m.to) || m.from === sanadId) : (m.from === sanadId || m.to === sanadId))).slice(-300);
@@ -1773,6 +1786,37 @@ app.all("/api/radio/stream/:station", (req, res) => handleRadioStream(String(req
 app.all(["/radio/live.m3u8", "/radio/stream.mp3"], (req, res) => handleRadioStream("sanad", req, res));
 app.get("/api/radio/frequencies", (_req, res) => res.json({ ok: true, frequencies: readRadioFrequencies() }));
 
+/* Client Bootstrap & Radio Health */
+app.get("/api/client/bootstrap", (req, res) => {
+  const sanadId = normalizePeerId(req.query?.sanadId || "");
+  if (sanadId) markPeerActivity(sanadId);
+  const rtc = buildIceServersConfig();
+  const radio = readRadioCatalog();
+  const presence = getPresenceSnapshotList();
+  res.json({
+    ok: true,
+    supportLine: SUPPORT_LINE,
+    sanadId: sanadId || null,
+    online: sanadId ? isPeerOnline(sanadId) : false,
+    rtc,
+    radio,
+    presence,
+    layout: LAYOUT_SAFE_CONFIG
+  });
+});
+
+app.get("/api/radio/health", (_req, res) => {
+  const catalog = readRadioCatalog();
+  const upstream = String(process.env.RADIO_SANAD_URL || process.env.RADIO_UPSTREAM_URL || "").trim();
+  res.json({
+    ok: true,
+    live: catalog.live,
+    localTracksCount: catalog.audioFiles.length,
+    upstreamConfigured: Boolean(upstream && isValidHttpUrl(upstream)),
+    stations: catalog.stations
+  });
+});
+
 /* Admin Console Page */
 app.get(["/admin", "/admin/"], (_req, res) => {
   const customAdminHtml = path.join(ADMIN_DIR, "admin.html");
@@ -1784,7 +1828,10 @@ app.get("*", (req, res, next) => {
   if (req.path.startsWith("/api/") || req.path.startsWith("/uploads/") || req.path === "/health") return next();
   if (path.extname(req.path)) return res.status(404).end();
   const indexHtml = path.join(PUBLIC_DIR, "index.html");
-  if (fs.existsSync(indexHtml)) return res.sendFile(indexHtml);
+  if (fs.existsSync(indexHtml)) {
+    res.setHeader("Cache-Control", "no-store, must-revalidate");
+    return res.sendFile(indexHtml);
+  }
   if (serveShell(res)) return;
   return next();
 });
@@ -1967,5 +2014,5 @@ process.on("unhandledRejection", (reason) => { console.error("Unhandled Rejectio
 process.on("uncaughtException", (err) => { console.error("Uncaught Exception:", err?.message || err); flushStoreSync(); });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`SANAD Unified Server v10.5.0 listening on port ${PORT}`);
+  console.log(`SANAD Unified Server v10.6.0 listening on port ${PORT}`);
 });

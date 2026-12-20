@@ -3,12 +3,14 @@
   "use strict";
 
   const API_BASES = ["", "https://my-server-t0s5.onrender.com"];
-  const MAX_EVENTS = 200;
+  const MAX_EVENTS = 250;
   const DEDUP_TTL_MS = 120_000;
+  const FETCH_TIMEOUT_MS = 9_000;
 
   const diag = {
     startedAt: Date.now(),
     iceServersLoaded: [],
+    turnConfigured: false,
     lastError: null,
     events: [],
     pendingIce: new Map(), // callId -> RTCIceCandidateInit[]
@@ -25,7 +27,8 @@
 
   function digitsOnly(val) {
     return String(val || "")
-      .replace(/[٠-٩]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1632))
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
       .replace(/\D/g, "");
   }
 
@@ -34,6 +37,7 @@
       window.__SANAD_ACTIVE_ID__ ||
       localStorage.getItem("sanad_active_code") ||
       localStorage.getItem("sanadCode") ||
+      localStorage.getItem("sanad_active_number") ||
       "";
     return digitsOnly(raw);
   }
@@ -41,11 +45,18 @@
   async function fetchApi(path, init = {}) {
     let lastErr = null;
     for (const base of API_BASES) {
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS) : null;
       try {
-        const res = await fetch(base + path, init);
+        const res = await fetch(base + path, {
+          ...init,
+          signal: init.signal || (controller ? controller.signal : undefined)
+        });
+        if (timer) clearTimeout(timer);
         if (res.ok) return res;
         lastErr = new Error(`http_${res.status}`);
       } catch (err) {
+        if (timer) clearTimeout(timer);
         lastErr = err;
       }
     }
@@ -85,6 +96,7 @@
     const msg = { ...(payload || {}) };
     const id = String(msg.id || createMessageId());
     msg.id = id;
+    if (!msg.ts) msg.ts = Date.now();
 
     if (diag.inflightMsgIds.has(id) || diag.sentMsgIds.has(id)) {
       logEvent("msg_dedup_blocked", { id });
@@ -172,8 +184,12 @@
       const data = await res.json();
       if (Array.isArray(data?.iceServers) && data.iceServers.length) {
         diag.iceServersLoaded = data.iceServers;
+        diag.turnConfigured = Boolean(data.turnConfigured);
         window.__SANAD_ICE_SERVERS__ = data.iceServers;
-        logEvent("rtc_config_loaded", { count: data.iceServers.length });
+        logEvent("rtc_config_loaded", {
+          count: data.iceServers.length,
+          turnConfigured: diag.turnConfigured
+        });
       }
     } catch (err) {
       diag.lastError = err?.message || String(err);
@@ -194,6 +210,16 @@
     if (audioEl.srcObject !== stream) audioEl.srcObject = stream;
     audioEl.muted = false;
     audioEl.play?.().catch(() => {});
+  }
+
+  function attachRemoteVideoStream(stream) {
+    const remoteVideo = document.querySelector("#remoteVideo, [data-role='remote-video'], video.remote");
+    if (!remoteVideo || !stream) return;
+    remoteVideo.playsInline = true;
+    remoteVideo.setAttribute("playsinline", "");
+    remoteVideo.muted = true; // الصوت يُشغّل عبر #remoteAudio لتفادي الصدى وحجب التشغيل التلقائي
+    if (remoteVideo.srcObject !== stream) remoteVideo.srcObject = stream;
+    remoteVideo.play?.().catch(() => {});
   }
 
   const NativePC = window.RTCPeerConnection;
@@ -220,18 +246,17 @@
       pc.addEventListener("iceconnectionstatechange", () => {
         logEvent("ice_state", { state: pc.iceConnectionState });
       });
+      pc.addEventListener("icegatheringstatechange", () => {
+        logEvent("ice_gather", { state: pc.iceGatheringState });
+      });
 
       pc.addEventListener("track", (ev) => {
         const stream = ev.streams?.[0] || new MediaStream([ev.track]);
         if (ev.track?.kind === "audio") {
           ensureRemoteAudioElement(stream);
         }
-        const remoteVideo = document.querySelector("#remoteVideo, [data-role='remote-video'], video.remote");
-        if (remoteVideo && ev.track?.kind === "video") {
-          remoteVideo.playsInline = true;
-          remoteVideo.muted = true;
-          if (remoteVideo.srcObject !== stream) remoteVideo.srcObject = stream;
-          remoteVideo.play?.().catch(() => {});
+        if (ev.track?.kind === "video") {
+          attachRemoteVideoStream(stream);
         }
       });
 
@@ -264,23 +289,29 @@
   }
 
   async function handleIncomingSignal(pc, signal) {
-    if (!signal || !pc) return;
+    if (!signal) return;
     const callId = String(signal.callId || "default");
     const action = signal.action;
 
-    if (action === "offer" && signal.sdp) {
+    if (action === "offer" && signal.sdp && pc) {
+      if (pc.signalingState !== "stable" && pc.signalingState !== "have-remote-offer") {
+        logEvent("sdp_offer_skipped", { callId, state: pc.signalingState });
+        return;
+      }
       await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
       await flushBufferedIce(pc, callId);
-    } else if ((action === "answer" || action === "accept") && signal.sdp) {
-      await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
-      await flushBufferedIce(pc, callId);
+    } else if ((action === "answer" || action === "accept") && signal.sdp && pc) {
+      if (pc.signalingState === "have-local-offer") {
+        await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+        await flushBufferedIce(pc, callId);
+      }
       updateCallBanner("تم الرد — جاري فتح الصوت/الفيديو", "ok");
     } else if ((action === "candidate" || action === "ice") && (signal.candidate || signal.ice)) {
       const cand = signal.candidate || signal.ice;
-      if (!pc.remoteDescription?.type) {
+      if (!pc || !pc.remoteDescription?.type) {
         const list = diag.pendingIce.get(callId) || [];
         list.push(cand);
-        diag.pendingIce.set(callId, list);
+        diag.pendingIce.set(callId, list.slice(-80));
         return;
       }
       try {
@@ -288,10 +319,13 @@
       } catch (err) {
         logEvent("ice_add_error", { callId, error: err?.message || String(err) });
       }
+    } else if (action === "ringing_ack") {
+      updateCallBanner("جاري الرنين...", "info");
     } else if (action === "queued_push") {
       updateCallBanner("الطرف غير متصل حالياً — تم إرسال إشعار الرنين", "warn");
     } else if (action === "timeout" || action === "reject" || action === "end") {
       diag.pendingIce.delete(callId);
+      updateCallBanner(action === "timeout" ? "لم يتم الرد" : "انتهت المكالمة", "info");
     }
   }
 
@@ -322,6 +356,18 @@
     }
   }
 
+  async function pollPendingCallSignals(sanadId = getActiveSanadId()) {
+    const id = digitsOnly(sanadId);
+    if (!id) return [];
+    try {
+      const res = await fetchApi(`/api/calls/signals?sanadId=${encodeURIComponent(id)}`, { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      return Array.isArray(data?.signals) ? data.signals : [];
+    } catch (_) {
+      return [];
+    }
+  }
+
   const observer = new MutationObserver(() => {
     enforceEditPermissionsDom();
   });
@@ -345,11 +391,15 @@
     sendMessageSafe,
     handleIncomingSignal,
     sendSignalSafe,
+    pollPendingCallSignals,
+    attachRemoteVideoStream,
     report() {
       return {
-        hasTurn: diag.iceServersLoaded.some((s) =>
-          String(Array.isArray(s?.urls) ? s.urls.join(",") : s?.urls || "").includes("turn:")
-        ),
+        hasTurn:
+          diag.turnConfigured ||
+          diag.iceServersLoaded.some((s) =>
+            String(Array.isArray(s?.urls) ? s.urls.join(",") : s?.urls || "").includes("turn:")
+          ),
         iceServersCount: diag.iceServersLoaded.length,
         lastError: diag.lastError,
         activePeerConnections: diag.pcs.size,

@@ -59,7 +59,7 @@ function createFallbackStore() {
       return state.messages
         .filter((m) => {
           if (!m || m.deletedForAll) return false;
-          const ts = Number(m.timestamp || 0);
+          const ts = Number(m.timestamp || m.ts || 0);
           if (sinceTs && ts && ts <= sinceTs) return false;
 
           if (gid) {
@@ -105,7 +105,12 @@ function createFallbackStore() {
       if (!target) return null;
 
       const sender = cleanId(target.from || target.senderId || '');
-      if (actor && sender && actor !== sender && (action === 'edit' || payload.text !== undefined || action === 'delete_both' || action === 'both' || action === 'delete')) {
+      if (
+        actor &&
+        sender &&
+        actor !== sender &&
+        (action === 'edit' || payload.text !== undefined || action === 'delete_both' || action === 'both' || action === 'delete')
+      ) {
         return { error: 'forbidden', message: target };
       }
 
@@ -116,6 +121,7 @@ function createFallbackStore() {
         target.deletedForMe = true;
       } else if (payload.text !== undefined) {
         target.text = String(payload.text);
+        target.edited = true;
         target.editedAt = Date.now();
       }
       return target;
@@ -232,7 +238,8 @@ function sendJson(res, statusCode, payload) {
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
-    let raw = '';
+    const chunks = [];
+    let totalBytes = 0;
     let settled = false;
     const maxBytes = 8 * 1024 * 1024;
 
@@ -244,17 +251,20 @@ function readBody(req) {
 
     req.on('data', (chunk) => {
       if (settled) return;
-      const chunkStr = Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk || '');
-      raw += chunkStr;
-      if (Buffer.byteLength(raw, 'utf8') > maxBytes) {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk || ''), 'utf8');
+      totalBytes += buf.length;
+      if (totalBytes > maxBytes) {
         req.destroy();
         fail(new Error('Payload too large'));
+        return;
       }
+      chunks.push(buf);
     });
 
     req.on('end', () => {
       if (settled) return;
       settled = true;
+      const raw = Buffer.concat(chunks, totalBytes).toString('utf8');
       if (!raw || !raw.trim()) return resolve({});
       try {
         resolve(JSON.parse(raw));
@@ -280,7 +290,7 @@ function querySafeMessages({ peerId, viewerId, groupId, since, limit }) {
   return all
     .filter((m) => {
       if (!m || m.deletedForAll) return false;
-      const ts = Number(m.timestamp || 0);
+      const ts = Number(m.timestamp || m.ts || 0);
       if (since && ts && ts <= since) return false;
       if (gid) {
         const members = getGroupMembers(state, gid);
@@ -324,6 +334,10 @@ async function handleSyncApi(req, res) {
   const isAliasPath =
     pathname === '/api/messages/send' ||
     pathname === '/api/messages/action' ||
+    pathname === '/api/messages/edit' ||
+    pathname === '/api/messages/delete' ||
+    pathname === '/api/messages/sync' ||
+    pathname === '/api/contacts/directory' ||
     pathname === '/api/calls/signal';
 
   if (!isSyncPath && !isAliasPath) {
@@ -336,8 +350,24 @@ async function handleSyncApi(req, res) {
   }
 
   try {
-    if (req.method === 'GET' && (pathname === '/api/sync' || pathname === '/api/sync/state')) {
-      const viewerId = cleanId(query.viewerId || query.peerId || query.userId || '');
+    if (req.method === 'GET' && pathname === '/api/contacts/directory') {
+      const state = (db && db.state) || {};
+      const presence = typeof db.getPresenceMap === 'function' ? db.getPresenceMap() : {};
+      const contacts = Object.values(state.users || {}).map((u) => {
+        const code = cleanId(u.id);
+        return {
+          code,
+          name: u.name || code,
+          plan: u.plan || '',
+          online: Boolean(presence[code] && presence[code].online)
+        };
+      });
+      sendJson(res, 200, { ok: true, contacts });
+      return true;
+    }
+
+    if (req.method === 'GET' && (pathname === '/api/sync' || pathname === '/api/sync/state' || pathname === '/api/messages/sync')) {
+      const viewerId = cleanId(query.viewerId || query.sanadId || query.peerId || query.userId || '');
       const peerId = cleanId(query.peerId || '');
       const groupId = cleanId(query.groupId || '');
       const since = Number(toAsciiDigits(query.since || 0)) || 0;
@@ -350,6 +380,11 @@ async function handleSyncApi(req, res) {
         (g) => !viewerId || (Array.isArray(g.members) && g.members.includes(viewerId))
       );
       const users = Object.values(state.users || {});
+
+      if (pathname === '/api/messages/sync') {
+        sendJson(res, 200, { ok: true, serverTime: Date.now(), messages });
+        return true;
+      }
 
       sendJson(res, 200, {
         ok: true,
@@ -382,8 +417,8 @@ async function handleSyncApi(req, res) {
       const body = await readBody(req);
       const msg = body && typeof body === 'object' ? body.message || body : null;
       const textVal = msg && msg.text !== undefined && msg.text !== null ? String(msg.text).trim() : '';
-      const mediaVal = msg && (msg.mediaUrl || msg.audioDataUrl || msg.attachmentDataUrl)
-        ? String(msg.mediaUrl || msg.audioDataUrl || msg.attachmentDataUrl).trim()
+      const mediaVal = msg && (msg.mediaUrl || msg.audioUrl || msg.audioDataUrl || msg.attachmentDataUrl)
+        ? String(msg.mediaUrl || msg.audioUrl || msg.audioDataUrl || msg.attachmentDataUrl).trim()
         : '';
       const kindVal = msg && (msg.kind || msg.attachmentName || msg.attachName)
         ? String(msg.kind || msg.attachmentName || msg.attachName).trim()
@@ -405,14 +440,16 @@ async function handleSyncApi(req, res) {
       }
 
       const rawId = String(msg.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+      const ts = Number(toAsciiDigits(msg.timestamp || msg.ts || Date.now())) || Date.now();
       const normalizedMsg = Object.assign({}, msg, {
-        id: rawId || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        id: rawId || `msg_${ts}_${Math.random().toString(36).slice(2, 8)}`,
         clientMsgId: cleanId(msg.clientMsgId || msg.id) || undefined,
         from: fromId,
         to: toId || gid,
         groupId: gid,
         threadId,
-        timestamp: Number(toAsciiDigits(msg.timestamp || Date.now())) || Date.now()
+        timestamp: ts,
+        ts
       });
 
       const saved = typeof db.saveMessage === 'function' ? db.saveMessage(normalizedMsg) : normalizedMsg;
@@ -422,7 +459,7 @@ async function handleSyncApi(req, res) {
         : [toId];
 
       notifyRealtime({ type: 'new_message', message: saved }, targets);
-      sendJson(res, 200, { ok: true, message: saved });
+      sendJson(res, 200, { ok: true, delivered: Boolean(targets.length), message: saved });
       return true;
     }
 
@@ -441,11 +478,23 @@ async function handleSyncApi(req, res) {
       return true;
     }
 
-    if (req.method === 'POST' && (pathname === '/api/sync/message/action' || pathname === '/api/messages/action')) {
+    if (
+      req.method === 'POST' &&
+      (pathname === '/api/sync/message/action' ||
+        pathname === '/api/messages/action' ||
+        pathname === '/api/messages/edit' ||
+        pathname === '/api/messages/delete')
+    ) {
       const body = await readBody(req);
       const safeBody = body && typeof body === 'object' ? Object.assign({}, body) : {};
       const targetId = String(safeBody.messageId || safeBody.msgId || safeBody.id || '').trim();
-      const action = String(safeBody.action || safeBody.scope || 'delete_both').trim();
+      const action =
+        pathname === '/api/messages/edit'
+          ? 'edit'
+          : pathname === '/api/messages/delete'
+            ? 'delete_both'
+            : String(safeBody.action || safeBody.scope || 'delete_both').trim();
+      safeBody.action = action;
       safeBody.actorId = cleanId(safeBody.actorId || safeBody.from || safeBody.senderId || '');
 
       const updated = typeof db.editOrDeleteMessage === 'function'
@@ -467,8 +516,10 @@ async function handleSyncApi(req, res) {
           : null;
 
         notifyRealtime({
-          type: 'message_action',
+          type: action === 'edit' ? 'edit_message' : 'delete_message',
+          id: targetId,
           messageId: targetId,
+          text: safeBody.text,
           action,
           scope: action === 'delete_me' ? 'me' : 'both'
         }, targets);
@@ -486,14 +537,17 @@ async function handleSyncApi(req, res) {
       const roomCode = String((body && (body.roomCode || body.sessionId)) || '').trim();
 
       const signal = {
+        id: String((body && body.id) || `sig_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`),
         action: String((body && body.action) || 'start'),
         mode,
-        callKind: String((body && body.callKind) || 'audio'),
+        kind: String((body && (body.kind || body.callKind)) || 'audio'),
+        callKind: String((body && (body.callKind || body.kind)) || 'audio'),
         from: fromId,
         to: toId,
         roomCode,
         sessionId: String((body && (body.sessionId || body.roomCode)) || ''),
         sdp: (body && body.sdp) || null,
+        candidate: (body && body.candidate) || null,
         ts: Date.now()
       };
 

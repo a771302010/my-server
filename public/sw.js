@@ -1,5 +1,5 @@
 /* Service Worker — سَنَد / my-server */
-const CACHE_VERSION = 'sanad-sw-v2';
+const CACHE_VERSION = 'sanad-sw-v3';
 const CACHE_NAME = CACHE_VERSION;
 const CORE_ASSETS = [
   '/',
@@ -20,6 +20,8 @@ const BYPASS_PREFIXES = [
 function shouldBypassRequest(url, request) {
   if (url.origin !== self.location.origin) return true;
   if (request.headers.get('range')) return true;
+  if (request.cache === 'no-store') return true;
+  if (request.destination === 'audio' || request.destination === 'video') return true;
   if (BYPASS_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) return true;
   if (/\.(mp4|webm|m3u8|mpd|aac|ogg|opus)(\?|$)/i.test(url.pathname + url.search)) {
     return true;
@@ -33,9 +35,7 @@ self.addEventListener('install', (event) => {
       .open(CACHE_NAME)
       .then((cache) =>
         Promise.allSettled(
-          CORE_ASSETS.map((asset) =>
-            cache.add(asset).catch(() => null)
-          )
+          CORE_ASSETS.map((asset) => cache.add(asset).catch(() => null))
         )
       )
       .then(() => self.skipWaiting())
@@ -64,7 +64,15 @@ self.addEventListener('message', (event) => {
   if (data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   } else if (data.type === 'CLEAR_SANAD_CACHE') {
-    event.waitUntil(caches.delete(CACHE_NAME));
+    event.waitUntil(
+      caches.keys().then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith('sanad-') || key === CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
+      )
+    );
   }
 });
 
@@ -82,7 +90,10 @@ self.addEventListener('fetch', (event) => {
         .then((response) => {
           if (response && response.ok && response.type === 'basic') {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+            caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put('/index.html', copy))
+              .catch(() => null);
           }
           return response;
         })
@@ -101,7 +112,10 @@ self.addEventListener('fetch', (event) => {
         .then((response) => {
           if (response && response.status === 200 && response.type === 'basic') {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put(request, copy))
+              .catch(() => null);
           }
           return response;
         })
@@ -136,13 +150,16 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+  const rawUrl = (event.notification.data && event.notification.data.url) || '/';
+  const targetUrl = new URL(rawUrl, self.location.origin).href;
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {
-        if ('focus' in client) {
-          client.navigate(targetUrl).catch(() => null);
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          if (client.url !== targetUrl && 'navigate' in client) {
+            client.navigate(targetUrl).catch(() => null);
+          }
           return client.focus();
         }
       }

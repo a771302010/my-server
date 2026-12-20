@@ -310,8 +310,8 @@
       </div>
     </div>
     <div class="top-controls">
-      <a class="top-link" href="/" id="homeLinkEl">الرئيسية</a>
-      <a class="top-link" href="/client" id="clientLinkEl">بوابة العملاء</a>
+      <a class="top-link" href="/" id="homeLinkEl" data-nav="back">الرئيسية</a>
+      <a class="top-link" href="/client" id="clientLinkEl" data-nav="enter">بوابة العملاء</a>
       <button type="button" class="top-link vip-pill-btn" id="quickVipBtn">VIP ($10)</button>
       <select id="langSel" class="lang-sel" aria-label="Language">
         <option value="ar">العربية (AR)</option>
@@ -395,7 +395,7 @@
         </div>
         <div class="row" style="margin-top:0;">
           <button type="button" class="sec" id="copyVoucherBtn">نسخ الكود</button>
-          <button type="button" id="openAppBtn">دخول التطبيق</button>
+          <button type="button" id="openAppBtn" data-nav="enter">دخول التطبيق</button>
         </div>
       </div>
 
@@ -467,10 +467,31 @@
       let lastVoucherCode = '';
 
       const t = () => UI_TEXT[currentLang] || UI_TEXT.ar;
-      const normalizeDigits = (val) => String(val || '')
-        .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
-        .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
-        .trim();
+      const normalizeDigits = (val) => {
+        const s = String(val || '')
+          .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+          .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+          .trim();
+        if (window.SanadHotfix && typeof window.SanadHotfix.normalizePeer === 'function' && /^\d+$/.test(s)) {
+          return window.SanadHotfix.normalizePeer(s);
+        }
+        return s;
+      };
+
+      function syncDirectionWithSw(dir, lang) {
+        if (window.SanadHotfix && typeof window.SanadHotfix.setDirection === 'function') {
+          window.SanadHotfix.setDirection(dir, lang);
+        } else {
+          document.documentElement.dir = dir;
+          document.documentElement.lang = lang;
+        }
+        try {
+          const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+          if (sw && typeof sw.postMessage === 'function') {
+            sw.postMessage({ type: 'SET_DIR', dir, lang });
+          }
+        } catch (_) {}
+      }
 
       async function postJsonWithFallback(paths, payload) {
         let lastErr = null;
@@ -570,8 +591,8 @@
 
       function applyLanguage(lang) {
         currentLang = lang === 'en' ? 'en' : 'ar';
-        document.documentElement.lang = currentLang;
-        document.documentElement.dir = currentLang === 'en' ? 'ltr' : 'rtl';
+        const dir = currentLang === 'en' ? 'ltr' : 'rtl';
+        syncDirectionWithSw(dir, currentLang);
         const dict = t();
         document.getElementById('brandNameEl').textContent = dict.brandName;
         document.getElementById('brandSubEl').textContent = dict.brandSub;
@@ -764,10 +785,16 @@
       document.getElementById('activateSubBtn').addEventListener('click', () => requestOtp(false));
       document.getElementById('resendOtpBtn').addEventListener('click', () => requestOtp(true));
       document.getElementById('confirmOtpBtn').addEventListener('click', confirmOtp);
-      document.getElementById('copyVoucherBtn').addEventListener('click', () => {
-        if (lastVoucherCode && navigator.clipboard) {
-          navigator.clipboard.writeText(lastVoucherCode).then(() => setStatus(`تم نسخ القسيمة: ${lastVoucherCode}`, 'ok'));
-        }
+      document.getElementById('copyVoucherBtn').addEventListener('click', async () => {
+        if (!lastVoucherCode) return;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(lastVoucherCode);
+            setStatus(`تم نسخ القسيمة: ${lastVoucherCode}`, 'ok');
+            return;
+          }
+        } catch (_) {}
+        setStatus(`رمز القسيمة: ${lastVoucherCode}`, 'ok');
       });
       document.getElementById('openAppBtn').addEventListener('click', () => { location.href = '/'; });
       document.getElementById('otpCodeInp').addEventListener('keydown', (e) => {
@@ -775,9 +802,17 @@
       });
       document.getElementById('langSel').addEventListener('change', (e) => applyLanguage(e.target.value));
 
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => {});
+          syncDirectionWithSw(document.documentElement.dir || 'rtl', currentLang);
+        });
+      }
+
       renderTiers();
       selectTier(selectedKey);
     })();
   </script>
+  <script src="/sanad-hotfix.js"></script>
 </body>
 </html>

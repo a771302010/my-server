@@ -268,6 +268,7 @@
 
       const audioEl = document.getElementById('widgetAudioEl');
       const liveBadge = document.getElementById('widgetLiveBadge');
+      const playBtn = document.getElementById('widgetPlayBtn');
       const titleEl = document.getElementById('currentTrackTitle');
       const descEl = document.getElementById('currentTrackDesc');
       const statusEl = document.getElementById('widgetStatusText');
@@ -321,8 +322,9 @@
         if (!trk) return;
         if (titleEl) titleEl.textContent = trk.title;
         if (descEl) descEl.textContent = trk.meta;
-        if (liveBadge) {
-          liveBadge.classList.toggle('paused', !isPlaying);
+        if (liveBadge) liveBadge.classList.toggle('paused', !isPlaying);
+        if (playBtn) {
+          playBtn.textContent = isPlaying ? '⏸ جاري البث' : '▶ تشغيل البث';
         }
       }
 
@@ -362,18 +364,14 @@
         currentIndex = ((idx % tracks.length) + tracks.length) % tracks.length;
         const trk = tracks[currentIndex];
         isPlaying = true;
-        if (statusEl) {
-          statusEl.textContent = `جاري تشغيل: ${trk.title}`;
-        }
+        if (statusEl) statusEl.textContent = `جاري تشغيل: ${trk.title}`;
         renderChannels();
         emitParentState();
         if (syncServer) syncServerState(true);
 
         if (!audioEl) return;
         audioEl.onended = () => {
-          if (isPlaying) {
-            playTrack(currentIndex + 1, { syncServer: true });
-          }
+          if (isPlaying) playTrack(currentIndex + 1, { syncServer: true });
         };
         audioEl.onerror = () => {
           if (!isPlaying) return;
@@ -410,12 +408,31 @@
             audioEl.load();
           } catch (_) {}
         }
-        if (statusEl) {
-          statusEl.textContent = 'تم إيقاف البث.';
-        }
+        if (statusEl) statusEl.textContent = 'تم إيقاف البث.';
         renderChannels();
         emitParentState();
         if (syncServer) syncServerState(false);
+      }
+
+      function mapItemsToTracks(rawItems) {
+        return rawItems
+          .map((item, i) => {
+            const url = normalizeStreamUrl(
+              typeof item === 'string'
+                ? item
+                : item?.src || item?.url || item?.streamUrl || item?.file || item?.fileName || ''
+            );
+            if (!url) return null;
+            const obj = typeof item === 'object' && item ? item : {};
+            return {
+              id: String(obj.id || `track-${String(i + 1).padStart(2, '0')}`),
+              title: String(obj.title || obj.name || `راديو سند -- الموجة ${i + 1}`),
+              meta: String(obj.meta || obj.description || 'بث دولي متواصل • ذكاء اصطناعي وأقمار صناعية'),
+              freq: String(obj.freq || obj.frequency || `SAT-CH ${String(i + 1).padStart(2, '0')}`),
+              url
+            };
+          })
+          .filter(Boolean);
       }
 
       function applyServerRadioPayload(radioObj) {
@@ -426,25 +443,8 @@
           ? radioObj.audioFiles
           : [];
 
-        const mapped = serverItems
-          .map((item, i) => {
-            const url = normalizeStreamUrl(
-              typeof item === 'string' ? item : item.src || item.url || item.streamUrl || item.fileName || ''
-            );
-            if (!url) return null;
-            return {
-              id: String((typeof item === 'object' && item && item.id) || `track-${String(i + 1).padStart(2, '0')}`),
-              title: String((typeof item === 'object' && item && (item.title || item.name)) || `راديو سند -- الموجة ${i + 1}`),
-              meta: String((typeof item === 'object' && item && (item.meta || item.description)) || 'بث دولي متواصل • ذكاء اصطناعي وأقمار صناعية'),
-              freq: String((typeof item === 'object' && item && (item.freq || item.frequency)) || `SAT-CH ${String(i + 1).padStart(2, '0')}`),
-              url
-            };
-          })
-          .filter(Boolean);
-
-        if (mapped.length) {
-          tracks = mapped;
-        }
+        const mapped = mapItemsToTracks(serverItems);
+        if (mapped.length) tracks = mapped;
 
         if (typeof radioObj.activeIndex === 'number' && radioObj.activeIndex >= 0 && tracks.length) {
           currentIndex = radioObj.activeIndex % tracks.length;
@@ -477,7 +477,11 @@
           }
         } catch (_) {}
 
-        const fallbackSources = ['/client/sanad-radio-frequencies.json', './sanad-radio-frequencies.json'];
+        const fallbackSources = [
+          '/radio/playlist.json',
+          '/client/sanad-radio-frequencies.json',
+          './sanad-radio-frequencies.json'
+        ];
         for (const endpoint of fallbackSources) {
           try {
             const res = await fetch(endpoint, { cache: 'no-store' });
@@ -493,20 +497,7 @@
               ? data.frequencies
               : [];
 
-            const mapped = rawItems
-              .map((item, i) => {
-                const url = normalizeStreamUrl(item.src || item.url || item.streamUrl || item.file || '');
-                if (!url) return null;
-                return {
-                  id: String(item.id || `track-${String(i + 1).padStart(2, '0')}`),
-                  title: String(item.title || item.name || `راديو سند -- الموجة ${i + 1}`),
-                  meta: String(item.meta || item.description || 'بث دولي متواصل • ذكاء اصطناعي وأقمار صناعية'),
-                  freq: String(item.freq || item.frequency || ''),
-                  url
-                };
-              })
-              .filter(Boolean);
-
+            const mapped = mapItemsToTracks(rawItems);
             if (mapped.length) {
               tracks = mapped;
               currentIndex = Math.min(currentIndex, tracks.length - 1);
@@ -517,8 +508,23 @@
         }
       }
 
+      function cleanupSocket() {
+        if (wsReconnectTimer) {
+          clearTimeout(wsReconnectTimer);
+          wsReconnectTimer = null;
+        }
+        if (wsSocket) {
+          try {
+            wsSocket.onclose = null;
+            wsSocket.close();
+          } catch (_) {}
+          wsSocket = null;
+        }
+      }
+
       function connectWidgetSocket() {
-        if (typeof WebSocket === 'undefined' || !window.location?.host) return;
+        if (document.hidden || typeof WebSocket === 'undefined' || !window.location?.host) return;
+        cleanupSocket();
         try {
           const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
           wsSocket = new WebSocket(`${proto}//${window.location.host}`);
@@ -541,13 +547,17 @@
             }
           };
           wsSocket.onclose = () => {
-            if (wsReconnectTimer) clearTimeout(wsReconnectTimer);
-            wsReconnectTimer = setTimeout(connectWidgetSocket, 4000);
+            if (!document.hidden) {
+              wsReconnectTimer = setTimeout(connectWidgetSocket, 4000);
+            }
           };
         } catch (_) {}
       }
 
-      document.getElementById('widgetPlayBtn')?.addEventListener('click', () => playTrack(currentIndex, { syncServer: true }));
+      playBtn?.addEventListener('click', () => {
+        if (isPlaying) stopTrack({ syncServer: true });
+        else playTrack(currentIndex, { syncServer: true });
+      });
       document.getElementById('widgetNextBtn')?.addEventListener('click', () => playTrack(currentIndex + 1, { syncServer: true }));
       document.getElementById('widgetStopBtn')?.addEventListener('click', () => stopTrack({ syncServer: true }));
 
@@ -556,9 +566,7 @@
         const data = ev.data || {};
         if (data.type === 'SANAD_VIEW_CONTEXT') {
           const lbl = document.getElementById('widgetModeLabel');
-          if (lbl) {
-            lbl.textContent = data.onlySanad ? 'وضع البث الرسمي المخصص' : 'وضع البث العام';
-          }
+          if (lbl) lbl.textContent = data.onlySanad ? 'وضع البث الرسمي المخصص' : 'وضع البث العام';
         } else if (data.type === 'SANAD_RADIO_CONTROL') {
           if (data.action === 'play') playTrack(typeof data.index === 'number' ? data.index : currentIndex, { syncServer: true });
           else if (data.action === 'next') playTrack(currentIndex + 1, { syncServer: true });
@@ -566,7 +574,16 @@
         }
       });
 
-      window.addEventListener('pagehide', () => stopTrack({ syncServer: false }));
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) cleanupSocket();
+        else connectWidgetSocket();
+      });
+
+      window.addEventListener('pagehide', () => {
+        cleanupSocket();
+        stopTrack({ syncServer: false });
+      });
+
       renderChannels();
       hydrateTracksFromManifest();
       connectWidgetSocket();

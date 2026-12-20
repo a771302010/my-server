@@ -1142,11 +1142,28 @@ app.post("/api/messages/send", rateLimit({ windowMs: 60_000, max: 120, keyPrefix
   res.json({ ok: true, ...result });
 });
 app.post("/api/messages/edit", (req, res) => {
-  const id = String(req.body?.id || "").trim(), text = String(req.body?.text || "").trim().slice(0, 8000);
+  const id = String(req.body?.id || "").trim();
+  const text = String(req.body?.text || "").trim().slice(0, 8000);
+  const editorId = normalizePeerId(
+    req.headers["x-sanad-id"] || req.body?.editorId || req.body?.from || ""
+  );
   const msg = messagesById.get(id);
   if (!msg || !text) return res.status(404).json({ ok: false, error: "not_found" });
-  msg.text = text; msg.edited = true; persistStore();
-  broadcast({ type: "message_edited", id, text, edited: true }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
+
+  // السماح للمرسل الأصلي فقط بالتعديل
+  if (!editorId || normalizePeerId(msg.from) !== editorId) {
+    return res.status(403).json({ ok: false, error: "forbidden_edit_not_sender" });
+  }
+
+  msg.text = text;
+  msg.edited = true;
+  msg.editedAt = Date.now();
+  persistStore();
+
+  broadcast(
+    { type: "message_edited", id, text, edited: true, editedBy: editorId },
+    isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]
+  );
   res.json({ ok: true, message: msg });
 });
 app.post("/api/messages/delete", (req, res) => {

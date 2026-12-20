@@ -1,24 +1,22 @@
 /**
- * Sanad Hotfix (v2.1.0 - Complete, Self-Contained & Auto-Binding)
- * منظومة سند الرقمية الذكية - حزمة الاستقرار الكاملة والربط التلقائي مع index.html
- *
- * الاستخدام:
- * 1) ضعه في ملف مستقل مثل /sanad-hotfix.js وارفعـه عبر Working Copy إلى Render.
- * 2) في index.html يكفي تضمينه قبل نهاية </body> دون تعديل كبير للملف:
- *    <script src="/sanad-hotfix.js"></script>
+ * Sanad Hotfix (v2.2.0 - Complete, Self-Contained & Auto-Binding)
+ * منظومة سند الرقمية الذكية - حزمة الاستقرار الكاملة، اتجاهات الأسهم، والربط التلقائي
  */
 (function attachSanadHotfix() {
   'use strict';
 
-  if (window.SanadHotfix && window.SanadHotfix.__version === '2.1.0') {
+  if (window.SanadHotfix && window.SanadHotfix.__version === '2.2.0') {
     window.SanadHotfix.bindApp();
+    window.SanadHotfix.applyDirectionArrows();
     return;
   }
 
+  const VERSION = '2.2.0';
   const SUPPORT_LINE = '88885059';
   const LEGACY_DUPLICATE = '88885050';
   const LEGACY_WILDCARD = '88888888';
   const GROUP_PREFIX_RE = /^(grp-|chn-|ROOM-)/i;
+  const RTL_LANG_RE = /^(ar|fa|ur|he|ps|sd|ug|yi)(-|$)/i;
 
   function isGroupId(id) {
     return GROUP_PREFIX_RE.test(String(id || '').trim());
@@ -33,6 +31,162 @@
       return SUPPORT_LINE;
     }
     return digits || s;
+  }
+
+  // -------------------------------------------------------------------------
+  // 0) توحيد اتجاهات الأسهم (دخول / تقدم / رجوع / خروج) في جميع الأقسام
+  // -------------------------------------------------------------------------
+  function normalizeDir(dir, lang = '') {
+    const d = String(dir || '').trim().toLowerCase();
+    if (d === 'rtl' || d === 'ltr') return d;
+    const l = String(lang || document.documentElement.lang || '').trim();
+    if (l) return RTL_LANG_RE.test(l) ? 'rtl' : 'ltr';
+    return 'rtl';
+  }
+
+  function getCurrentDir() {
+    const html = document.documentElement;
+    const attrDir = html && html.getAttribute('dir');
+    if (attrDir === 'rtl' || attrDir === 'ltr') return attrDir;
+    const bodyDir = document.body && document.body.getAttribute('dir');
+    if (bodyDir === 'rtl' || bodyDir === 'ltr') return bodyDir;
+    return normalizeDir('', html && html.lang);
+  }
+
+  function detectArrowRole(el) {
+    if (!el) return null;
+    const explicit = (el.getAttribute('data-nav') || el.getAttribute('data-arrow-role') || '').toLowerCase();
+    if (explicit === 'back' || explicit === 'exit' || explicit === 'logout' || explicit === 'close') {
+      return 'back';
+    }
+    if (explicit === 'enter' || explicit === 'forward' || explicit === 'next') {
+      return 'enter';
+    }
+
+    const hint = [
+      el.getAttribute('aria-label') || '',
+      el.getAttribute('title') || '',
+      el.id || '',
+      el.className || ''
+    ]
+      .join(' ')
+      .toLowerCase();
+
+    if (/(logout|sign-?out|exit|خروج|تسجيل الخروج)/i.test(hint)) return 'back';
+    if (/(back|return|prev|previous|رجوع|عودة|السابق)/i.test(hint)) return 'back';
+    if (/(enter|login|sign-?in|forward|next|دخول|متابعة|التالي|فتح)/i.test(hint)) return 'enter';
+    return null;
+  }
+
+  function detectBaseGlyphFacing(el) {
+    const base = (el.getAttribute('data-arrow-base') || '').toLowerCase();
+    if (base === 'left' || base === 'right') return base;
+    const txt = (el.textContent || '').trim();
+    if (txt.includes('←') || txt.includes('‹') || txt.includes('⟨')) return 'left';
+    if (txt.includes('→') || txt.includes('›') || txt.includes('⟩')) return 'right';
+    // السهم الدائري في الواجهة الافتراضية يشير لليمين (>)
+    return 'right';
+  }
+
+  function computeArrowTransform(role, dir, baseFacing) {
+    // في RTL: الرجوع/الخروج يتجه لليسار (أو للخلف حسب السياق)، والدخول/التقدم يتجه لليسار/اليمين بوضوح
+    const desiredFacing =
+      dir === 'rtl'
+        ? role === 'back'
+          ? 'right'
+          : 'left'
+        : role === 'back'
+          ? 'left'
+          : 'right';
+
+    return desiredFacing === baseFacing ? 'none' : 'scaleX(-1)';
+  }
+
+  function syncDirectionWithServiceWorker(dir) {
+    try {
+      const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+      if (sw && typeof sw.postMessage === 'function') {
+        sw.postMessage({
+          type: 'SET_DIR',
+          dir,
+          lang: document.documentElement.lang || (dir === 'rtl' ? 'ar' : 'en')
+        });
+      }
+    } catch (_) {}
+  }
+
+  function applyDirectionArrows(forceDir) {
+    const dir = normalizeDir(forceDir || getCurrentDir());
+    if (document.documentElement.getAttribute('dir') !== dir) {
+      document.documentElement.setAttribute('dir', dir);
+    }
+
+    const selector = [
+      '.sanad-nav-arrow',
+      '[data-nav]',
+      '[data-arrow-role]',
+      '[data-back-btn]',
+      '[data-exit-btn]',
+      '.back-btn',
+      '.btn-back',
+      '.exit-btn',
+      '.logout-btn'
+    ].join(', ');
+
+    const nodes = document.querySelectorAll(selector);
+    nodes.forEach((el) => {
+      const role = detectArrowRole(el);
+      if (!role) return;
+
+      const target = el.querySelector('svg, .arrow-icon, .icon-arrow') || el;
+      const baseFacing = detectBaseGlyphFacing(el);
+      const transformValue = computeArrowTransform(role, dir, baseFacing);
+
+      target.style.transform = transformValue;
+      target.style.transition = 'transform 0.16s ease';
+      el.setAttribute('data-sanad-dir-applied', `${dir}:${role}`);
+    });
+
+    syncDirectionWithServiceWorker(dir);
+  }
+
+  function setDirection(dir, lang) {
+    const normalized = normalizeDir(dir, lang);
+    document.documentElement.setAttribute('dir', normalized);
+    if (lang) document.documentElement.setAttribute('lang', lang);
+    applyDirectionArrows(normalized);
+  }
+
+  function handleNavClick(event) {
+    const btn = event.target.closest(
+      '.sanad-nav-arrow[data-nav="exit"], .sanad-nav-arrow[data-nav="back"], [data-nav="exit"], [data-nav="back"], .logout-btn'
+    );
+    if (!btn) return;
+
+    const role = detectArrowRole(btn);
+    if (role !== 'back') return;
+
+    const isLogout =
+      btn.getAttribute('data-nav') === 'exit' ||
+      btn.classList.contains('logout-btn') ||
+      /logout|exit|خروج/i.test(btn.getAttribute('aria-label') || '');
+
+    if (btn.dataset.target) {
+      event.preventDefault();
+      window.location.assign(btn.dataset.target);
+      return;
+    }
+
+    if (isLogout && typeof window.SanadLogout === 'function') {
+      event.preventDefault();
+      window.SanadLogout();
+      return;
+    }
+
+    if (!isLogout && window.history.length > 1) {
+      event.preventDefault();
+      window.history.back();
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -91,6 +245,9 @@
             el.setAttribute('data-silent-update', '1');
             el.classList.add('is-deferred-update');
           });
+      }
+      if (data.type === 'SANAD_DIR_SYNC' && data.dir) {
+        applyDirectionArrows(data.dir);
       }
     });
 
@@ -242,6 +399,7 @@
     const run = () => {
       dedupScheduled = false;
       deduplicateContactsDom();
+      applyDirectionArrows();
     };
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(run);
@@ -292,8 +450,8 @@
 
   function bindApp() {
     deduplicateContactsDom();
+    applyDirectionArrows();
 
-    // ربط دوال الفلترة والمزامنة إن كانت معرّفة على globalThis/window
     wrapGlobalFunction('filterThreadMessages', (orig) => function (messages, threadId, viewerId) {
       const list = Array.isArray(messages) ? messages : [];
       if (!threadId) return orig.call(this, list, threadId, viewerId);
@@ -314,13 +472,14 @@
       return res;
     });
 
-    // جسر متوافق للنداء المباشر عند الحاجة
     window.SanadHotfixBridge = window.SanadHotfixBridge || {
       SUPPORT_LINE,
       isGroupId,
       normalizePeer,
       messageMatchesThread,
-      scrubStore
+      scrubStore,
+      applyDirectionArrows,
+      setDirection
     };
   }
 
@@ -336,14 +495,23 @@
 
     const observer = new MutationObserver((mutations) => {
       for (let i = 0; i < mutations.length; i += 1) {
-        if (mutations[i].addedNodes && mutations[i].addedNodes.length > 0) {
+        const m = mutations[i];
+        if (
+          (m.type === 'childList' && m.addedNodes && m.addedNodes.length > 0) ||
+          (m.type === 'attributes' && (m.attributeName === 'dir' || m.attributeName === 'lang'))
+        ) {
           scheduleDeduplicateContactsDom();
           break;
         }
       }
     });
 
-    observer.observe(target, { childList: true, subtree: true });
+    observer.observe(target, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['dir', 'lang']
+    });
     observerAttached = true;
   }
 
@@ -372,9 +540,28 @@
         .is-deferred-update {
           display: none !important;
         }
+        .sanad-nav-arrow {
+          width: 40px;
+          height: 40px;
+          min-width: 40px;
+          border-radius: 999px;
+          border: 1px solid rgba(214, 174, 122, 0.35);
+          background: #f7f5f0;
+          color: #121212;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          -webkit-tap-highlight-color: transparent;
+        }
+        .sanad-nav-arrow:active {
+          opacity: 0.85;
+        }
       `;
       (document.head || document.documentElement).appendChild(style);
     }
+
+    document.addEventListener('click', handleNavClick);
 
     if (document.readyState === 'loading') {
       document.addEventListener(
@@ -397,7 +584,7 @@
   bindApp();
 
   window.SanadHotfix = {
-    __version: '2.1.0',
+    __version: VERSION,
     SUPPORT_LINE,
     LEGACY_DUPLICATE,
     normalizePeer,
@@ -406,6 +593,8 @@
     scrubStore,
     deduplicateContactsDom,
     scheduleDeduplicateContactsDom,
+    applyDirectionArrows,
+    setDirection,
     bindApp
   };
 })();

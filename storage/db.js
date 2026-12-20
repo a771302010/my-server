@@ -4,13 +4,17 @@ const fs = require('fs');
 const path = require('path');
 const { config } = require('../config/env');
 
-const DB_FILE = path.join(config.dataDir, 'sanad-store.json');
-const MAX_STORED_MESSAGES = 5000;
-const MAX_PUSH_SUBSCRIPTIONS = 500;
+const SUPPORT_LINE = '88885059';
+const LEGACY_SUPPORT_LINE = '88888888';
+const MAX_STORED_MESSAGES = Number(config?.maxStoredMessages) || 5000;
+const MAX_PUSH_SUBSCRIPTIONS_PER_PEER = 10;
+const MAX_TOTAL_PUSH_SUBSCRIPTIONS = 500;
 
-function ensureDirs() {
-  fs.mkdirSync(config.dataDir, { recursive: true });
-  fs.mkdirSync(config.mediaDir, { recursive: true });
+function normalizePeerId(val) {
+  const s = String(val || '').trim();
+  if (!s) return '';
+  if (s === LEGACY_SUPPORT_LINE) return SUPPORT_LINE;
+  return s;
 }
 
 function defaultState() {
@@ -25,59 +29,95 @@ function defaultState() {
 }
 
 class SanadStore {
-  constructor() {
-    ensureDirs();
+  constructor(options = {}) {
+    this.dataDir = options.dataDir || config.dataDir;
+    this.mediaDir = options.mediaDir || config.mediaDir;
+    this.dbFile = options.dbFile || path.join(this.dataDir, 'sanad-store.json');
+    this.messagesById = new Map();
+    this.persistChain = Promise.resolve();
+    this.ensureDirs();
     this.state = defaultState();
     this.load();
   }
 
+  ensureDirs() {
+    fs.mkdirSync(this.dataDir, { recursive: true });
+    fs.mkdirSync(this.mediaDir, { recursive: true });
+  }
+
+  rebuildIndex() {
+    this.messagesById.clear();
+    for (let i = 0; i < this.state.messages.length; i++) {
+      const m = this.state.messages[i];
+      if (!m || typeof m !== 'object') continue;
+      if (m.id) this.messagesById.set(String(m.id), i);
+      if (m.clientMsgId) this.messagesById.set(String(m.clientMsgId), i);
+    }
+  }
+
   load() {
     try {
-      if (fs.existsSync(DB_FILE)) {
-        const rawText = fs.readFileSync(DB_FILE, 'utf8');
+      if (fs.existsSync(this.dbFile)) {
+        const rawText = fs.readFileSync(this.dbFile, 'utf8');
         const raw = JSON.parse(rawText);
         const safeRaw = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+        const normalizedSubs = Array.isArray(safeRaw.pushSubscriptions)
+          ? safeRaw.pushSubscriptions
+          : safeRaw.pushSubscriptions && typeof safeRaw.pushSubscriptions === 'object'
+            ? Object.entries(safeRaw.pushSubscriptions).flatMap(([peerId, list]) =>
+                (Array.isArray(list) ? list : []).map((sub) => ({ ...sub, peerId: normalizePeerId(peerId) }))
+              )
+            : [];
+
         this.state = {
           ...defaultState(),
           ...safeRaw,
           users: safeRaw.users && typeof safeRaw.users === 'object' ? safeRaw.users : {},
-          messages: Array.isArray(safeRaw.messages) ? safeRaw.messages : [],
+          messages: Array.isArray(safeRaw.messages) ? safeRaw.messages.slice(-MAX_STORED_MESSAGES) : [],
           groups: safeRaw.groups && typeof safeRaw.groups === 'object' ? safeRaw.groups : {},
           presence: safeRaw.presence && typeof safeRaw.presence === 'object' ? safeRaw.presence : {},
-          pushSubscriptions: Array.isArray(safeRaw.pushSubscriptions)
-            ? safeRaw.pushSubscriptions
-            : []
+          pushSubscriptions: normalizedSubs.slice(-MAX_TOTAL_PUSH_SUBSCRIPTIONS)
         };
+        this.rebuildIndex();
       } else {
-        this.persist();
+        this.flushSync();
       }
     } catch (err) {
-      console.error('[SanadStore] load error:', err && err.message ? err.message : err);
+      console.error('[SanadStore] load error:', err?.message || err);
       try {
-        if (fs.existsSync(DB_FILE)) {
-          fs.renameSync(DB_FILE, `${DB_FILE}.corrupt-${Date.now()}.bak`);
+        if (fs.existsSync(this.dbFile)) {
+          fs.renameSync(this.dbFile, `${this.dbFile}.corrupt-${Date.now()}.bak`);
         }
       } catch (_) {}
       this.state = defaultState();
-      this.persist();
+      this.rebuildIndex();
+      this.flushSync();
+    }
+  }
+
+  flushSync() {
+    try {
+      this.ensureDirs();
+      this.state.updatedAt = Date.now();
+      const tmpFile = `${this.dbFile}.tmp.${process.pid}`;
+      fs.writeFileSync(tmpFile, JSON.stringify(this.state, null, 2), 'utf8');
+      fs.renameSync(tmpFile, this.dbFile);
+    } catch (err) {
+      console.error('[SanadStore] persist error:', err?.message || err);
     }
   }
 
   persist() {
-    try {
-      ensureDirs();
-      this.state.updatedAt = Date.now();
-      const tmpFile = `${DB_FILE}.tmp.${process.pid}`;
-      fs.writeFileSync(tmpFile, JSON.stringify(this.state, null, 2), 'utf8');
-      fs.renameSync(tmpFile, DB_FILE);
-    } catch (err) {
-      console.error('[SanadStore] persist error:', err && err.message ? err.message : err);
-    }
+    this.persistChain = this.persistChain
+      .then(() => {
+        this.flushSync();
+      })
+      .catch(() => {});
   }
 
   upsertUser(userObj) {
     if (!userObj || !userObj.id) return null;
-    const id = String(userObj.id).trim();
+    const id = normalizePeerId(userObj.id);
     if (!id) return null;
     const existing = this.state.users[id] || {};
     const merged = {
@@ -92,7 +132,7 @@ class SanadStore {
   }
 
   updatePresence(peerId, online = true, name = '') {
-    const cleanId = String(peerId || '').trim();
+    const cleanId = normalizePeerId(peerId);
     if (!cleanId) return null;
     const prev = this.state.presence[cleanId] || {};
     const next = {
@@ -108,7 +148,7 @@ class SanadStore {
 
   getPresenceMap() {
     const now = Date.now();
-    const ttl = Number(config && config.presenceTtlMs) || 60000;
+    const ttl = Number(config?.presenceTtlMs) || 60000;
     const out = {};
     for (const [id, entry] of Object.entries(this.state.presence || {})) {
       if (!entry || typeof entry !== 'object') continue;
@@ -121,18 +161,33 @@ class SanadStore {
     return out;
   }
 
+  findMessageIndex(msgId) {
+    const cleanId = String(msgId || '').trim();
+    if (!cleanId) return -1;
+    const indexed = this.messagesById.get(cleanId);
+    if (
+      typeof indexed === 'number' &&
+      this.state.messages[indexed] &&
+      (this.state.messages[indexed].id === cleanId || this.state.messages[indexed].clientMsgId === cleanId)
+    ) {
+      return indexed;
+    }
+    return this.state.messages.findIndex((m) => m && (m.id === cleanId || m.clientMsgId === cleanId));
+  }
+
   saveMessage(msg) {
     if (!msg || !msg.id) return null;
     const msgId = String(msg.id).trim();
     if (!msgId) return null;
 
-    const idx = this.state.messages.findIndex((m) => m && m.id === msgId);
+    const clientMsgId = String(msg.clientMsgId || msgId).trim();
+    const idx = this.findMessageIndex(msgId);
     const normalized = {
       id: msgId,
-      clientMsgId: String(msg.clientMsgId || msgId).trim(),
-      from: String(msg.from || '').trim(),
+      clientMsgId,
+      from: normalizePeerId(msg.from),
       fromName: String(msg.fromName || '').trim(),
-      to: String(msg.to || '').trim(),
+      to: normalizePeerId(msg.to),
       groupId: String(msg.groupId || '').trim(),
       channel: String(msg.channel || (msg.groupId ? 'group' : 'direct')).trim(),
       kind: String(msg.kind || 'text').trim(),
@@ -159,6 +214,11 @@ class SanadStore {
       this.state.messages.push(normalized);
       if (this.state.messages.length > MAX_STORED_MESSAGES) {
         this.state.messages = this.state.messages.slice(-MAX_STORED_MESSAGES);
+        this.rebuildIndex();
+      } else {
+        const newIdx = this.state.messages.length - 1;
+        this.messagesById.set(msgId, newIdx);
+        if (clientMsgId) this.messagesById.set(clientMsgId, newIdx);
       }
     }
     this.persist();
@@ -166,11 +226,7 @@ class SanadStore {
   }
 
   updateMessageStatus(msgId, status) {
-    const cleanId = String(msgId || '').trim();
-    if (!cleanId) return null;
-    const idx = this.state.messages.findIndex(
-      (m) => m && (m.id === cleanId || m.clientMsgId === cleanId)
-    );
+    const idx = this.findMessageIndex(msgId);
     if (idx < 0) return null;
     const rank = { pending: 0, sent: 1, delivered: 2, read: 3 };
     const current = this.state.messages[idx].status || 'sent';
@@ -188,10 +244,7 @@ class SanadStore {
 
   editOrDeleteMessage(payload = {}) {
     const targetId = String(payload.msgId || payload.id || '').trim();
-    if (!targetId) return null;
-    const idx = this.state.messages.findIndex(
-      (m) => m && (m.id === targetId || m.clientMsgId === targetId)
-    );
+    const idx = this.findMessageIndex(targetId);
     if (idx < 0) return null;
     if (payload.action === 'delete') {
       this.state.messages[idx].deletedForAll = true;
@@ -216,7 +269,7 @@ class SanadStore {
     if (!gid) return null;
     const existing = this.state.groups[gid] || {};
     const members = Array.isArray(groupObj.members)
-      ? Array.from(new Set(groupObj.members.filter(Boolean).map((m) => String(m).trim())))
+      ? Array.from(new Set(groupObj.members.filter(Boolean).map(normalizePeerId)))
       : existing.members || [];
     const merged = {
       ...existing,
@@ -226,7 +279,7 @@ class SanadStore {
       description: groupObj.description ?? existing.description ?? '',
       members,
       admins: Array.isArray(groupObj.admins)
-        ? groupObj.admins
+        ? groupObj.admins.map(normalizePeerId)
         : existing.admins || members.slice(0, 1),
       updatedAt: Date.now()
     };
@@ -237,7 +290,7 @@ class SanadStore {
 
   queryMessages({ peerId = '', groupId = '', since = 0, limit = 200 } = {}) {
     const sinceNum = Number(since) || 0;
-    const cleanPeer = String(peerId || '').trim();
+    const cleanPeer = normalizePeerId(peerId);
     const cleanGroup = String(groupId || '').trim();
     const safeLimit = Math.min(Math.max(Number(limit) || 200, 1), 1000);
 
@@ -258,14 +311,22 @@ class SanadStore {
     if (!sub || !sub.endpoint) return;
     const endpoint = String(sub.endpoint).trim();
     if (!endpoint) return;
+    const peerId = normalizePeerId(sub.peerId || sub.sanadId || '');
     const filtered = this.state.pushSubscriptions.filter(
       (item) => item && item.endpoint !== endpoint
     );
-    filtered.push({ ...sub, endpoint, updatedAt: Date.now() });
-    this.state.pushSubscriptions = filtered.slice(-MAX_PUSH_SUBSCRIPTIONS);
+    filtered.push({ ...sub, peerId, endpoint, updatedAt: Date.now() });
+
+    if (peerId) {
+      const peerSubs = filtered.filter((item) => item.peerId === peerId).slice(-MAX_PUSH_SUBSCRIPTIONS_PER_PEER);
+      const others = filtered.filter((item) => item.peerId !== peerId);
+      this.state.pushSubscriptions = [...others, ...peerSubs].slice(-MAX_TOTAL_PUSH_SUBSCRIPTIONS);
+    } else {
+      this.state.pushSubscriptions = filtered.slice(-MAX_TOTAL_PUSH_SUBSCRIPTIONS);
+    }
     this.persist();
   }
 }
 
 const db = new SanadStore();
-module.exports = { db };
+module.exports = { db, SanadStore };

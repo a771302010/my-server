@@ -25,6 +25,7 @@ const CALL_RING_TIMEOUT_MS = Number(process.env.CALL_RING_TIMEOUT_MS || 35_000);
 const SUPPORT_LINE = "88885059";
 const LEGACY_SUPPORT_LINE = "88888888";
 const API_TOKEN = String(process.env.SANAD_ADMIN_TOKEN || "").trim();
+const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -182,6 +183,16 @@ function loadStore() {
 }
 
 let store = loadStore();
+const messagesById = new Map();
+
+function rebuildMessageIndex() {
+  messagesById.clear();
+  for (const m of store.messages) {
+    if (m && m.id) messagesById.set(m.id, m);
+  }
+}
+rebuildMessageIndex();
+
 let saveTimer = null;
 let isPersisting = false;
 let pendingPersist = false;
@@ -250,6 +261,9 @@ function rateLimit({ windowMs = 60_000, max = 30, keyPrefix = "rl" } = {}) {
       rateBuckets.set(key, bucket);
     }
     bucket.count++;
+    const remaining = Math.max(0, max - bucket.count);
+    res.setHeader("X-RateLimit-Limit", String(max));
+    res.setHeader("X-RateLimit-Remaining", String(remaining));
     if (bucket.count > max) {
       const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
       res.setHeader("Retry-After", String(retryAfter));
@@ -274,6 +288,11 @@ function requireAdminToken(req, res, next) {
   next();
 }
 
+function requireCardAuthIfEnabled(req, res, next) {
+  if (!REQUIRE_CARD_AUTH || !API_TOKEN) return next();
+  return requireAdminToken(req, res, next);
+}
+
 function cleanDigits(val) {
   return String(val || "")
     .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
@@ -294,6 +313,13 @@ function normalizePeerId(val) {
   if (d === SUPPORT_LINE || d === LEGACY_SUPPORT_LINE) return SUPPORT_LINE;
   if (d.length === 8 && d.startsWith("88")) return d;
   return d.slice(0, 8);
+}
+
+function getVerifiedWsSender(boundId, rawFrom) {
+  const bound = normalizePeerId(boundId);
+  const supplied = normalizePeerId(rawFrom);
+  if (bound) return bound;
+  return supplied;
 }
 
 function normalizePresence(val) {
@@ -357,6 +383,7 @@ function pruneExpiredMessages() {
   const before = store.messages.length;
   store.messages = store.messages.filter(m => !m.expiresAt || Number(m.expiresAt) > now);
   let changed = store.messages.length !== before;
+  if (changed) rebuildMessageIndex();
 
   for (const [k, v] of Object.entries(store.otps || {})) {
     if (!v || Number(v.expiresAt || 0) <= now) {
@@ -877,7 +904,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   pruneExpiredMessages();
   const body = rawBody || {};
   const msgId = String(body.id || "m_" + crypto.randomUUID());
-  const existing = store.messages.find(m => m.id === msgId);
+  const existing = messagesById.get(msgId);
   if (existing) return { message: existing, deduped: true, delivered: true };
 
   const from = normalizePeerId(body.from || body.senderId || "");
@@ -947,8 +974,12 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   };
 
   store.messages.push(msg);
+  messagesById.set(msg.id, msg);
   if (store.messages.length > MAX_STORED_MESSAGES) {
-    store.messages = store.messages.slice(-MAX_STORED_MESSAGES);
+    const evicted = store.messages.splice(0, store.messages.length - MAX_STORED_MESSAGES);
+    for (const old of evicted) {
+      if (old?.id) messagesById.delete(old.id);
+    }
   }
 
   let delivered = false;
@@ -1073,7 +1104,7 @@ app.get("/health", (_req, res) => {
   res.json({
     ok: true,
     service: "SANAD Unified Server",
-    version: "9.2.0",
+    version: "9.3.0",
     uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     supportLine: SUPPORT_LINE,
     pushEnabled,
@@ -1144,23 +1175,29 @@ app.get("/api/backup/export", requireAdminToken, (req, res) => {
 });
 
 app.post("/api/backup/restore", requireAdminToken, (req, res) => {
-  const data = req.body || {};
+  const data = req.body && typeof req.body === "object" ? req.body : {};
   if (data.profile && data.profile.sanadCode) {
     const code = normalizePeerId(data.profile.sanadCode);
-    store.users[code] = { ...store.users[code], ...data.profile, sanadCode: code };
+    if (code) {
+      store.users[code] = { ...store.users[code], ...data.profile, sanadCode: code };
+    }
   }
   if (data.contacts && typeof data.contacts === "object") {
-    store.contacts = { ...store.contacts, ...data.contacts };
+    for (const [rawCode, c] of Object.entries(data.contacts)) {
+      const code = normalizePeerId(rawCode || c?.code);
+      if (!code || !c || typeof c !== "object") continue;
+      store.contacts[code] = { ...store.contacts[code], ...c, code };
+    }
   }
   if (Array.isArray(data.messages)) {
-    const existingIds = new Set(store.messages.map(m => m.id));
     for (const m of data.messages) {
-      if (m && m.id && !existingIds.has(m.id)) {
+      if (m && m.id && !messagesById.has(m.id)) {
         store.messages.push(m);
-        existingIds.add(m.id);
+        messagesById.set(m.id, m);
       }
     }
     store.messages = store.messages.slice(-MAX_STORED_MESSAGES);
+    rebuildMessageIndex();
   }
   if (Array.isArray(data.calls)) {
     const existingIds = new Set(store.calls.map(c => c.id));
@@ -1329,7 +1366,7 @@ app.get("/api/cards", requireAdminToken, (_req, res) => {
   res.json({ ok: true, cards: Object.values(store.cards).slice(-100) });
 });
 
-app.post("/api/cards/issue", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "cards_issue" }), async (req, res) => {
+app.post("/api/cards/issue", requireCardAuthIfEnabled, rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "cards_issue" }), async (req, res) => {
   const body = req.body || {};
   const ownerCode = normalizePeerId(body.ownerCode || body.sanadCode || "account");
   const planId = String(body.planId || "vip10");
@@ -1422,7 +1459,7 @@ app.post("/api/cards/issue", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "
   }
 });
 
-app.post("/api/cards/redeem", (req, res) => {
+app.post("/api/cards/redeem", rateLimit({ windowMs: 60_000, max: 20, keyPrefix: "cards_redeem" }), (req, res) => {
   const voucherCode = String(req.body?.voucherCode || "").trim().toUpperCase();
   const ownerCode = normalizePeerId(req.body?.ownerCode || req.body?.sanadCode || "account");
   const card = store.cards[voucherCode];
@@ -1637,7 +1674,7 @@ app.post("/api/messages/read", (req, res) => {
   const id = String(req.body?.id || "").trim();
   const reader = normalizePeerId(req.body?.reader || req.body?.sanadId || "");
   if (!id) return res.status(400).json({ ok: false, error: "id_required" });
-  const msg = store.messages.find(m => m.id === id);
+  const msg = messagesById.get(id);
   if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
   msg.status = "👁";
   msg.readAt = Date.now();
@@ -1651,7 +1688,7 @@ app.post("/api/messages/edit", (req, res) => {
   const text = String(req.body?.text || "").trim().slice(0, 8000);
   const actor = normalizePeerId(req.body?.actor || req.body?.from || "");
   if (!id || !text) return res.status(400).json({ ok: false, error: "invalid_edit" });
-  const msg = store.messages.find(m => m.id === id);
+  const msg = messagesById.get(id);
   if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
   if (actor && msg.from !== actor) return res.status(403).json({ ok: false, error: "forbidden" });
   msg.text = text;
@@ -1666,10 +1703,11 @@ app.post("/api/messages/delete", (req, res) => {
   const id = String(req.body?.id || "").trim();
   const actor = normalizePeerId(req.body?.actor || req.body?.from || "");
   if (!id) return res.status(400).json({ ok: false, error: "id_required" });
-  const msg = store.messages.find(m => m.id === id);
+  const msg = messagesById.get(id);
   if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
   if (actor && msg.from !== actor) return res.status(403).json({ ok: false, error: "forbidden" });
   store.messages = store.messages.filter(m => m.id !== id);
+  messagesById.delete(id);
   persistStore();
   const targets = isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to];
   broadcast({ type: "message_deleted", id }, targets);
@@ -1847,13 +1885,16 @@ function handleRadioStream(stationKey, req, res) {
     closed = true;
     if (cleanupRef.active) {
       try {
+        if (typeof cleanupRef.active.unpipe === "function") cleanupRef.active.unpipe(res);
         if (typeof cleanupRef.active.destroy === "function") cleanupRef.active.destroy();
         if (typeof cleanupRef.active.abort === "function") cleanupRef.active.abort();
       } catch (_) {}
+      cleanupRef.active = null;
     }
   };
   req.on("close", cleanup);
   req.on("aborted", cleanup);
+  res.on("close", cleanup);
 
   if (key === "sanad" && broadcastSources.length) {
     const pumpLive = () => {
@@ -2024,36 +2065,39 @@ wss.on("connection", (ws) => {
     }
 
     if (data.type === "key_exchange") {
+      const from = getVerifiedWsSender(boundId, data.from);
       const to = normalizePeerId(data.to);
-      if (to && data.pubKey) broadcast({ type: "key_exchange", from: boundId || normalizePeerId(data.from), to, pubKey: data.pubKey }, [to]);
+      if (from && to && data.pubKey) broadcast({ type: "key_exchange", from, to, pubKey: data.pubKey }, [to]);
       return;
     }
 
     if (data.type === "typing") {
+      const from = getVerifiedWsSender(boundId, data.from);
       const to = normalizePeerId(data.to);
-      if (to && clientEntry?.presence === "online") broadcast({ type: "typing", from: boundId || normalizePeerId(data.from), to, active: Boolean(data.active) }, [to]);
+      if (from && to && clientEntry?.presence === "online") broadcast({ type: "typing", from, to, active: Boolean(data.active) }, [to]);
       return;
     }
 
     if (data.type === "read_receipt") {
+      const from = getVerifiedWsSender(boundId, data.from);
       const to = normalizePeerId(data.to);
       const msgId = String(data.id || data.messageId || "");
       if (msgId) {
-        const storedMsg = store.messages.find(m => m.id === msgId);
+        const storedMsg = messagesById.get(msgId);
         if (storedMsg) { storedMsg.status = "👁"; persistStore(); }
       }
-      if (to) broadcast({ type: "read_receipt", from: boundId || normalizePeerId(data.from), to, id: msgId, messageId: msgId }, [to]);
+      if (from && to) broadcast({ type: "read_receipt", from, to, id: msgId, messageId: msgId }, [to]);
       return;
     }
 
     if (data.type === "message_reaction") {
       const id = String(data.id || "").trim();
       const emoji = String(data.emoji || "").slice(0, 16);
-      const from = normalizePeerId(boundId || data.from || "");
-      const msg = store.messages.find(m => m.id === id);
-      if (msg && emoji) {
+      const from = getVerifiedWsSender(boundId, data.from);
+      const msg = messagesById.get(id);
+      if (msg && emoji && from) {
         msg.reactions = msg.reactions && typeof msg.reactions === "object" ? msg.reactions : {};
-        msg.reactions[from || "peer"] = emoji;
+        msg.reactions[from] = emoji;
         persistStore();
         const targets = isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to];
         broadcast({ type: "message_reaction", id, emoji, from, reactions: msg.reactions }, targets);
@@ -2063,18 +2107,21 @@ wss.on("connection", (ws) => {
 
     if (data.type === "delete_message") {
       const id = String(data.id || "").trim();
-      if (!id) return;
-      const msg = store.messages.find(m => m.id === id);
-      if (msg && boundId && msg.from !== boundId) return;
+      if (!id || !boundId) return;
+      const msg = messagesById.get(id);
+      if (!msg || msg.from !== boundId) return;
       store.messages = store.messages.filter(m => m.id !== id);
+      messagesById.delete(id);
       persistStore();
-      const targets = msg ? (isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]) : null;
+      const targets = isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to];
       broadcast({ type: "message_deleted", id }, targets);
       return;
     }
 
     if (data.type === "new_message" && data.message) {
-      storeAndDeliverMessage({ ...data.message, from: boundId || data.message.from }, ws);
+      const verifiedFrom = getVerifiedWsSender(boundId, data.message.from);
+      if (!verifiedFrom) return;
+      storeAndDeliverMessage({ ...data.message, from: verifiedFrom }, ws);
       return;
     }
 
@@ -2082,8 +2129,8 @@ wss.on("connection", (ws) => {
       const roomOrGroupId = normalizePeerId(data.signal.roomId || data.signal.groupId || "");
       const members = roomOrGroupId ? getGroupOrRoomMembers(roomOrGroupId) : [];
       if (!members.length) return;
-      const sender = boundId || normalizePeerId(data.signal.from);
-      if (!members.includes(sender) && sender !== SUPPORT_LINE) return;
+      const sender = getVerifiedWsSender(boundId, data.signal.from);
+      if (!sender || (!members.includes(sender) && sender !== SUPPORT_LINE)) return;
       const recipients = members.filter(m => m !== sender);
       broadcast({ type: "group_call_signal", signal: { ...data.signal, from: sender } }, recipients);
       for (const r of recipients) {
@@ -2101,7 +2148,7 @@ wss.on("connection", (ws) => {
 
     if (data.type === "call_signal" && data.signal) {
       const to = normalizePeerId(data.signal.to);
-      const from = normalizePeerId(boundId || data.signal.from);
+      const from = getVerifiedWsSender(boundId, data.signal.from);
       const callKind = data.signal.callKind === "video" ? "video" : "audio";
       const callId = String(data.signal.callId || ("call_" + from + "_" + to));
       if (!to || !from || isGroupOrRoomId(to)) return;

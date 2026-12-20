@@ -1,10 +1,10 @@
-/* Service Worker — سَنَد / my-server */
-const CACHE_VERSION = 'sanad-sw-v4';
+/* Service Worker — SANAD / سَنَد */
+const CACHE_VERSION = 'sanad-sw-v5';
 const CACHE_NAME = CACHE_VERSION;
+
 const CORE_ASSETS = [
   '/',
-  '/index.html',
-  '/sanad-rtc-fix.js'
+  '/index.html'
 ];
 
 const BYPASS_PREFIXES = [
@@ -18,12 +18,12 @@ const BYPASS_PREFIXES = [
 ];
 
 function shouldBypassRequest(url, request) {
-  if (url.origin !== self.location.origin) return true;
+  if (!url || url.origin !== self.location.origin) return true;
   if (request.headers.get('range')) return true;
   if (request.cache === 'no-store') return true;
   if (request.destination === 'audio' || request.destination === 'video') return true;
   if (BYPASS_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) return true;
-  if (/\.(mp4|webm|m3u8|mpd|aac|ogg|opus)(\?|$)/i.test(url.pathname + url.search)) {
+  if (/\.(mp4|webm|m3u8|mpd|aac|ogg|opus|mp3)(\?|$)/i.test(url.pathname + url.search)) {
     return true;
   }
   return false;
@@ -49,7 +49,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => key !== CACHE_NAME && (key.startsWith('sanad-') || key.includes('cache')))
             .map((key) => caches.delete(key))
         )
       )
@@ -73,6 +73,8 @@ self.addEventListener('message', (event) => {
         )
       )
     );
+  } else if (data.type === 'GET_SW_VERSION' && event.ports && event.ports[0]) {
+    event.ports[0].postMessage({ version: CACHE_VERSION });
   }
 });
 
@@ -99,7 +101,11 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(async () => {
           const cachedPage = await caches.match(request);
-          return cachedPage || (await caches.match('/index.html')) || Response.error();
+          return (
+            cachedPage ||
+            (await caches.match('/index.html')) ||
+            new Response('SANAD Offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
+          );
         })
     );
     return;
@@ -132,18 +138,18 @@ self.addEventListener('push', (event) => {
   try {
     payload = event.data.json();
   } catch (_) {
-    payload = { title: 'سَنَد', body: event.data.text() };
+    payload = { title: 'SANAD | سَنَد', body: event.data.text() };
   }
 
-  const peer = payload.peer || payload.from || '';
+  const peer = String(payload.peer || payload.from || '').trim();
+  const kind = payload.kind || 'message';
   const data = {
     url: payload.url || (peer ? `/?peer=${encodeURIComponent(peer)}` : '/'),
     peer,
     msgId: payload.msgId || '',
-    kind: payload.kind || 'message'
+    kind
   };
 
-  const title = payload.title || 'سَنَد';
   const options = {
     body: payload.body || 'لديك إشعار جديد',
     icon: payload.icon || '/index.html',
@@ -153,26 +159,35 @@ self.addEventListener('push', (event) => {
     data
   };
 
-  event.waitUntil(self.registration.showNotification(title, options));
+  if (kind === 'call') {
+    options.requireInteraction = true;
+    options.actions = [
+      { action: 'accept-call', title: '📞 رد' },
+      { action: 'reject-call', title: 'رفض' }
+    ];
+  }
+
+  event.waitUntil(self.registration.showNotification(payload.title || 'SANAD | سَنَد', options));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const notifData = event.notification.data || {};
-  const rawUrl = notifData.url || '/';
-  const targetUrl = new URL(rawUrl, self.location.origin).href;
+  const action = event.action || '';
+  const targetUrl = new URL(notifData.url || '/', self.location.origin).href;
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
       for (const client of clients) {
         if (client.url.startsWith(self.location.origin) && 'focus' in client) {
           await client.focus();
-          if (notifData.peer && 'postMessage' in client) {
+          if ('postMessage' in client) {
             client.postMessage({
-              type: 'SANAD_OPEN_THREAD',
-              peer: notifData.peer,
+              type: action === 'reject-call' ? 'SANAD_REJECT_CALL' : 'SANAD_OPEN_THREAD',
+              peer: notifData.peer || '',
               msgId: notifData.msgId || '',
-              kind: notifData.kind || 'message'
+              kind: notifData.kind || 'message',
+              action
             });
           } else if (client.url !== targetUrl && 'navigate' in client) {
             client.navigate(targetUrl).catch(() => null);
@@ -180,7 +195,7 @@ self.addEventListener('notificationclick', (event) => {
           return client;
         }
       }
-      if (self.clients.openWindow) {
+      if (action !== 'reject-call' && self.clients.openWindow) {
         return self.clients.openWindow(targetUrl);
       }
       return null;

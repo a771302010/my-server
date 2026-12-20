@@ -23,9 +23,10 @@ const MAX_WS_BYTES = 512 * 1024;
 const MAX_STORED_MESSAGES = Number(process.env.MAX_STORED_MESSAGES || 5000);
 const CALL_RING_TIMEOUT_MS = Number(process.env.CALL_RING_TIMEOUT_MS || 45_000);
 const SUPPORT_LINE = "88885059";
-const LEGACY_SUPPORT_LINE = "88888888";
+const LEGACY_SUPPORT_LINES = new Set(["88888888", "88885050"]);
 const API_TOKEN = String(process.env.SANAD_ADMIN_TOKEN || "").trim();
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
+const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -173,6 +174,126 @@ function cloneData(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
+function cleanDigits(val) {
+  return String(val || "")
+    .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776))
+    .replace(/\D/g, "");
+}
+
+function isGroupOrRoomId(val) {
+  return /^(grp-|chn-|ROOM-)[A-Za-z0-9_-]{1,28}$/.test(String(val || "").trim());
+}
+
+function normalizePeerId(val) {
+  const s = String(val || "").trim();
+  if (!s) return "";
+  if (isGroupOrRoomId(s)) return s.slice(0, 32);
+  const d = cleanDigits(s);
+  if (!d) return "";
+  if (d === SUPPORT_LINE || LEGACY_SUPPORT_LINES.has(d)) return SUPPORT_LINE;
+  if (d.length === 8 && d.startsWith("88")) return d;
+  return d.slice(0, 8);
+}
+
+function scrubContactsMap(rawContacts, fallbackBase) {
+  const out = { ...(fallbackBase || {}) };
+  if (!rawContacts || typeof rawContacts !== "object") return out;
+
+  for (const [k, v] of Object.entries(rawContacts)) {
+    if (!v || typeof v !== "object") continue;
+    const normCode = normalizePeerId(v.code || k);
+    if (!normCode || isGroupOrRoomId(normCode)) continue;
+    const prev = out[normCode] || {};
+    out[normCode] = {
+      ...prev,
+      ...v,
+      code: normCode,
+      name: normCode === SUPPORT_LINE ? "دعم سند المباشر" : String(v.name || prev.name || normCode).trim().slice(0, 120),
+      savedInPhonebook: v.savedInPhonebook !== undefined ? Boolean(v.savedInPhonebook) : true
+    };
+  }
+
+  for (const legacy of LEGACY_SUPPORT_LINES) {
+    if (legacy !== SUPPORT_LINE) delete out[legacy];
+  }
+  return out;
+}
+
+function scrubStoreData(candidate) {
+  const base = cloneData(defaultStore);
+  const src = candidate && typeof candidate === "object" ? candidate : {};
+
+  const contacts = scrubContactsMap(src.contacts, base.contacts);
+
+  const users = {};
+  if (src.users && typeof src.users === "object") {
+    for (const [k, u] of Object.entries(src.users)) {
+      if (!u || typeof u !== "object") continue;
+      const code = normalizePeerId(u.sanadCode || k) || k;
+      const book = {};
+      if (u.addressBook && typeof u.addressBook === "object") {
+        for (const [bk, bv] of Object.entries(u.addressBook)) {
+          const bCode = normalizePeerId(bv?.code || bk);
+          if (bCode && !isGroupOrRoomId(bCode)) {
+            book[bCode] = { ...bv, code: bCode };
+          }
+        }
+      }
+      const nums = Array.isArray(u.numbers)
+        ? u.numbers
+            .map(n => ({ ...n, code: normalizePeerId(n?.code) }))
+            .filter(n => n.code)
+            .slice(0, MAX_NUMBERS)
+        : [];
+      users[code] = {
+        ...u,
+        sanadCode: code,
+        activeCode: normalizePeerId(u.activeCode || code) || code,
+        addressBook: book,
+        numbers: nums
+      };
+    }
+  }
+
+  const messages = Array.isArray(src.messages)
+    ? src.messages
+        .filter(m => m && typeof m === "object" && m.id && !m.deletedForBoth)
+        .map(m => {
+          const to = normalizePeerId(m.to || m.threadId || "");
+          const from = normalizePeerId(m.from || m.senderId || "");
+          const isGrp = isGroupOrRoomId(to) || isGroupOrRoomId(m.threadId);
+          return {
+            ...m,
+            from,
+            senderId: from,
+            to,
+            threadId: isGrp ? (isGroupOrRoomId(m.threadId) ? m.threadId : to) : to,
+            scope: isGrp ? "group" : "personal"
+          };
+        })
+        .slice(-MAX_STORED_MESSAGES)
+    : [];
+
+  return {
+    ...base,
+    ...src,
+    users,
+    contacts,
+    cards: src.cards && typeof src.cards === "object" ? src.cards : {},
+    offlineInbox: src.offlineInbox && typeof src.offlineInbox === "object" ? src.offlineInbox : {},
+    offlineNotifications: src.offlineNotifications && typeof src.offlineNotifications === "object" ? src.offlineNotifications : {},
+    pushSubscriptions: src.pushSubscriptions && typeof src.pushSubscriptions === "object" ? src.pushSubscriptions : {},
+    supportTickets: Array.isArray(src.supportTickets) ? src.supportTickets.slice(-500) : [],
+    messages,
+    groups: Array.isArray(src.groups) && src.groups.length ? src.groups : base.groups,
+    rooms: Array.isArray(src.rooms) && src.rooms.length ? src.rooms : base.rooms,
+    calls: Array.isArray(src.calls) ? src.calls.slice(-400) : [],
+    stations: Object.values(RADIO_LIVE_META),
+    otps: src.otps && typeof src.otps === "object" ? src.otps : {}
+  };
+}
+
 function loadStore() {
   try {
     if (!fs.existsSync(STORE_FILE)) {
@@ -181,28 +302,7 @@ function loadStore() {
       return fresh;
     }
     const parsed = JSON.parse(fs.readFileSync(STORE_FILE, "utf8"));
-    const base = cloneData(defaultStore);
-    const mergedContacts = { ...base.contacts, ...(parsed?.contacts || {}) };
-    if (mergedContacts[LEGACY_SUPPORT_LINE] && !parsed?.contacts?.[SUPPORT_LINE]) {
-      mergedContacts[SUPPORT_LINE] = { ...mergedContacts[LEGACY_SUPPORT_LINE], code: SUPPORT_LINE };
-    }
-    return {
-      ...base,
-      ...(parsed && typeof parsed === "object" ? parsed : {}),
-      users: parsed?.users || {},
-      contacts: mergedContacts,
-      cards: parsed?.cards || {},
-      offlineInbox: parsed?.offlineInbox || {},
-      offlineNotifications: parsed?.offlineNotifications || {},
-      pushSubscriptions: parsed?.pushSubscriptions && typeof parsed.pushSubscriptions === "object" ? parsed.pushSubscriptions : {},
-      supportTickets: Array.isArray(parsed?.supportTickets) ? parsed.supportTickets : [],
-      messages: Array.isArray(parsed?.messages) ? parsed.messages : [],
-      groups: Array.isArray(parsed?.groups) && parsed.groups.length ? parsed.groups : base.groups,
-      rooms: Array.isArray(parsed?.rooms) && parsed.rooms.length ? parsed.rooms : base.rooms,
-      calls: Array.isArray(parsed?.calls) ? parsed.calls : [],
-      stations: Object.values(RADIO_LIVE_META),
-      otps: parsed?.otps || {}
-    };
+    return scrubStoreData(parsed);
   } catch (err) {
     console.error("Failed to load store, falling back to default:", err?.message || err);
     return cloneData(defaultStore);
@@ -319,7 +419,12 @@ function rateLimit({ windowMs = 60_000, max = 30, keyPrefix = "rl" } = {}) {
 }
 
 function requireAdminToken(req, res, next) {
-  if (!API_TOKEN) return next();
+  if (!API_TOKEN) {
+    if (NODE_ENV === "production") {
+      return res.status(503).json({ ok: false, error: "admin_token_not_configured" });
+    }
+    return next();
+  }
   const provided = String(req.headers["x-sanad-token"] || req.headers.authorization || "")
     .replace(/^Bearer\s+/i, "")
     .trim();
@@ -336,28 +441,6 @@ function requireAdminToken(req, res, next) {
 function requireCardAuthIfEnabled(req, res, next) {
   if (!REQUIRE_CARD_AUTH || !API_TOKEN) return next();
   return requireAdminToken(req, res, next);
-}
-
-function cleanDigits(val) {
-  return String(val || "")
-    .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
-    .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776))
-    .replace(/\D/g, "");
-}
-
-function isGroupOrRoomId(val) {
-  return /^(grp-|chn-|ROOM-)[A-Za-z0-9_-]{1,28}$/.test(String(val || "").trim());
-}
-
-function normalizePeerId(val) {
-  const s = String(val || "").trim();
-  if (!s) return "";
-  if (isGroupOrRoomId(s)) return s.slice(0, 32);
-  const d = cleanDigits(s);
-  if (!d) return "";
-  if (d === SUPPORT_LINE || d === LEGACY_SUPPORT_LINE) return SUPPORT_LINE;
-  if (d.length === 8 && d.startsWith("88")) return d;
-  return d.slice(0, 8);
 }
 
 function getVerifiedWsSender(boundId, rawFrom) {
@@ -451,7 +534,7 @@ function isCodeUsed(code) {
   const norm = normalizePeerId(code);
   if (!norm) return true;
   if (reservedCodes.has(norm)) return true;
-  if (norm === SUPPORT_LINE || norm === LEGACY_SUPPORT_LINE) return true;
+  if (norm === SUPPORT_LINE || LEGACY_SUPPORT_LINES.has(norm)) return true;
   if (store.users[norm] || store.contacts[norm]) return true;
   for (const u of Object.values(store.users || {})) {
     if (Array.isArray(u?.numbers) && u.numbers.some(n => normalizePeerId(n?.code) === norm)) return true;
@@ -504,7 +587,7 @@ function syncContactEverywhere(rawContact, { attachToGroupId = "", attachToRoomC
   const prev = store.contacts[code] || {};
   const contact = {
     code,
-    name: String(rawContact.name || prev.name || code).trim().slice(0, 120),
+    name: code === SUPPORT_LINE ? "دعم سند المباشر" : String(rawContact.name || prev.name || code).trim().slice(0, 120),
     email: String(rawContact.email ?? prev.email ?? "").trim().slice(0, 160),
     phone: String(rawContact.phone ?? prev.phone ?? "").trim().slice(0, 40),
     plan: String(rawContact.plan ?? prev.plan ?? "Sanad").slice(0, 60),
@@ -634,7 +717,18 @@ function isValidHttpUrl(raw) {
     const u = new URL(String(raw || "").trim());
     if (u.protocol !== "http:" && u.protocol !== "https:") return false;
     const host = u.hostname.toLowerCase();
-    if (host === "localhost" || host === "127.0.0.1" || host === "::1" || host.startsWith("10.") || host.startsWith("192.168.")) {
+    if (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "::1" ||
+      host === "0.0.0.0" ||
+      host.endsWith(".local") ||
+      host.endsWith(".internal") ||
+      /^10\./.test(host) ||
+      /^192\.168\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+      /^169\.254\./.test(host)
+    ) {
       return false;
     }
     return true;
@@ -794,7 +888,7 @@ const allowedOrigins = String(process.env.ALLOWED_ORIGINS || "")
 
 function isOriginAllowed(origin) {
   if (!origin) return true;
-  if (!allowedOrigins.length) return true;
+  if (!allowedOrigins.length) return NODE_ENV !== "production";
   return allowedOrigins.includes(origin);
 }
 
@@ -810,7 +904,7 @@ app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
   res.setHeader("Referrer-Policy", "no-referrer");
-  if (req.path === "/sw.js" || req.path === "/SW.js") {
+  if (req.path === "/sw.js" || req.path === "/SW.js" || req.path === "/sanad-hotfix.js") {
     res.setHeader("Cache-Control", "no-store, must-revalidate");
   }
   next();
@@ -1030,6 +1124,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   const msg = {
     id: msgId,
     threadId,
+    scope: isGroup ? "group" : "personal",
     from,
     senderId: from,
     fromName: resolveDisplayName(from, to),
@@ -1194,7 +1289,7 @@ app.get("/health", (_req, res) => {
   res.json({
     ok: true,
     service: "SANAD Unified Server",
-    version: "9.4.0",
+    version: "9.5.0",
     uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     supportLine: SUPPORT_LINE,
     pushEnabled,
@@ -1288,21 +1383,18 @@ app.get("/api/backup/export", requireAdminToken, (req, res) => {
 
 app.post("/api/backup/restore", requireAdminToken, (req, res) => {
   const data = req.body && typeof req.body === "object" ? req.body : {};
+  const scrubbed = scrubStoreData(data);
+
   if (data.profile && data.profile.sanadCode) {
     const code = normalizePeerId(data.profile.sanadCode);
-    if (code) {
-      store.users[code] = { ...store.users[code], ...data.profile, sanadCode: code };
+    if (code && scrubbed.users[code]) {
+      store.users[code] = { ...store.users[code], ...scrubbed.users[code], sanadCode: code };
     }
   }
-  if (data.contacts && typeof data.contacts === "object") {
-    for (const [rawCode, c] of Object.entries(data.contacts)) {
-      const code = normalizePeerId(rawCode || c?.code);
-      if (!code || !c || typeof c !== "object") continue;
-      store.contacts[code] = { ...store.contacts[code], ...c, code };
-    }
-  }
-  if (Array.isArray(data.messages)) {
-    for (const m of data.messages) {
+  store.contacts = scrubContactsMap(data.contacts, store.contacts);
+
+  if (Array.isArray(scrubbed.messages)) {
+    for (const m of scrubbed.messages) {
       if (m && m.id && !messagesById.has(m.id)) {
         store.messages.push(m);
         messagesById.set(m.id, m);
@@ -1311,9 +1403,9 @@ app.post("/api/backup/restore", requireAdminToken, (req, res) => {
     store.messages = store.messages.slice(-MAX_STORED_MESSAGES);
     rebuildMessageIndex();
   }
-  if (Array.isArray(data.calls)) {
+  if (Array.isArray(scrubbed.calls)) {
     const existingIds = new Set(store.calls.map(c => c.id));
-    for (const c of data.calls) {
+    for (const c of scrubbed.calls) {
       if (c && c.id && !existingIds.has(c.id)) {
         store.calls.unshift(c);
         existingIds.add(c.id);
@@ -1450,11 +1542,12 @@ async function handleOtp(req, res) {
     ? await trySendEmailBestEffort({ to: target, subject: "كود تفعيل سَنَد | Sanad OTP", text: `كود التفعيل الخاص بك: ${code}` })
     : { sent: false, reason: "channel_local" };
 
+  const exposeDevOtp = NODE_ENV !== "production";
   res.json({
     ok: true,
     channel,
-    devOtp: process.env.NODE_ENV === "production" ? undefined : code,
-    autoFillCode: process.env.NODE_ENV === "production" ? undefined : code,
+    devOtp: exposeDevOtp ? code : undefined,
+    autoFillCode: exposeDevOtp ? code : undefined,
     mailDelivered: mailResult.sent,
     delivery: mailResult.sent ? `تم الإرسال إلى ${target}` : "تم توليد الكود"
   });
@@ -1647,7 +1740,10 @@ app.post("/api/profile/upsert", (req, res) => {
   res.json({ ok: true, profile: store.users[code] });
 });
 
-app.get("/api/contacts", (_req, res) => res.json({ ok: true, contacts: Object.values(store.contacts) }));
+app.get("/api/contacts", (_req, res) => {
+  store.contacts = scrubContactsMap(store.contacts, defaultStore.contacts);
+  res.json({ ok: true, contacts: Object.values(store.contacts) });
+});
 
 app.get("/api/contacts/search", (req, res) => {
   const q = String(req.query?.q || "").trim().toLowerCase();
@@ -1737,11 +1833,13 @@ app.get("/api/messages", (req, res) => {
   const viewer = normalizePeerId(req.query?.sanadId || "");
   if (!threadId || !viewer) return res.json({ ok: true, messages: [] });
 
+  const isGrpThread = isGroupOrRoomId(threadId);
   const list = store.messages.filter(m => {
-    if (isGroupOrRoomId(threadId)) {
+    if (isGrpThread) {
       if (m.to !== threadId && m.threadId !== threadId) return false;
       return getGroupOrRoomMembers(threadId).includes(viewer) || m.from === viewer;
     }
+    if (isGroupOrRoomId(m.to) || isGroupOrRoomId(m.threadId) || isGroupOrRoomId(m.from)) return false;
     return (m.from === viewer && m.to === threadId) || (m.from === threadId && m.to === viewer);
   }).map(m => ({
     ...m,

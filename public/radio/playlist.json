@@ -1,94 +1,193 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const https = require('https');
+
 /* Radio — Live Broadcast Engine */
 const RADIO_LIVE_META = {
   sanad: {
-    id: "sanad",
-    name: "راديو سند — بث مباشر",
-    freq: "LIVE",
-    cat: "بث مباشر",
+    id: 'sanad',
+    name: 'راديو سند — بث مباشر',
+    freq: 'LIVE',
+    cat: 'بث مباشر',
     isLive: true,
-    url: "/api/radio/stream/sanad"
+    url: '/api/radio/stream/sanad'
   },
   quran: {
-    id: "quran",
-    name: "إذاعة القرآن الكريم",
-    freq: "LIVE",
-    cat: "بث مباشر",
+    id: 'quran',
+    name: 'إذاعة القرآن الكريم',
+    freq: 'LIVE',
+    cat: 'بث مباشر',
     isLive: true,
-    url: "/api/radio/stream/quran"
+    url: '/api/radio/stream/quran'
   }
 };
 
-app.get("/api/radio/stations", (_req, res) => {
-  res.json({
-    ok: true,
-    mode: "LIVE_BROADCAST",
-    status: "on_air",
-    stations: Object.values(RADIO_LIVE_META)
-  });
-});
-
-function handleRadioStream(stationKey, req, res) {
-  const key = stationKey === "quran" ? "quran" : "sanad";
-  const meta = RADIO_LIVE_META[key];
-
-  res.setHeader("Content-Type", "audio/mpeg");
-  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
-  res.setHeader("Pragma", "no-cache");
-  res.setHeader("Expires", "0");
-  res.setHeader("Connection", "keep-alive");
-  res.setHeader("Accept-Ranges", "none");
-  res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("icy-name", meta.name);
-  res.setHeader("icy-genre", "Live Broadcast");
-  res.setHeader("icy-pub", "1");
-
-  const broadcastSources = getLocalRadioTrackPaths();
-  let activeStream = null;
-  let closed = false;
-
-  // بدء متزامن مع الوقت الحقيقي ليبدو البث حياً لجميع المستمعين
-  let idx = broadcastSources.length
-    ? Math.floor(Date.now() / 60000) % broadcastSources.length
-    : 0;
-
-  const cleanup = () => {
-    closed = true;
-    if (activeStream && typeof activeStream.destroy === "function") {
-      try { activeStream.destroy(); } catch (_) {}
-    }
-  };
-  req.on("close", cleanup);
-  req.on("aborted", cleanup);
-
-  if (key === "sanad" && broadcastSources.length) {
-    const pumpLive = () => {
-      if (closed) return;
-      const sourcePath = broadcastSources[idx % broadcastSources.length];
-      idx++;
-      activeStream = fs.createReadStream(sourcePath, { highWaterMark: 32 * 1024 });
-      activeStream.pipe(res, { end: false });
-      activeStream.on("end", () => { if (!closed) setImmediate(pumpLive); });
-      activeStream.on("error", () => { if (!closed) setTimeout(pumpLive, 300); });
-    };
-    pumpLive();
-    return;
+function readPlaylistTracks() {
+  try {
+    const playlistPath = path.join(process.cwd(), 'public', 'radio', 'playlist.json');
+    if (!fs.existsSync(playlistPath)) return [];
+    const raw = JSON.parse(fs.readFileSync(playlistPath, 'utf8'));
+    const tracks = Array.isArray(raw) ? raw : Array.isArray(raw?.tracks) ? raw.tracks : [];
+    return tracks
+      .map((t) => (typeof t === 'string' ? t : t && (t.url || t.file || t.path)))
+      .filter(Boolean)
+      .map((rel) => {
+        const cleanRel = String(rel).replace(/^\/+/, '');
+        const full = path.join(process.cwd(), 'public', cleanRel);
+        return fs.existsSync(full) ? full : null;
+      })
+      .filter(Boolean);
+  } catch (_) {
+    return [];
   }
-
-  const upstreamUrl = key === "quran"
-    ? (process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || "https://ice1.somafm.com/groovesalad-128-mp3")
-    : (process.env.RADIO_UPSTREAM_URL || "https://ice1.somafm.com/groovesalad-128-mp3");
-
-  const client = upstreamUrl.startsWith("https:") ? https : http;
-  const upstreamReq = client.get(upstreamUrl, (upRes) => {
-    activeStream = upRes;
-    upRes.pipe(res);
-    upRes.on("error", () => { if (!res.writableEnded) res.end(); });
-  });
-  upstreamReq.on("error", () => {
-    if (!res.headersSent) res.status(503).end();
-    else if (!res.writableEnded) res.end();
-  });
 }
 
-app.get("/api/radio/stream", (req, res) => handleRadioStream("sanad", req, res));
-app.get("/api/radio/stream/:station", (req, res) => handleRadioStream(String(req.params.station || "sanad"), req, res));
+function pipeUpstreamAudio(upstreamUrl, res, onFail, hops = 0) {
+  if (hops > 4 || res.writableEnded || res.destroyed) return onFail();
+
+  let parsed;
+  try {
+    parsed = new URL(upstreamUrl);
+  } catch (_) {
+    return onFail();
+  }
+
+  const client = parsed.protocol === 'https:' ? https : http;
+  const req = client.get(parsed, { headers: { 'User-Agent': 'SanadRadio/1.0' } }, (upRes) => {
+    if (
+      upRes.statusCode >= 300 &&
+      upRes.statusCode < 400 &&
+      upRes.headers.location
+    ) {
+      upRes.resume();
+      const nextUrl = new URL(upRes.headers.location, parsed).toString();
+      return pipeUpstreamAudio(nextUrl, res, onFail, hops + 1);
+    }
+
+    if (upRes.statusCode !== 200) {
+      upRes.resume();
+      return onFail();
+    }
+
+    upRes.pipe(res, { end: false });
+    upRes.on('error', () => {
+      try { upRes.destroy(); } catch (_) {}
+      onFail();
+    });
+  });
+
+  req.setTimeout(8000, () => {
+    try { req.destroy(); } catch (_) {}
+    onFail();
+  });
+  req.on('error', onFail);
+  return req;
+}
+
+function registerRadioRoutes(app, getLocalRadioTrackPaths) {
+  app.get('/api/radio/stations', (_req, res) => {
+    res.json({
+      ok: true,
+      mode: 'LIVE_BROADCAST',
+      status: 'on_air',
+      stations: Object.values(RADIO_LIVE_META)
+    });
+  });
+
+  function handleRadioStream(stationKey, req, res) {
+    const key = stationKey === 'quran' ? 'quran' : 'sanad';
+    const meta = RADIO_LIVE_META[key];
+
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('Accept-Ranges', 'none');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('icy-name', meta.name);
+    res.setHeader('icy-genre', 'Live Broadcast');
+    res.setHeader('icy-pub', '1');
+
+    const localFn = typeof getLocalRadioTrackPaths === 'function' ? getLocalRadioTrackPaths : readPlaylistTracks;
+    const broadcastSources = localFn() || [];
+
+    let activeStream = null;
+    let upstreamReq = null;
+    let retryTimer = null;
+    let closed = false;
+
+    let idx = broadcastSources.length
+      ? Math.floor(Date.now() / 60000) % broadcastSources.length
+      : 0;
+
+    const cleanup = () => {
+      closed = true;
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+      if (activeStream && typeof activeStream.destroy === 'function') {
+        try { activeStream.destroy(); } catch (_) {}
+      }
+      if (upstreamReq && typeof upstreamReq.destroy === 'function') {
+        try { upstreamReq.destroy(); } catch (_) {}
+      }
+    };
+
+    req.on('close', cleanup);
+    req.on('aborted', cleanup);
+    res.on('close', cleanup);
+
+    const fallbackToUpstream = () => {
+      if (closed || res.writableEnded || res.destroyed) return;
+      const upstreamUrl =
+        key === 'quran'
+          ? process.env.RADIO_QURAN_URL ||
+            process.env.RADIO_UPSTREAM_URL ||
+            'https://stream.radiojar.com/8s5u5tpdtwzuv'
+          : process.env.RADIO_UPSTREAM_URL ||
+            'https://ice1.somafm.com/groovesalad-128-mp3';
+
+      upstreamReq = pipeUpstreamAudio(upstreamUrl, res, () => {
+        if (!res.headersSent) {
+          res.status(503).end();
+        } else if (!res.writableEnded) {
+          res.end();
+        }
+      });
+    };
+
+    if (key === 'sanad' && broadcastSources.length) {
+      const pumpLive = () => {
+        if (closed || res.writableEnded || res.destroyed) return;
+        const sourcePath = broadcastSources[idx % broadcastSources.length];
+        idx += 1;
+
+        activeStream = fs.createReadStream(sourcePath, { highWaterMark: 32 * 1024 });
+        activeStream.pipe(res, { end: false });
+        activeStream.on('end', () => {
+          if (!closed && !res.writableEnded) setImmediate(pumpLive);
+        });
+        activeStream.on('error', () => {
+          if (closed) return;
+          retryTimer = setTimeout(fallbackToUpstream, 400);
+        });
+      };
+      pumpLive();
+      return;
+    }
+
+    fallbackToUpstream();
+  }
+
+  app.get('/api/radio/stream', (req, res) => handleRadioStream('sanad', req, res));
+  app.get('/api/radio/stream/:station', (req, res) =>
+    handleRadioStream(String(req.params.station || 'sanad'), req, res)
+  );
+}
+
+module.exports = { RADIO_LIVE_META, registerRadioRoutes };

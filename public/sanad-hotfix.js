@@ -1,61 +1,73 @@
 /**
- * Sanad Hotfix (v2.2.0 - Complete, Self-Contained & Auto-Binding)
- * منظومة سند الرقمية الذكية - حزمة الاستقرار الكاملة، اتجاهات الأسهم، والربط التلقائي
+ * Sanad Hotfix (v2.3.0 - Unified iOS & Android Stability, Video Calls & Auto-Binding)
+ * منظومة سند الرقمية الذكية - حزمة الاستقرار الكاملة، تثبيت الشاشات، المكالمات المرئية، والربط التلقائي
  */
 (function attachSanadHotfix() {
   'use strict';
 
-  if (window.SanadHotfix && window.SanadHotfix.__version === '2.2.0') {
-    window.SanadHotfix.bindApp();
-    window.SanadHotfix.applyDirectionArrows();
+  var VERSION = '2.3.0';
+  var SUPPORT_LINE = '88885059';
+  var LEGACY_DUPLICATE = '88885050';
+  var LEGACY_WILDCARD = '88888888';
+  var GROUP_PREFIX_RE = /^(grp-|chn-|ROOM-)/i;
+  var RTL_LANG_RE = /^(ar|fa|ur|he|ps|sd|ug|yi)(-|$)/i;
+
+  if (window.SanadHotfix && window.SanadHotfix.__version === VERSION) {
+    try {
+      window.SanadHotfix.bindApp();
+      window.SanadHotfix.applyDirectionArrows();
+      window.SanadHotfix.syncViewport();
+    } catch (_) {}
     return;
   }
-
-  const VERSION = '2.2.0';
-  const SUPPORT_LINE = '88885059';
-  const LEGACY_DUPLICATE = '88885050';
-  const LEGACY_WILDCARD = '88888888';
-  const GROUP_PREFIX_RE = /^(grp-|chn-|ROOM-)/i;
-  const RTL_LANG_RE = /^(ar|fa|ur|he|ps|sd|ug|yi)(-|$)/i;
 
   function isGroupId(id) {
     return GROUP_PREFIX_RE.test(String(id || '').trim());
   }
 
   function normalizePeer(id) {
-    const s = String(id || '').trim();
+    var s = String(id || '').trim();
     if (!s) return '';
     if (isGroupId(s)) return s;
-    const digits = s.replace(/\D/g, '');
+    var digits = s.replace(/\D/g, '');
     if (digits === LEGACY_DUPLICATE || digits === LEGACY_WILDCARD) {
       return SUPPORT_LINE;
     }
     return digits || s;
   }
 
+  function isAndroidDevice() {
+    return /android/i.test(navigator.userAgent || '');
+  }
+
+  function isIOSDevice() {
+    return /iphone|ipad|ipod/i.test(navigator.userAgent || '') ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
   // -------------------------------------------------------------------------
   // 0) توحيد اتجاهات الأسهم (دخول / تقدم / رجوع / خروج) في جميع الأقسام
   // -------------------------------------------------------------------------
-  function normalizeDir(dir, lang = '') {
-    const d = String(dir || '').trim().toLowerCase();
+  function normalizeDir(dir, lang) {
+    var d = String(dir || '').trim().toLowerCase();
     if (d === 'rtl' || d === 'ltr') return d;
-    const l = String(lang || document.documentElement.lang || '').trim();
+    var l = String(lang || (document.documentElement && document.documentElement.lang) || '').trim();
     if (l) return RTL_LANG_RE.test(l) ? 'rtl' : 'ltr';
     return 'rtl';
   }
 
   function getCurrentDir() {
-    const html = document.documentElement;
-    const attrDir = html && html.getAttribute('dir');
+    var html = document.documentElement;
+    var attrDir = html && html.getAttribute('dir');
     if (attrDir === 'rtl' || attrDir === 'ltr') return attrDir;
-    const bodyDir = document.body && document.body.getAttribute('dir');
+    var bodyDir = document.body && document.body.getAttribute('dir');
     if (bodyDir === 'rtl' || bodyDir === 'ltr') return bodyDir;
     return normalizeDir('', html && html.lang);
   }
 
   function detectArrowRole(el) {
     if (!el) return null;
-    const explicit = (el.getAttribute('data-nav') || el.getAttribute('data-arrow-role') || '').toLowerCase();
+    var explicit = (el.getAttribute('data-nav') || el.getAttribute('data-arrow-role') || '').toLowerCase();
     if (explicit === 'back' || explicit === 'exit' || explicit === 'logout' || explicit === 'close') {
       return 'back';
     }
@@ -63,14 +75,12 @@
       return 'enter';
     }
 
-    const hint = [
+    var hint = [
       el.getAttribute('aria-label') || '',
       el.getAttribute('title') || '',
       el.id || '',
       el.className || ''
-    ]
-      .join(' ')
-      .toLowerCase();
+    ].join(' ').toLowerCase();
 
     if (/(logout|sign-?out|exit|خروج|تسجيل الخروج)/i.test(hint)) return 'back';
     if (/(back|return|prev|previous|رجوع|عودة|السابق)/i.test(hint)) return 'back';
@@ -79,49 +89,42 @@
   }
 
   function detectBaseGlyphFacing(el) {
-    const base = (el.getAttribute('data-arrow-base') || '').toLowerCase();
+    var base = (el.getAttribute('data-arrow-base') || '').toLowerCase();
     if (base === 'left' || base === 'right') return base;
-    const txt = (el.textContent || '').trim();
-    if (txt.includes('←') || txt.includes('‹') || txt.includes('⟨')) return 'left';
-    if (txt.includes('→') || txt.includes('›') || txt.includes('⟩')) return 'right';
-    // السهم الدائري في الواجهة الافتراضية يشير لليمين (>)
+    var txt = (el.textContent || '').trim();
+    if (txt.indexOf('\u2190') !== -1 || txt.indexOf('\u2039') !== -1) return 'left';
+    if (txt.indexOf('\u2192') !== -1 || txt.indexOf('\u203a') !== -1) return 'right';
     return 'right';
   }
 
   function computeArrowTransform(role, dir, baseFacing) {
-    // في RTL: الرجوع/الخروج يتجه لليسار (أو للخلف حسب السياق)، والدخول/التقدم يتجه لليسار/اليمين بوضوح
-    const desiredFacing =
+    var desiredFacing =
       dir === 'rtl'
-        ? role === 'back'
-          ? 'right'
-          : 'left'
-        : role === 'back'
-          ? 'left'
-          : 'right';
-
+        ? (role === 'back' ? 'right' : 'left')
+        : (role === 'back' ? 'left' : 'right');
     return desiredFacing === baseFacing ? 'none' : 'scaleX(-1)';
   }
 
   function syncDirectionWithServiceWorker(dir) {
     try {
-      const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+      var sw = navigator.serviceWorker && navigator.serviceWorker.controller;
       if (sw && typeof sw.postMessage === 'function') {
         sw.postMessage({
           type: 'SET_DIR',
-          dir,
-          lang: document.documentElement.lang || (dir === 'rtl' ? 'ar' : 'en')
+          dir: dir,
+          lang: (document.documentElement && document.documentElement.lang) || (dir === 'rtl' ? 'ar' : 'en')
         });
       }
     } catch (_) {}
   }
 
   function applyDirectionArrows(forceDir) {
-    const dir = normalizeDir(forceDir || getCurrentDir());
-    if (document.documentElement.getAttribute('dir') !== dir) {
+    var dir = normalizeDir(forceDir || getCurrentDir());
+    if (document.documentElement && document.documentElement.getAttribute('dir') !== dir) {
       document.documentElement.setAttribute('dir', dir);
     }
 
-    const selector = [
+    var selector = [
       '.sanad-nav-arrow',
       '[data-nav]',
       '[data-arrow-role]',
@@ -133,45 +136,46 @@
       '.logout-btn'
     ].join(', ');
 
-    const nodes = document.querySelectorAll(selector);
-    nodes.forEach((el) => {
-      const role = detectArrowRole(el);
+    var nodes = document.querySelectorAll(selector);
+    nodes.forEach(function (el) {
+      var role = detectArrowRole(el);
       if (!role) return;
-
-      const target = el.querySelector('svg, .arrow-icon, .icon-arrow') || el;
-      const baseFacing = detectBaseGlyphFacing(el);
-      const transformValue = computeArrowTransform(role, dir, baseFacing);
-
-      target.style.transform = transformValue;
+      var target = el.querySelector('svg, .arrow-icon, .icon-arrow') || el;
+      var baseFacing = detectBaseGlyphFacing(el);
+      target.style.transform = computeArrowTransform(role, dir, baseFacing);
       target.style.transition = 'transform 0.16s ease';
-      el.setAttribute('data-sanad-dir-applied', `${dir}:${role}`);
+      el.setAttribute('data-sanad-dir-applied', dir + ':' + role);
     });
 
     syncDirectionWithServiceWorker(dir);
   }
 
   function setDirection(dir, lang) {
-    const normalized = normalizeDir(dir, lang);
-    document.documentElement.setAttribute('dir', normalized);
-    if (lang) document.documentElement.setAttribute('lang', lang);
+    var normalized = normalizeDir(dir, lang);
+    if (document.documentElement) {
+      document.documentElement.setAttribute('dir', normalized);
+      if (lang) document.documentElement.setAttribute('lang', lang);
+    }
     applyDirectionArrows(normalized);
   }
 
   function handleNavClick(event) {
-    const btn = event.target.closest(
-      '.sanad-nav-arrow[data-nav="exit"], .sanad-nav-arrow[data-nav="back"], [data-nav="exit"], [data-nav="back"], .logout-btn'
-    );
+    var btn = event.target && event.target.closest
+      ? event.target.closest(
+          '.sanad-nav-arrow[data-nav="exit"], .sanad-nav-arrow[data-nav="back"], [data-nav="exit"], [data-nav="back"], .logout-btn'
+        )
+      : null;
     if (!btn) return;
 
-    const role = detectArrowRole(btn);
+    var role = detectArrowRole(btn);
     if (role !== 'back') return;
 
-    const isLogout =
+    var isLogout =
       btn.getAttribute('data-nav') === 'exit' ||
       btn.classList.contains('logout-btn') ||
       /logout|exit|خروج/i.test(btn.getAttribute('aria-label') || '');
 
-    if (btn.dataset.target) {
+    if (btn.dataset && btn.dataset.target) {
       event.preventDefault();
       window.location.assign(btn.dataset.target);
       return;
@@ -190,30 +194,167 @@
   }
 
   // -------------------------------------------------------------------------
+  // 0.5) تثبيت شاشة iOS و Android ومنع الاهتزاز والقفز عند فتح الكيبورد
+  // -------------------------------------------------------------------------
+  var viewportRaf = 0;
+  var lastKeyboardOffset = -1;
+
+  function syncViewport() {
+    if (viewportRaf) return;
+    var schedule = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : function (cb) { return setTimeout(cb, 16); };
+    viewportRaf = schedule(function () {
+      viewportRaf = 0;
+      var vv = window.visualViewport;
+      var height = vv ? Math.round(vv.height) : window.innerHeight;
+      var offsetTop = vv ? Math.round(vv.offsetTop) : 0;
+      var keyboardOffset = vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+
+      if (height > 0) {
+        document.documentElement.style.setProperty('--sanad-vh', (height * 0.01) + 'px');
+        document.documentElement.style.setProperty('--sanad-app-height', height + 'px');
+      }
+      document.documentElement.style.setProperty('--sanad-vv-top', offsetTop + 'px');
+
+      if (Math.abs(keyboardOffset - lastKeyboardOffset) > 4) {
+        lastKeyboardOffset = keyboardOffset;
+        document.documentElement.style.setProperty('--sanad-kb-offset', keyboardOffset + 'px');
+        if (document.body) {
+          document.body.classList.toggle('sanad-keyboard-open', keyboardOffset > 90);
+        }
+      }
+    });
+  }
+
+  function installViewportGuards() {
+    if (document.documentElement) {
+      if (isAndroidDevice()) document.documentElement.classList.add('sanad-platform-android');
+      if (isIOSDevice()) document.documentElement.classList.add('sanad-platform-ios');
+    }
+
+    syncViewport();
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncViewport, { passive: true });
+      window.visualViewport.addEventListener('scroll', syncViewport, { passive: true });
+    }
+    window.addEventListener('resize', syncViewport, { passive: true });
+    window.addEventListener('orientationchange', function () {
+      setTimeout(syncViewport, 120);
+      setTimeout(syncViewport, 380);
+    }, { passive: true });
+
+    document.addEventListener('focusin', function (ev) {
+      var el = ev.target;
+      if (!el || !el.closest) return;
+      if (el.matches('input, textarea, [contenteditable="true"]')) {
+        if (document.body) document.body.classList.add('sanad-typing-active');
+        setTimeout(syncViewport, 80);
+      }
+    }, true);
+
+    document.addEventListener('focusout', function () {
+      setTimeout(function () {
+        var active = document.activeElement;
+        var stillTyping = active && active.matches && active.matches('input, textarea, [contenteditable="true"]');
+        if (!stillTyping && document.body) {
+          document.body.classList.remove('sanad-typing-active');
+        }
+        syncViewport();
+      }, 120);
+    }, true);
+  }
+
+  // -------------------------------------------------------------------------
+  // 0.6) تحسين ظهور الفيديوهات والمكالمات المرئية (WebRTC + عناصر <video>)
+  // -------------------------------------------------------------------------
+  function hardenVideoElement(video, isLocal) {
+    if (!video || video.tagName !== 'VIDEO') return;
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+    video.playsInline = true;
+    video.autoplay = true;
+    if (isLocal || video.dataset.localVideo === '1' || /local/i.test(video.id || '')) {
+      video.muted = true;
+      video.defaultMuted = true;
+    }
+    if (!video.style.objectFit) {
+      video.style.objectFit = isLocal ? 'cover' : 'contain';
+    }
+    if (video.srcObject && video.paused) {
+      var p = video.play();
+      if (p && typeof p.catch === 'function') p.catch(function () {});
+    }
+  }
+
+  function hardenAllCallVideos() {
+    var videos = document.querySelectorAll('video');
+    videos.forEach(function (video) {
+      var isLocal = Boolean(
+        video.dataset.localVideo === '1' ||
+        video.classList.contains('local-video') ||
+        /local|self|preview/i.test(video.id || '' + (video.className || ''))
+      );
+      hardenVideoElement(video, isLocal);
+    });
+  }
+
+  function installMediaGuards() {
+    hardenAllCallVideos();
+
+    if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+      var origGUM = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      if (!origGUM.__sanadWrapped) {
+        var wrappedGUM = async function (constraints) {
+          var next = Object.assign({}, constraints || {});
+          if (next.video && typeof next.video === 'object') {
+            next.video = Object.assign({
+              facingMode: next.video.facingMode || 'user',
+              width: next.video.width || { ideal: 1280, max: 1920 },
+              height: next.video.height || { ideal: 720, max: 1080 },
+              frameRate: next.video.frameRate || { ideal: 24, max: 30 }
+            }, next.video);
+          }
+          try {
+            return await origGUM(next);
+          } catch (err) {
+            if (next.video) {
+              return await origGUM({ audio: next.audio !== false, video: { facingMode: 'user' } });
+            }
+            throw err;
+          }
+        };
+        wrappedGUM.__sanadWrapped = true;
+        navigator.mediaDevices.getUserMedia = wrappedGUM;
+      }
+    }
+  }
+
+  // -------------------------------------------------------------------------
   // 1) منع وميض/إعادة تحميل الشاشة عند وصول إشعار تحديث الخدمة (SW)
   // -------------------------------------------------------------------------
   function neutralizeForcedReload() {
-    const origReload = window.location.reload.bind(window.location);
-    let allowManualReload = false;
-    let reloadTimer = null;
+    var origReload = window.location.reload.bind(window.location);
+    var allowManualReload = false;
+    var reloadTimer = null;
 
     function isUserBusy() {
-      const body = document.body;
-      const busyByClass =
+      var body = document.body;
+      var busyByClass =
         body &&
         (body.classList.contains('sanad-recording-active') ||
           body.classList.contains('sanad-lock-scroll') ||
-          body.classList.contains('sanad-typing-active'));
+          body.classList.contains('sanad-typing-active') ||
+          body.classList.contains('sanad-in-call'));
 
-      const activeInput = document.activeElement;
-      const busyByInput =
+      var activeInput = document.activeElement;
+      var busyByInput =
         activeInput &&
         (activeInput.tagName === 'TEXTAREA' ||
           (activeInput.tagName === 'INPUT' &&
-            ['text', 'search', 'tel', 'number'].includes((activeInput.type || '').toLowerCase())) ||
+            ['text', 'search', 'tel', 'number'].indexOf((activeInput.type || '').toLowerCase()) !== -1) ||
           activeInput.isContentEditable);
 
-      const busyByOverlay = Boolean(
+      var busyByOverlay = Boolean(
         document.querySelector(
           '.call-overlay.is-open, .call-modal.is-open, [data-call-sheet].is-open, .radio-live-lock'
         )
@@ -235,13 +376,13 @@
       origReload();
     };
 
-    window.addEventListener('message', (ev) => {
-      const data = ev && ev.data;
+    window.addEventListener('message', function (ev) {
+      var data = ev && ev.data;
       if (!data || typeof data !== 'object') return;
       if (data.type === 'SANAD_SW_UPDATED' || data.type === 'SW_UPDATED') {
         document
           .querySelectorAll('[data-sw-banner], .sw-update-banner, .update-toast')
-          .forEach((el) => {
+          .forEach(function (el) {
             el.setAttribute('data-silent-update', '1');
             el.classList.add('is-deferred-update');
           });
@@ -261,7 +402,7 @@
           }
           if (isUserBusy()) {
             if (!reloadTimer) {
-              reloadTimer = setInterval(() => {
+              reloadTimer = setInterval(function () {
                 if (!isUserBusy()) {
                   clearInterval(reloadTimer);
                   reloadTimer = null;
@@ -280,26 +421,24 @@
   // -------------------------------------------------------------------------
   // 2) تنظيف تكرار الدعم (88885050 / 88888888 -> 88885059) في الواجهة والحالة
   // -------------------------------------------------------------------------
-  let dedupScheduled = false;
+  var dedupScheduled = false;
 
   function escapeRegExp(str) {
     return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
   function replaceLegacySupportInDom(rootEl) {
-    const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT);
-    const legacyRe = new RegExp(
-      `(${escapeRegExp(LEGACY_DUPLICATE)}|${escapeRegExp(LEGACY_WILDCARD)})`,
-      'g'
-    );
-    const nodes = [];
-    let current;
+    if (!rootEl || !document.createTreeWalker) return;
+    var walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT);
+    var legacyRe = new RegExp('(' + escapeRegExp(LEGACY_DUPLICATE) + '|' + escapeRegExp(LEGACY_WILDCARD) + ')', 'g');
+    var nodes = [];
+    var current;
     while ((current = walker.nextNode())) {
       if (current.nodeValue && legacyRe.test(current.nodeValue)) {
         nodes.push(current);
       }
     }
-    nodes.forEach((node) => {
+    nodes.forEach(function (node) {
       node.nodeValue = node.nodeValue.replace(legacyRe, SUPPORT_LINE);
     });
   }
@@ -308,21 +447,22 @@
     if (!store || typeof store !== 'object') return store;
 
     if (Array.isArray(store.contacts)) {
-      const dedup = new Map();
-      for (const c of store.contacts) {
-        const code = normalizePeer(c && c.code);
+      var dedup = new Map();
+      for (var i = 0; i < store.contacts.length; i += 1) {
+        var c = store.contacts[i];
+        var code = normalizePeer(c && c.code);
         if (!code) continue;
-        const prev = dedup.get(code);
-        dedup.set(code, prev ? { ...prev, ...c, code } : { ...c, code });
+        var prev = dedup.get(code);
+        dedup.set(code, prev ? Object.assign({}, prev, c, { code: code }) : Object.assign({}, c, { code: code }));
       }
       store.contacts = Array.from(dedup.values());
     }
 
     if (Array.isArray(store.messages)) {
-      store.messages = store.messages.filter((m) => {
+      store.messages = store.messages.filter(function (m) {
         if (!m || m.deletedForBoth) return false;
-        const to = String(m.to || '').trim();
-        const threadId = String(m.threadId || '').trim();
+        var to = String(m.to || '').trim();
+        var threadId = String(m.threadId || '').trim();
         if (isGroupId(to) || isGroupId(threadId)) {
           m.scope = 'group';
           m.threadId = threadId || to;
@@ -339,20 +479,20 @@
   }
 
   function deduplicateContactsDom() {
-    let seenSupport = false;
-    const candidates = document.querySelectorAll(
+    var seenSupport = false;
+    var candidates = document.querySelectorAll(
       '[data-contact-code], [data-peer], .contact-item, .contact-card, .directory-row'
     );
 
-    candidates.forEach((el) => {
-      if (el.closest('.chat-thread, .messages-list, .thread-messages')) return;
+    candidates.forEach(function (el) {
+      if (el.closest && el.closest('.chat-thread, .messages-list, .thread-messages')) return;
 
-      const raw =
+      var raw =
         el.getAttribute('data-contact-code') ||
         el.getAttribute('data-peer') ||
         el.textContent ||
         '';
-      const norm = normalizePeer(raw);
+      var norm = normalizePeer(raw);
 
       if (norm === SUPPORT_LINE) {
         if (seenSupport) {
@@ -371,10 +511,10 @@
     });
 
     try {
-      const st = globalThis.state;
+      var st = globalThis.state;
       if (st && typeof st === 'object') {
         if (st.contacts && typeof st.contacts === 'object' && !Array.isArray(st.contacts)) {
-          const legacyContact = st.contacts[LEGACY_DUPLICATE] || st.contacts[LEGACY_WILDCARD];
+          var legacyContact = st.contacts[LEGACY_DUPLICATE] || st.contacts[LEGACY_WILDCARD];
           delete st.contacts[LEGACY_DUPLICATE];
           delete st.contacts[LEGACY_WILDCARD];
 
@@ -396,10 +536,11 @@
   function scheduleDeduplicateContactsDom() {
     if (dedupScheduled) return;
     dedupScheduled = true;
-    const run = () => {
+    var run = function () {
       dedupScheduled = false;
       deduplicateContactsDom();
       applyDirectionArrows();
+      hardenAllCallVideos();
     };
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(run);
@@ -413,10 +554,10 @@
   // -------------------------------------------------------------------------
   function messageMatchesThread(msg, threadId, viewerId) {
     if (!msg || !threadId || msg.deletedForMe) return false;
-    const t = String(threadId).trim();
-    const msgThread = String(msg.threadId || '').trim();
-    const to = String(msg.to || '').trim();
-    const from = String(msg.from || msg.senderId || '').trim();
+    var t = String(threadId).trim();
+    var msgThread = String(msg.threadId || '').trim();
+    var to = String(msg.to || '').trim();
+    var from = String(msg.from || msg.senderId || '').trim();
 
     if (isGroupId(t)) {
       return msgThread === t || (!msgThread && to === t);
@@ -426,10 +567,10 @@
       return false;
     }
 
-    const nT = normalizePeer(t);
-    const nFrom = normalizePeer(from);
-    const nTo = normalizePeer(to);
-    const nViewer = normalizePeer(viewerId);
+    var nT = normalizePeer(t);
+    var nFrom = normalizePeer(from);
+    var nTo = normalizePeer(to);
+    var nViewer = normalizePeer(viewerId);
 
     if (nViewer) {
       return (nFrom === nViewer && nTo === nT) || (nFrom === nT && nTo === nViewer);
@@ -441,9 +582,9 @@
   // 4) الربط التلقائي (Auto-Bind) مع دوال index.html دون تعديل الملف الكبير
   // -------------------------------------------------------------------------
   function wrapGlobalFunction(fnName, factory) {
-    const fn = globalThis[fnName];
+    var fn = globalThis[fnName];
     if (typeof fn !== 'function' || fn.__sanadWrapped) return;
-    const wrapped = factory(fn);
+    var wrapped = factory(fn);
     wrapped.__sanadWrapped = true;
     globalThis[fnName] = wrapped;
   }
@@ -451,51 +592,63 @@
   function bindApp() {
     deduplicateContactsDom();
     applyDirectionArrows();
+    hardenAllCallVideos();
+    syncViewport();
 
-    wrapGlobalFunction('filterThreadMessages', (orig) => function (messages, threadId, viewerId) {
-      const list = Array.isArray(messages) ? messages : [];
-      if (!threadId) return orig.call(this, list, threadId, viewerId);
-      const filtered = list.filter((m) => messageMatchesThread(m, threadId, viewerId));
-      return filtered.length ? filtered : orig.call(this, list, threadId, viewerId);
+    wrapGlobalFunction('filterThreadMessages', function (orig) {
+      return function (messages, threadId, viewerId) {
+        var list = Array.isArray(messages) ? messages : [];
+        if (!threadId) return orig.call(this, list, threadId, viewerId);
+        var filtered = list.filter(function (m) {
+          return messageMatchesThread(m, threadId, viewerId);
+        });
+        return filtered.length ? filtered : orig.call(this, list, threadId, viewerId);
+      };
     });
 
-    wrapGlobalFunction('syncFromServer', (orig) => async function (...args) {
-      const res = await orig.apply(this, args);
-      if (res && typeof res === 'object') scrubStore(res);
-      scheduleDeduplicateContactsDom();
-      return res;
+    wrapGlobalFunction('syncFromServer', function (orig) {
+      return async function () {
+        var res = await orig.apply(this, arguments);
+        if (res && typeof res === 'object') scrubStore(res);
+        scheduleDeduplicateContactsDom();
+        return res;
+      };
     });
 
-    wrapGlobalFunction('renderMessages', (orig) => function (...args) {
-      const res = orig.apply(this, args);
-      scheduleDeduplicateContactsDom();
-      return res;
+    wrapGlobalFunction('renderMessages', function (orig) {
+      return function () {
+        var res = orig.apply(this, arguments);
+        scheduleDeduplicateContactsDom();
+        return res;
+      };
     });
 
     window.SanadHotfixBridge = window.SanadHotfixBridge || {
-      SUPPORT_LINE,
-      isGroupId,
-      normalizePeer,
-      messageMatchesThread,
-      scrubStore,
-      applyDirectionArrows,
-      setDirection
+      SUPPORT_LINE: SUPPORT_LINE,
+      isGroupId: isGroupId,
+      normalizePeer: normalizePeer,
+      messageMatchesThread: messageMatchesThread,
+      scrubStore: scrubStore,
+      applyDirectionArrows: applyDirectionArrows,
+      setDirection: setDirection,
+      syncViewport: syncViewport,
+      hardenAllCallVideos: hardenAllCallVideos
     };
   }
 
   // -------------------------------------------------------------------------
   // 5) تثبيت حقول الإدخال والراديو والمكالمات المباشرة + مراقب آمن للـ DOM
   // -------------------------------------------------------------------------
-  let observerAttached = false;
+  var observerAttached = false;
 
   function attachObserver() {
-    if (observerAttached) return;
-    const target = document.body || document.documentElement;
+    if (observerAttached || typeof MutationObserver === 'undefined') return;
+    var target = document.body || document.documentElement;
     if (!target) return;
 
-    const observer = new MutationObserver((mutations) => {
-      for (let i = 0; i < mutations.length; i += 1) {
-        const m = mutations[i];
+    var observer = new MutationObserver(function (mutations) {
+      for (var i = 0; i < mutations.length; i += 1) {
+        var m = mutations[i];
         if (
           (m.type === 'childList' && m.addedNodes && m.addedNodes.length > 0) ||
           (m.type === 'attributes' && (m.attributeName === 'dir' || m.attributeName === 'lang'))
@@ -517,47 +670,61 @@
 
   function installStabilityGuards() {
     if (!document.getElementById('sanad-hotfix-style')) {
-      const style = document.createElement('style');
+      var style = document.createElement('style');
       style.id = 'sanad-hotfix-style';
-      style.textContent = `
-        html, body, #app, .app-shell {
-          max-width: 100vw !important;
-          overflow-x: hidden !important;
-        }
-        .chat-thread, .messages-list, .thread-messages {
-          overscroll-behavior-y: contain !important;
-          overflow-anchor: auto;
-        }
-        .composer, .chat-composer, [data-composer] {
-          position: sticky;
-          bottom: env(safe-area-inset-bottom, 0px);
-          z-index: 30;
-        }
-        .call-overlay.is-open, .call-modal.is-open, [data-call-sheet].is-open {
-          touch-action: none;
-          overscroll-behavior: contain;
-        }
-        .is-deferred-update {
-          display: none !important;
-        }
-        .sanad-nav-arrow {
-          width: 40px;
-          height: 40px;
-          min-width: 40px;
-          border-radius: 999px;
-          border: 1px solid rgba(214, 174, 122, 0.35);
-          background: #f7f5f0;
-          color: #121212;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          -webkit-tap-highlight-color: transparent;
-        }
-        .sanad-nav-arrow:active {
-          opacity: 0.85;
-        }
-      `;
+      style.textContent = [
+        'html, body, #app, .app-shell {',
+        '  max-width: 100vw !important;',
+        '  overflow-x: hidden !important;',
+        '  -webkit-text-size-adjust: 100%;',
+        '}',
+        'body {',
+        '  min-height: var(--sanad-app-height, 100dvh);',
+        '}',
+        '.chat-thread, .messages-list, .thread-messages {',
+        '  overscroll-behavior-y: contain !important;',
+        '  -webkit-overflow-scrolling: touch;',
+        '  overflow-anchor: auto;',
+        '}',
+        '.composer, .chat-composer, [data-composer] {',
+        '  position: sticky;',
+        '  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--sanad-kb-offset, 0px));',
+        '  z-index: 30;',
+        '  transform: translateZ(0);',
+        '}',
+        '.call-overlay.is-open, .call-modal.is-open, [data-call-sheet].is-open {',
+        '  touch-action: none;',
+        '  overscroll-behavior: contain;',
+        '  height: var(--sanad-app-height, 100dvh);',
+        '}',
+        '.call-overlay video, .call-modal video, [data-call-sheet] video {',
+        '  width: 100%;',
+        '  height: 100%;',
+        '  display: block;',
+        '  backface-visibility: hidden;',
+        '  transform: translateZ(0);',
+        '}',
+        '.is-deferred-update {',
+        '  display: none !important;',
+        '}',
+        '.sanad-nav-arrow {',
+        '  width: 40px;',
+        '  height: 40px;',
+        '  min-width: 40px;',
+        '  border-radius: 999px;',
+        '  border: 1px solid rgba(214, 174, 122, 0.35);',
+        '  background: #f7f5f0;',
+        '  color: #121212;',
+        '  display: inline-flex;',
+        '  align-items: center;',
+        '  justify-content: center;',
+        '  cursor: pointer;',
+        '  -webkit-tap-highlight-color: transparent;',
+        '}',
+        '.sanad-nav-arrow:active {',
+        '  opacity: 0.85;',
+        '}'
+      ].join('\n');
       (document.head || document.documentElement).appendChild(style);
     }
 
@@ -566,17 +733,25 @@
     if (document.readyState === 'loading') {
       document.addEventListener(
         'DOMContentLoaded',
-        () => {
+        function () {
+          installViewportGuards();
+          installMediaGuards();
           attachObserver();
           bindApp();
         },
         { once: true }
       );
     } else {
+      installViewportGuards();
+      installMediaGuards();
       attachObserver();
     }
 
-    window.addEventListener('load', bindApp, { once: true });
+    window.addEventListener('load', function () {
+      installViewportGuards();
+      installMediaGuards();
+      bindApp();
+    }, { once: true });
   }
 
   neutralizeForcedReload();
@@ -585,16 +760,18 @@
 
   window.SanadHotfix = {
     __version: VERSION,
-    SUPPORT_LINE,
-    LEGACY_DUPLICATE,
-    normalizePeer,
-    isGroupId,
-    messageMatchesThread,
-    scrubStore,
-    deduplicateContactsDom,
-    scheduleDeduplicateContactsDom,
-    applyDirectionArrows,
-    setDirection,
-    bindApp
+    SUPPORT_LINE: SUPPORT_LINE,
+    LEGACY_DUPLICATE: LEGACY_DUPLICATE,
+    normalizePeer: normalizePeer,
+    isGroupId: isGroupId,
+    messageMatchesThread: messageMatchesThread,
+    scrubStore: scrubStore,
+    deduplicateContactsDom: deduplicateContactsDom,
+    scheduleDeduplicateContactsDom: scheduleDeduplicateContactsDom,
+    applyDirectionArrows: applyDirectionArrows,
+    setDirection: setDirection,
+    syncViewport: syncViewport,
+    hardenAllCallVideos: hardenAllCallVideos,
+    bindApp: bindApp
   };
 })();

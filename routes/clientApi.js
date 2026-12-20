@@ -7,7 +7,7 @@ const validators = require('../core/validators');
 const { sendAutoPbxWelcome } = require('../services/pbxService');
 const sessionService = require('../services/sessionService');
 
-const MODULE_VERSION = '19.9.2';
+const MODULE_VERSION = '19.9.3';
 const MAX_CARD_GENERATION_ATTEMPTS = 50;
 const MAX_PAID_ORDERS = 500;
 const MAX_STORED_MESSAGES = 200;
@@ -21,12 +21,25 @@ const OTP_EXTENSION_TTL_MS = 5 * 60 * 1000;
 
 function toAsciiDigits(value) {
   return String(value === undefined || value === null ? '' : value)
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+    .replace(/[٠-٩]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1776));
 }
 
 function normalizeCardNumber(rawCard) {
   return toAsciiDigits(rawCard).replace(/\D/g, '').trim().slice(0, 8);
+}
+
+function saveStateSafe() {
+  if (typeof saveState !== 'function') return;
+  try {
+    saveState();
+  } catch (_) {}
+}
+
+function hasCardMismatch(session, rawCard) {
+  const sessionCard = normalizeCardNumber(session && session.cardNumber);
+  const requestedCard = normalizeCardNumber(rawCard);
+  return Boolean(sessionCard && requestedCard && sessionCard !== requestedCard);
 }
 
 const DEFAULT_TIER_CATALOG = {
@@ -385,6 +398,14 @@ function sanitizeFileName(rawName) {
   return clean.slice(0, 120);
 }
 
+function sanitizeAudioUrl(rawUrl) {
+  const str = String(rawUrl || '').trim();
+  if (!str) return '';
+  if (/^https?:\/\//i.test(str)) return str.slice(0, 500);
+  if (str.startsWith('/') && !str.startsWith('//')) return str.slice(0, 500);
+  return '';
+}
+
 async function resolveActiveSession({ token, cardNumber, injectedHelper }) {
   const helper = injectedHelper && typeof injectedHelper.resolveSession === 'function'
     ? injectedHelper
@@ -471,7 +492,7 @@ async function handleClientApi({
       card.codeExtendedAt = new Date(nowMs).toISOString();
       changed = true;
     }
-    if (changed) saveState();
+    if (changed) saveStateSafe();
     return sendJson(200, {
       ok: true,
       cardNumber: cleanCard,
@@ -568,7 +589,7 @@ async function handleClientApi({
         if (state.paidOrders.length > MAX_PAID_ORDERS) {
           state.paidOrders = state.paidOrders.slice(0, MAX_PAID_ORDERS);
         }
-        saveState();
+        saveStateSafe();
 
         return sendJson(402, {
           ok: false,
@@ -635,7 +656,7 @@ async function handleClientApi({
         } catch (_) {}
       }
 
-      saveState();
+      saveStateSafe();
 
       return sendJson(200, {
         ok: true,
@@ -761,7 +782,7 @@ async function handleClientApi({
             })
           : null;
 
-      saveState();
+      saveStateSafe();
 
       return sendJson(200, {
         ok: true,
@@ -800,11 +821,12 @@ async function handleClientApi({
       });
     }
 
-    session.activated = true;
-    session.permanent = true;
-    session.hideOnboarding = true;
-    session.lastSeenAt = new Date().toISOString();
-    saveState();
+    if (hasCardMismatch(session, cardNumber)) {
+      return sendJson(403, {
+        ok: false,
+        message: 'رقم البطاقة لا يطابق الجلسة النشطة.'
+      });
+    }
 
     return sendJson(200, {
       ok: true,
@@ -839,6 +861,13 @@ async function handleClientApi({
       return sendJson(401, {
         ok: false,
         message: 'الحساب غير مفعّل بعد.'
+      });
+    }
+
+    if (hasCardMismatch(session, cardNumber)) {
+      return sendJson(403, {
+        ok: false,
+        message: 'رقم البطاقة لا يطابق الجلسة النشطة.'
       });
     }
 
@@ -885,11 +914,7 @@ async function handleClientApi({
     const cleanAttachmentData = sanitizeAttachmentData(body && body.attachmentData);
     const fileName = sanitizeFileName(body && body.fileName);
     const mimeType = String((body && body.mimeType) || '').trim().slice(0, 100);
-    const rawAudioUrl = body && body.audioUrl ? String(body.audioUrl).trim() : '';
-    const cleanAudioUrl =
-      rawAudioUrl && (/^https?:\/\//i.test(rawAudioUrl) || rawAudioUrl.startsWith('/'))
-        ? rawAudioUrl.slice(0, 500)
-        : '';
+    const cleanAudioUrl = sanitizeAudioUrl(body && body.audioUrl);
 
     const session = await resolveActiveSession({
       token,
@@ -899,6 +924,10 @@ async function handleClientApi({
 
     if (!session || !session.activated) {
       return sendJson(401, { ok: false, message: 'غير مصرح بإرسال الرسائل قبل التفعيل.' });
+    }
+
+    if (hasCardMismatch(session, cardNumber)) {
+      return sendJson(403, { ok: false, message: 'رقم البطاقة لا يطابق الجلسة النشطة.' });
     }
 
     if (cleanAudioData === null || cleanAttachmentData === null) {
@@ -961,7 +990,7 @@ async function handleClientApi({
     if (state.messages.length > MAX_STORED_MESSAGES) {
       state.messages = state.messages.slice(-MAX_STORED_MESSAGES);
     }
-    saveState();
+    saveStateSafe();
 
     const scopedMessages = filterMessagesForSubscriber(state.messages, senderCard);
 
@@ -987,6 +1016,9 @@ async function handleClientApi({
     if (!session || !session.activated) {
       return sendJson(401, { ok: false, message: 'غير مصرح بتعديل الرسائل قبل التفعيل.' });
     }
+    if (hasCardMismatch(session, cardNumber)) {
+      return sendJson(403, { ok: false, message: 'رقم البطاقة لا يطابق الجلسة النشطة.' });
+    }
     if (!messageId) {
       return sendJson(400, { ok: false, message: 'معرف الرسالة مطلوب.' });
     }
@@ -1005,7 +1037,7 @@ async function handleClientApi({
     msg.isAlert = targetFolder === 'alerts';
     msg.updatedAt = new Date().toISOString();
 
-    saveState();
+    saveStateSafe();
 
     return sendJson(200, {
       ok: true,

@@ -52,7 +52,7 @@
     throw lastErr || new Error("network_error");
   }
 
-  // 1) منع تعديل رسائل الآخرين في الواجهة
+  // 1) منع تعديل رسائل الآخرين في الواجهة والمنطق
   function canEditMessage(msg, myId = getActiveSanadId()) {
     const me = digitsOnly(myId);
     if (!msg || !me) return false;
@@ -66,7 +66,9 @@
     document.querySelectorAll("[data-msg-from], [data-sender-id]").forEach((el) => {
       const sender = digitsOnly(el.dataset.msgFrom || el.dataset.senderId || "");
       if (sender && sender !== myId) {
+        el.dataset.canEdit = "false";
         el.querySelectorAll('[data-action="edit"], .msg-edit-btn, .edit-message-btn').forEach((btn) => {
+          btn.disabled = true;
           btn.remove();
         });
       }
@@ -92,12 +94,16 @@
     diag.inflightMsgIds.add(id);
     try {
       let sent = false;
+      let transport = "none";
+
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type: "new_message", message: msg }));
         sent = true;
+        transport = "ws";
       } else if (typeof postHttpFn === "function") {
         const r = await postHttpFn(msg);
         sent = Boolean(r && r.ok !== false);
+        transport = "custom_http";
       } else {
         const res = await fetchApi("/api/messages/send", {
           method: "POST",
@@ -105,13 +111,14 @@
           body: JSON.stringify(msg)
         });
         sent = res.ok;
+        transport = "http";
       }
 
       if (sent) {
         diag.sentMsgIds.add(id);
         setTimeout(() => diag.sentMsgIds.delete(id), DEDUP_TTL_MS);
-        logEvent("msg_sent_once", { id, to: msg.to });
-        return { ok: true, id };
+        logEvent("msg_sent_once", { id, to: msg.to, transport });
+        return { ok: true, id, transport };
       }
       return { ok: false, id, error: "send_failed" };
     } catch (err) {
@@ -128,10 +135,12 @@
     const root = document.documentElement;
     const body = document.body;
     if (root) {
+      root.classList.remove("modal-open", "overflow-hidden", "no-scroll");
       root.style.overflow = "";
       root.style.touchAction = "pan-y pinch-zoom";
     }
     if (body) {
+      body.classList.remove("modal-open", "overflow-hidden", "no-scroll");
       body.style.overflow = "";
       body.style.position = "";
       body.style.touchAction = "pan-y pinch-zoom";
@@ -205,7 +214,11 @@
         logEvent("pc_closed", { remaining: diag.pcs.size });
       };
       pc.addEventListener("connectionstatechange", () => {
+        logEvent("pc_state", { state: pc.connectionState });
         if (pc.connectionState === "closed" || pc.connectionState === "failed") cleanup();
+      });
+      pc.addEventListener("iceconnectionstatechange", () => {
+        logEvent("ice_state", { state: pc.iceConnectionState });
       });
 
       pc.addEventListener("track", (ev) => {
@@ -242,7 +255,11 @@
     if (!list?.length) return;
     diag.pendingIce.delete(callId);
     for (const cand of list) {
-      try { await pc.addIceCandidate(new RTCIceCandidate(cand)); } catch (_) {}
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(cand));
+      } catch (err) {
+        logEvent("ice_flush_error", { callId, error: err?.message || String(err) });
+      }
     }
   }
 
@@ -266,7 +283,11 @@
         diag.pendingIce.set(callId, list);
         return;
       }
-      try { await pc.addIceCandidate(new RTCIceCandidate(cand)); } catch (_) {}
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(cand));
+      } catch (err) {
+        logEvent("ice_add_error", { callId, error: err?.message || String(err) });
+      }
     } else if (action === "queued_push") {
       updateCallBanner("الطرف غير متصل حالياً — تم إرسال إشعار الرنين", "warn");
     } else if (action === "timeout" || action === "reject" || action === "end") {
@@ -301,7 +322,6 @@
     }
   }
 
-  // مراقبة تلقائية لـ DOM لتطبيق صلاحيات التعديل وفك تعليق أندرويد
   const observer = new MutationObserver(() => {
     enforceEditPermissionsDom();
   });

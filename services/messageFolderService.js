@@ -29,10 +29,17 @@ function normalizeFolder(folder) {
 function toTimestampMs(itemOrDate) {
   const rawDate =
     itemOrDate && typeof itemOrDate === 'object'
-      ? itemOrDate.createdAt || itemOrDate.updatedAt || itemOrDate.timestamp || ''
+      ? itemOrDate.timestamp ?? itemOrDate.createdAt ?? itemOrDate.updatedAt ?? ''
       : itemOrDate;
-  if (!rawDate) return 0;
-  const ms = new Date(rawDate).getTime();
+  if (rawDate === '' || rawDate === null || rawDate === undefined) return 0;
+
+  const ascii = toAsciiDigits(rawDate).trim();
+  if (/^\d+$/.test(ascii)) {
+    const num = Number(ascii);
+    return Number.isFinite(num) ? num : 0;
+  }
+
+  const ms = new Date(ascii).getTime();
   return Number.isFinite(ms) ? ms : 0;
 }
 
@@ -107,12 +114,16 @@ async function suggestFolderWithAIAsync(item, aiClassifier = null) {
   return classifyMessage(item);
 }
 
+function isActiveVisibleMessage(msg) {
+  return Boolean(msg && typeof msg === 'object' && !msg.deletedForAll);
+}
+
 function listMessagesByFolder(messages = [], folder = 'inbox') {
   const target = normalizeFolder(folder);
   const list = Array.isArray(messages) ? messages : [];
 
   return list
-    .filter((msg) => msg && typeof msg === 'object' && classifyMessage(msg) === target)
+    .filter((msg) => isActiveVisibleMessage(msg) && classifyMessage(msg) === target)
     .sort((a, b) => toTimestampMs(b) - toTimestampMs(a));
 }
 
@@ -122,20 +133,18 @@ function searchMessagesInFolder(messages = [], folder = 'inbox', query = '') {
   if (!term) return items;
 
   return items.filter((msg) => {
-    const subject = toAsciiDigits(msg.subject || '').toLowerCase();
-    const title = toAsciiDigits(msg.title || '').toLowerCase();
-    const text = toAsciiDigits(msg.text || '').toLowerCase();
-    const sender = toAsciiDigits(msg.sender || '').toLowerCase();
-    const fileName = toAsciiDigits(msg.fileName || '').toLowerCase();
-    const type = toAsciiDigits(msg.type || '').toLowerCase();
-    return (
-      subject.includes(term) ||
-      title.includes(term) ||
-      text.includes(term) ||
-      sender.includes(term) ||
-      fileName.includes(term) ||
-      type.includes(term)
-    );
+    const fields = [
+      msg.subject,
+      msg.title,
+      msg.text,
+      msg.sender,
+      msg.from,
+      msg.to,
+      msg.fileName,
+      msg.mediaName,
+      msg.type
+    ];
+    return fields.some((val) => toAsciiDigits(val || '').toLowerCase().includes(term));
   });
 }
 
@@ -150,7 +159,7 @@ function countByFolder(messages = []) {
   const list = Array.isArray(messages) ? messages : [];
 
   for (const msg of list) {
-    if (!msg || typeof msg !== 'object') continue;
+    if (!isActiveVisibleMessage(msg)) continue;
     const folderKey = classifyMessage(msg);
     counts[folderKey] = (counts[folderKey] || 0) + 1;
   }
@@ -166,7 +175,7 @@ function summarizeFolder(messages = [], folder = 'inbox') {
 
   for (const m of items) {
     if (m.type === 'voice' || m.audioData || m.audioUrl) voiceCount += 1;
-    if (m.type === 'file' || m.attachmentData || m.fileName) attachmentCount += 1;
+    if (m.type === 'file' || m.attachmentData || m.fileName || m.mediaName) attachmentCount += 1;
   }
 
   return {
@@ -174,7 +183,7 @@ function summarizeFolder(messages = [], folder = 'inbox') {
     total: items.length,
     voiceCount,
     attachmentCount,
-    latestAt: items.length > 0 ? items[0].createdAt || items[0].updatedAt || null : null
+    latestAt: items.length > 0 ? items[0].createdAt || items[0].updatedAt || items[0].timestamp || null : null
   };
 }
 

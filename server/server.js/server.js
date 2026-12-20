@@ -1,3 +1,4 @@
+// File: server/server.js
 "use strict";
 
 const path = require("path");
@@ -680,18 +681,24 @@ const onlineClients = new Map();
 const lastActivityMap = new Map();
 
 function markPeerActivity(peerId) { const norm = normalizePeerId(peerId); if (norm) lastActivityMap.set(norm, Date.now()); }
+
 function isPeerOnline(peerId) {
   const norm = normalizePeerId(peerId);
   const set = onlineClients.get(norm);
-  if (set && set.size) return Array.from(set).some(e => e.presence === "online");
+  if (set && set.size) {
+    return Array.from(set).some(e => e.ws && e.ws.readyState === 1 && e.presence === "online");
+  }
   return (Date.now() - (lastActivityMap.get(norm) || 0)) < 60_000;
 }
+
 function getClientPresence(sanadId) {
   const norm = normalizePeerId(sanadId);
   const set = onlineClients.get(norm);
   if (set && set.size) {
-    const p = normalizePresence(set.values().next().value?.presence);
-    return p === "invisible" ? "invisible" : p;
+    const entries = Array.from(set).filter(e => e.ws && e.ws.readyState === 1);
+    if (entries.some(e => e.presence === "online")) return "online";
+    if (entries.some(e => e.presence === "stealth")) return "stealth";
+    return "invisible";
   }
   return (Date.now() - (lastActivityMap.get(norm) || 0)) < 60_000 ? "online" : "invisible";
 }
@@ -1021,7 +1028,7 @@ app.post("/api/push/unsubscribe", (req, res) => {
 app.get("/health", (_req, res) => {
   pruneExpiredMessages();
   res.json({
-    ok: true, service: "SANAD Unified Server", version: "10.2.0", uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
+    ok: true, service: "SANAD Unified Server", version: "10.2.1", uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     supportLine: SUPPORT_LINE, pushEnabled, onlineUsers: onlineClients.size, activeCalls: activeCalls.size,
     contacts: Object.keys(store.contacts).length, messages: store.messages.length, cards: Object.keys(store.cards).length,
     calls: store.calls.length, tabs: TABS_CONFIG, settingsIndex: SETTINGS_INDEX, layout: LAYOUT_SAFE_CONFIG, iceServers: ICE_SERVERS
@@ -1326,6 +1333,9 @@ wss.on("connection", (ws) => {
         for (const sig of (pendingCallSignals.get(boundId) || [])) { try { ws.send(JSON.stringify({ type: "call_signal", signal: sig })); } catch (_) {} }
         pendingCallSignals.delete(boundId);
         persistStore();
+        if (presence === "online") {
+          broadcast({ type: "presence_update", sanadId: boundId, presence: "online", online: true }, null, { skipInvisible: true });
+        }
       }
       ws.send(JSON.stringify({ type: "registered", sanadId: boundId, presence, online: presence === "online", iceServers: ICE_SERVERS, layout: LAYOUT_SAFE_CONFIG }));
       return;
@@ -1423,5 +1433,5 @@ process.on("unhandledRejection", (reason) => { console.error("Unhandled Rejectio
 process.on("uncaughtException", (err) => { console.error("Uncaught Exception:", err?.message || err); flushStoreSync(); });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`SANAD Unified Server v10.2.0 listening on port ${PORT}`);
+  console.log(`SANAD Unified Server v10.2.1 listening on port ${PORT}`);
 });

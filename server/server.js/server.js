@@ -83,14 +83,18 @@ const SETTINGS_INDEX = [
 ];
 
 const LAYOUT_SAFE_CONFIG = {
-  dockClearancePx: 96,
+  dockClearancePx: 0,
   composerAboveDock: true,
+  composerFlushAboveKeyboard: true,
   hideDockOnKeyboard: true,
   hideDockInThreadAndProfile: true,
   lockViewportOnComposer: true,
   lockViewportOnRecording: true,
   lockViewportOnDialpad: true,
   preventBlurOnRecord: true,
+  androidVisualViewportFix: true,
+  iosKeyboardPinFix: true,
+  composerScope: ["personal", "group", "channel", "ai"],
   chatBackgroundPatterns: ["arabesque", "dots", "none"],
   radioMode: "LIVE_BROADCAST_WITH_LOCAL_FALLBACK",
   contactSingleSource: true,
@@ -159,8 +163,8 @@ const defaultStore = {
   pushSubscriptions: {},
   supportTickets: [],
   groups: [
-    { id: "grp-8801", name: "مجموعة سند الرئيسية", kind: "group", members: [SUPPORT_LINE] },
-    { id: "chn-8802", name: "قناة إعلانات سند الرسمية", kind: "channel", members: [SUPPORT_LINE] }
+    { id: "grp-8801", name: "مجموعة سند الرئيسية", kind: "group", owner: SUPPORT_LINE, admins: [SUPPORT_LINE], members: [SUPPORT_LINE] },
+    { id: "chn-8802", name: "قناة إعلانات سند الرسمية", kind: "channel", owner: SUPPORT_LINE, admins: [SUPPORT_LINE], members: [SUPPORT_LINE] }
   ],
   rooms: [
     { code: "ROOM-8801", name: "غرفة العمليات المغلقة 8801", host: SUPPORT_LINE, members: [SUPPORT_LINE] }
@@ -952,18 +956,31 @@ app.use("/uploads", express.static(UPLOADS_DIR, {
 }));
 
 const onlineClients = new Map();
+const lastActivityMap = new Map();
+
+function markPeerActivity(peerId) {
+  const norm = normalizePeerId(peerId);
+  if (norm) lastActivityMap.set(norm, Date.now());
+}
 
 function isPeerOnline(peerId) {
   const norm = normalizePeerId(peerId);
   const set = onlineClients.get(norm);
-  return Boolean(set && set.size);
+  if (set && set.size) return true;
+  const lastAct = lastActivityMap.get(norm) || 0;
+  return (Date.now() - lastAct) < 60_000;
 }
 
 function getClientPresence(sanadId) {
   const norm = normalizePeerId(sanadId);
   const set = onlineClients.get(norm);
-  if (!set || !set.size) return "invisible";
-  return normalizePresence(set.values().next().value?.presence);
+  if (set && set.size) {
+    const p = normalizePresence(set.values().next().value?.presence);
+    return p === "invisible" ? "online" : p;
+  }
+  const lastAct = lastActivityMap.get(norm) || 0;
+  if ((Date.now() - lastAct) < 60_000) return "online";
+  return "invisible";
 }
 
 function broadcast(payload, targetIds = null, { skipInvisible = false } = {}) {
@@ -1094,6 +1111,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   const from = normalizePeerId(body.from || body.senderId || "");
   const to = normalizePeerId(body.to || body.toNumber || body.threadId || "");
   if (!from || !to) return { ok: false, error: "invalid_parties" };
+  markPeerActivity(from);
 
   if (isSpamBurst(from, to)) {
     return { ok: false, error: "anti_spam_throttled" };
@@ -1109,9 +1127,15 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
 
   const isGroup = isGroupOrRoomId(to);
   if (isGroup) {
+    const ch = store.groups.find(g => g.id === to);
+    if (ch && ch.kind === "channel") {
+      const allowed = new Set([...(ch.admins || []), ch.owner, SUPPORT_LINE].filter(Boolean));
+      if (!allowed.has(from)) {
+        return { ok: false, error: "channel_read_only" };
+      }
+    }
     const members = getGroupOrRoomMembers(to);
     if (!members.includes(from) && from !== SUPPORT_LINE) {
-      // Auto-register sender into group/room members if they are a valid SANAD user
       const grp = store.groups.find(g => g.id === to);
       if (grp) grp.members.push(from);
       else {
@@ -1298,7 +1322,7 @@ app.get("/health", (_req, res) => {
   res.json({
     ok: true,
     service: "SANAD Unified Server",
-    version: "9.6.0",
+    version: "9.7.0",
     uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     supportLine: SUPPORT_LINE,
     pushEnabled,
@@ -1949,14 +1973,19 @@ app.get("/api/groups", (req, res) => {
 app.post("/api/groups/create", (req, res) => {
   const name = String(req.body?.name || "").trim().slice(0, 120);
   if (!name) return res.status(400).json({ ok: false, error: "name required" });
-  const creator = normalizePeerId(req.body?.creator || "");
+  const creator = normalizePeerId(req.body?.creator || "") || SUPPORT_LINE;
   const rawMembers = Array.isArray(req.body?.members) ? req.body.members : [];
   const members = [...new Set([creator, ...rawMembers].map(normalizePeerId).filter(Boolean))];
   if (!members.length) return res.status(400).json({ ok: false, error: "members required" });
+  const kind = req.body?.kind === "channel" ? "channel" : "group";
+  const rawAdmins = Array.isArray(req.body?.admins) ? req.body.admins : [];
+  const admins = [...new Set([creator, SUPPORT_LINE, ...rawAdmins].map(normalizePeerId).filter(Boolean))];
   const grp = {
-    id: "grp-" + Date.now().toString().slice(-6),
+    id: (kind === "channel" ? "chn-" : "grp-") + Date.now().toString().slice(-6),
     name,
-    kind: req.body?.kind === "channel" ? "channel" : "group",
+    kind,
+    owner: creator,
+    admins,
     members
   };
   store.groups.unshift(grp);
@@ -2085,13 +2114,11 @@ function pipeUpstreamWithRedirects(rawUrl, res, cleanupRef, fallbackPump, redire
   req.setTimeout(8000, () => {
     try { req.destroy(); } catch (_) {}
     if (typeof fallbackPump === "function") fallbackPump();
-    else if (!res.headersSent) res.status(504).end();
     else if (!res.writableEnded) res.end();
   });
   cleanupRef.active = req;
   req.on("error", () => {
     if (typeof fallbackPump === "function") fallbackPump();
-    else if (!res.headersSent) res.status(503).end();
     else if (!res.writableEnded) res.end();
   });
 }
@@ -2273,6 +2300,7 @@ wss.on("connection", (ws) => {
     if (!data || !data.type) return;
 
     if (data.type === "ping") {
+      if (boundId) markPeerActivity(boundId);
       try { ws.send(JSON.stringify({ type: "pong", ts: Date.now() })); } catch (_) {}
       return;
     }
@@ -2284,6 +2312,7 @@ wss.on("connection", (ws) => {
       clientEntry = { ws, presence };
 
       if (boundId) {
+        markPeerActivity(boundId);
         if (!onlineClients.has(boundId)) onlineClients.set(boundId, new Set());
         onlineClients.get(boundId).add(clientEntry);
         if (store.users[boundId]) { store.users[boundId].presence = presence; persistStore(); }
@@ -2308,15 +2337,18 @@ wss.on("connection", (ws) => {
           pendingCallSignals.delete(boundId);
         }
       }
-      ws.send(JSON.stringify({ type: "registered", sanadId: boundId, presence, online: presence === "online" }));
+      ws.send(JSON.stringify({ type: "registered", sanadId: boundId, presence, online: presence !== "invisible" }));
       return;
     }
 
     if (data.type === "presence_update") {
       const presence = normalizePresence(data.presence);
       if (clientEntry) clientEntry.presence = presence;
-      if (boundId && store.users[boundId]) { store.users[boundId].presence = presence; persistStore(); }
-      if (boundId && presence !== "invisible") broadcast({ type: "presence_update", sanadId: boundId, presence }, null, { skipInvisible: true });
+      if (boundId) {
+        markPeerActivity(boundId);
+        if (store.users[boundId]) { store.users[boundId].presence = presence; persistStore(); }
+        if (presence !== "invisible") broadcast({ type: "presence_update", sanadId: boundId, presence }, null, { skipInvisible: true });
+      }
       return;
     }
 
@@ -2330,7 +2362,8 @@ wss.on("connection", (ws) => {
     if (data.type === "typing") {
       const from = getVerifiedWsSender(boundId, data.from);
       const to = normalizePeerId(data.to);
-      if (from && to && clientEntry?.presence === "online") broadcast({ type: "typing", from, to, active: Boolean(data.active) }, [to]);
+      if (from) markPeerActivity(from);
+      if (from && to && clientEntry?.presence !== "invisible") broadcast({ type: "typing", from, to, active: Boolean(data.active) }, [to]);
       return;
     }
 
@@ -2412,10 +2445,10 @@ wss.on("connection", (ws) => {
       const rawTo = String(data.signal.to || "").trim();
       const from = getVerifiedWsSender(boundId, data.signal.from);
       if (!from || !rawTo) return;
+      markPeerActivity(from);
 
       const callKind = (data.signal.callKind || data.signal.kind) === "video" ? "video" : "audio";
 
-      // Support group_join from client
       if (data.signal.action === "group_join" && isGroupOrRoomId(rawTo)) {
         const members = getGroupOrRoomMembers(rawTo).filter(m => m !== from);
         broadcast({

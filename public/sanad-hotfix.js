@@ -5,7 +5,7 @@
 (function attachSanadHotfix() {
   'use strict';
 
-  var VERSION = '2.3.1';
+  var VERSION = '2.4.0';
   var SUPPORT_LINE = '88885059';
   var LEGACY_DUPLICATE = '88885050';
   var LEGACY_WILDCARD = '88888888';
@@ -240,6 +240,7 @@
     }
 
     syncViewport();
+    syncPrivacyCopyDom();
 
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', syncViewport, { passive: true });
@@ -268,6 +269,7 @@
           document.body.classList.remove('sanad-typing-active');
         }
         syncViewport();
+    syncPrivacyCopyDom();
       }, 120);
     }, true);
   }
@@ -607,6 +609,7 @@
     applyDirectionArrows();
     hardenAllCallVideos();
     syncViewport();
+    syncPrivacyCopyDom();
 
     wrapGlobalFunction('filterThreadMessages', function (orig) {
       return function (messages, threadId, viewerId) {
@@ -776,6 +779,57 @@
   installStabilityGuards();
   bindApp();
 
+  // -------------------------------------------------------------------------
+  // 6) نصوص الخصوصية الموحّدة (SanadPrivacyCopy) وربطها بالواجهة
+  // -------------------------------------------------------------------------
+  var SANAD_PRIVACY_COPY = Object.freeze({
+    chatBanner: 'قناة تواصل مباشرة بينك وبين الطرف الآخر — خصوصيتك محفوظة داخل منظومة سند.',
+    chatStart: 'محادثة خاصة بين الطرفين عبر مسار سند المباشر، بعيداً عن الشبكات التقليدية المكشوفة.',
+    callActive: 'اتصال مباشر عبر منظومة سند — المسار مخصص بين الطرفين فقط.',
+    shieldOn: 'درع الخصوصية مفعّل؛ جلسة التواصل مضبوطة لحماية خصوصيتك.',
+    ladyBizNote: 'مساحة تواصل خاصة تحفظ خصوصية محادثاتك وبياناتك بينك وبين الطرف الآخر بثقة وهدوء.',
+    vipNote: 'اتصال ومراسلة بأولوية عالية عبر مسار سند المباشر مع تفعيل سريع لدرع الخصوصية.',
+    accurateSummary:
+      'تتم المراسلات والمكالمات داخل منظومة سند عبر قنوات الربط المباشرة للمنظومة بين الطرفين لحماية خصوصية تواصلك.'
+  });
+
+  function getPrivacyMessage(opts) {
+    var cfg = opts && typeof opts === 'object' ? opts : {};
+    var mode = cfg.mode || 'chat';
+    var shieldActive = Boolean(cfg.shieldActive);
+    var segment = String(cfg.segment || 'STANDARD').toUpperCase();
+    var tier = String(cfg.tier || 'POP').toUpperCase();
+
+    if (shieldActive) return SANAD_PRIVACY_COPY.shieldOn;
+    if (segment === 'LADY_BIZ') return SANAD_PRIVACY_COPY.ladyBizNote;
+    if (tier === 'VIP') return SANAD_PRIVACY_COPY.vipNote;
+    if (mode === 'call') return SANAD_PRIVACY_COPY.callActive;
+    if (mode === 'start') return SANAD_PRIVACY_COPY.chatStart;
+    return SANAD_PRIVACY_COPY.chatBanner;
+  }
+
+  function syncPrivacyCopyDom() {
+    var nodes = document.querySelectorAll('[data-sanad-privacy]');
+    for (var i = 0; i < nodes.length; i += 1) {
+      var el = nodes[i];
+      var msg = getPrivacyMessage({
+        mode: el.getAttribute('data-privacy-mode') || 'chat',
+        shieldActive: el.getAttribute('data-shield-active') === '1' || el.getAttribute('data-shield-active') === 'true',
+        segment: el.getAttribute('data-segment') || 'STANDARD',
+        tier: el.getAttribute('data-tier') || 'POP'
+      });
+      if (el.textContent !== msg) el.textContent = msg;
+    }
+  }
+
+  if (!window.SanadPrivacyCopy) {
+    window.SanadPrivacyCopy = Object.freeze({
+      messages: SANAD_PRIVACY_COPY,
+      getPrivacyMessage: getPrivacyMessage,
+      syncDom: syncPrivacyCopyDom
+    });
+  }
+
   window.SanadHotfix = {
     __version: VERSION,
     SUPPORT_LINE: SUPPORT_LINE,
@@ -790,6 +844,9 @@
     setDirection: setDirection,
     syncViewport: syncViewport,
     hardenAllCallVideos: hardenAllCallVideos,
-    bindApp: bindApp
+    bindApp: bindApp,
+    privacy: window.SanadPrivacyCopy,
+    getPrivacyMessage: getPrivacyMessage,
+    syncPrivacyCopyDom: syncPrivacyCopyDom
   };
 })();

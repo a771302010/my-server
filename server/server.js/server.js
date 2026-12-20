@@ -42,7 +42,7 @@ const PUBLIC_CANDIDATES = [
   path.join(__dirname, "public"),
   path.join(__dirname, "../public")
 ];
-const PUBLIC_DIR = PUBLIC_CANDIDATES.find(p => fs.existsSync(p)) || path.join(__dirname, "public");
+const PUBLIC_DIR = PUBLIC_CANDIDATES.find((p) => fs.existsSync(p)) || path.join(__dirname, "public");
 
 const RADIO_DIR = path.join(PUBLIC_DIR, "radio");
 const RADIO_TRACKS_DIR = path.join(RADIO_DIR, "tracks");
@@ -157,8 +157,8 @@ const defaultStore = {
 
 const cloneData = (obj) => JSON.parse(JSON.stringify(obj));
 const cleanDigits = (val) => String(val || "")
-  .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
-  .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 1776))
+  .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+  .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
   .replace(/\D/g, "");
 const isGroupOrRoomId = (val) => /^(grp-|chn-|ROOM-)[A-Za-z0-9_-]{1,28}$/.test(String(val || "").trim());
 
@@ -210,7 +210,7 @@ function scrubStoreData(candidate) {
         }
       }
       const nums = Array.isArray(u.numbers)
-        ? u.numbers.map(n => ({ ...n, code: normalizePeerId(n?.code) })).filter(n => n.code).slice(0, MAX_NUMBERS)
+        ? u.numbers.map((n) => ({ ...n, code: normalizePeerId(n?.code) })).filter((n) => n.code).slice(0, MAX_NUMBERS)
         : [];
       users[code] = { ...u, sanadCode: code, activeCode: normalizePeerId(u.activeCode || code) || code, addressBook: book, numbers: nums };
     }
@@ -218,8 +218,8 @@ function scrubStoreData(candidate) {
 
   const messages = Array.isArray(src.messages)
     ? src.messages
-        .filter(m => m && typeof m === "object" && m.id && !m.deletedForBoth)
-        .map(m => {
+        .filter((m) => m && typeof m === "object" && m.id && !m.deletedForBoth)
+        .map((m) => {
           const to = normalizePeerId(m.to || m.threadId || "");
           const from = normalizePeerId(m.from || m.senderId || "");
           const isGrp = isGroupOrRoomId(to) || isGroupOrRoomId(m.threadId);
@@ -319,6 +319,12 @@ if (pushEnabled) {
 const rateBuckets = new Map();
 function rateLimit({ windowMs = 60_000, max = 30, keyPrefix = "rl" } = {}) {
   return (req, res, next) => {
+    if (rateBuckets.size > 10_000) {
+      const nowCleanup = Date.now();
+      for (const [k, b] of rateBuckets.entries()) {
+        if (!b || nowCleanup > b.resetAt) rateBuckets.delete(k);
+      }
+    }
     const ip = String(req.ip || req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown").split(",")[0].trim();
     const key = `${keyPrefix}:${ip}`;
     const now = Date.now();
@@ -423,7 +429,7 @@ function queueCallSignalForPeer(targetId, sig) {
   pendingCallSignals.set(norm, list.slice(-20));
   setTimeout(() => {
     const cur = pendingCallSignals.get(norm) || [];
-    const next = cur.filter(x => x.id !== item.id);
+    const next = cur.filter((x) => x.id !== item.id);
     if (next.length) pendingCallSignals.set(norm, next);
     else pendingCallSignals.delete(norm);
   }, CALL_RING_TIMEOUT_MS);
@@ -432,7 +438,7 @@ function queueCallSignalForPeer(targetId, sig) {
 function pruneExpiredMessages() {
   const now = Date.now();
   const before = store.messages.length;
-  store.messages = store.messages.filter(m => !m.expiresAt || Number(m.expiresAt) > now);
+  store.messages = store.messages.filter((m) => !m.expiresAt || Number(m.expiresAt) > now);
   let changed = store.messages.length !== before;
   if (changed) rebuildMessageIndex();
 
@@ -443,7 +449,7 @@ function pruneExpiredMessages() {
     if (!bucket || now > bucket.resetAt + 60_000) rateBuckets.delete(k);
   }
   for (const [k, arr] of recentSpamTracker.entries()) {
-    const filtered = (arr || []).filter(t => now - t < 15_000);
+    const filtered = (arr || []).filter((t) => now - t < 15_000);
     if (!filtered.length) recentSpamTracker.delete(k);
     else recentSpamTracker.set(k, filtered);
   }
@@ -455,7 +461,7 @@ function isCodeUsed(code) {
   if (!norm || reservedCodes.has(norm) || norm === SUPPORT_LINE || LEGACY_SUPPORT_LINES.has(norm)) return true;
   if (store.users[norm] || store.contacts[norm]) return true;
   for (const u of Object.values(store.users || {})) {
-    if (Array.isArray(u?.numbers) && u.numbers.some(n => normalizePeerId(n?.code) === norm)) return true;
+    if (Array.isArray(u?.numbers) && u.numbers.some((n) => normalizePeerId(n?.code) === norm)) return true;
   }
   for (const c of Object.values(store.cards || {})) {
     if (c && normalizePeerId(c.sanadNumber) === norm) return true;
@@ -464,7 +470,7 @@ function isCodeUsed(code) {
 }
 
 function buildTieredSuffix(planId) {
-  const plan = PLANS.find(p => p.id === planId) || PLANS[4];
+  const plan = PLANS.find((p) => p.id === planId) || PLANS[4];
   const prefix4 = String(plan.prefix || "8810").slice(0, 4);
   const need = Math.max(1, (plan.digits || 8) - prefix4.length);
   if (planId === "vip10") {
@@ -480,7 +486,7 @@ function buildTieredSuffix(planId) {
 }
 
 function generateUniqueNumber(planId) {
-  const plan = PLANS.find(p => p.id === planId) || PLANS[4];
+  const plan = PLANS.find((p) => p.id === planId) || PLANS[4];
   for (let guard = 0; guard < 1200; guard++) {
     const { prefix, suffix } = buildTieredSuffix(plan.id);
     const code = `${prefix}${suffix}`.slice(0, 8);
@@ -508,8 +514,8 @@ function syncContactEverywhere(rawContact, { attachToGroupId = "", attachToRoomC
     updatedAt: new Date().toISOString()
   };
   store.contacts[code] = contact;
-  if (attachToGroupId) { const grp = store.groups.find(g => g.id === attachToGroupId); if (grp && !grp.members.includes(code)) grp.members.push(code); }
-  if (attachToRoomCode) { const room = store.rooms.find(r => r.code === attachToRoomCode); if (room) { room.members = Array.isArray(room.members) ? room.members : []; if (!room.members.includes(code)) room.members.push(code); } }
+  if (attachToGroupId) { const grp = store.groups.find((g) => g.id === attachToGroupId); if (grp && !grp.members.includes(code)) grp.members.push(code); }
+  if (attachToRoomCode) { const room = store.rooms.find((r) => r.code === attachToRoomCode); if (room) { room.members = Array.isArray(room.members) ? room.members : []; if (!room.members.includes(code)) room.members.push(code); } }
   return contact;
 }
 
@@ -544,7 +550,7 @@ function getLocalRadioTrackPaths() {
   for (const dir of dirs) {
     if (!fs.existsSync(dir)) continue;
     let files = [];
-    try { files = fs.readdirSync(dir).filter(f => /\.(mp3|ogg|aac|m4a|wav)$/i.test(f)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })); } catch (_) { continue; }
+    try { files = fs.readdirSync(dir).filter((f) => /\.(mp3|ogg|aac|m4a|wav)$/i.test(f)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })); } catch (_) { continue; }
     for (const f of files) { const full = path.join(dir, f); if (!seen.has(full)) { seen.add(full); list.push(full); } }
   }
   return list;
@@ -651,7 +657,7 @@ const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 
-const allowedOrigins = String(process.env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
+const allowedOrigins = String(process.env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
 const isOriginAllowed = (origin) => (!origin || !allowedOrigins.length || allowedOrigins.includes(origin));
 
 app.use(cors({ origin: (origin, cb) => (isOriginAllowed(origin) ? cb(null, true) : cb(new Error("cors_blocked"))) }));
@@ -686,7 +692,7 @@ function isPeerOnline(peerId) {
   const norm = normalizePeerId(peerId);
   const set = onlineClients.get(norm);
   if (set && set.size) {
-    return Array.from(set).some(e => e.ws && e.ws.readyState === 1 && e.presence === "online");
+    return Array.from(set).some((e) => e.ws && e.ws.readyState === 1 && e.presence === "online");
   }
   return (Date.now() - (lastActivityMap.get(norm) || 0)) < 60_000;
 }
@@ -695,9 +701,9 @@ function getClientPresence(sanadId) {
   const norm = normalizePeerId(sanadId);
   const set = onlineClients.get(norm);
   if (set && set.size) {
-    const entries = Array.from(set).filter(e => e.ws && e.ws.readyState === 1);
-    if (entries.some(e => e.presence === "online")) return "online";
-    if (entries.some(e => e.presence === "stealth")) return "stealth";
+    const entries = Array.from(set).filter((e) => e.ws && e.ws.readyState === 1);
+    if (entries.some((e) => e.presence === "online")) return "online";
+    if (entries.some((e) => e.presence === "stealth")) return "stealth";
     return "invisible";
   }
   return (Date.now() - (lastActivityMap.get(norm) || 0)) < 60_000 ? "online" : "invisible";
@@ -719,14 +725,14 @@ function broadcast(payload, targetIds = null, { skipInvisible = false } = {}) {
 }
 
 function getGroupOrRoomMembers(targetId) {
-  return store.groups.find(g => g.id === targetId)?.members || store.rooms.find(r => r.code === targetId)?.members || [];
+  return store.groups.find((g) => g.id === targetId)?.members || store.rooms.find((r) => r.code === targetId)?.members || [];
 }
 
 function queueOfflineMessage(targetId, msg) {
   const norm = normalizePeerId(targetId);
   if (!norm || isGroupOrRoomId(norm)) return;
   store.offlineInbox[norm] = store.offlineInbox[norm] || [];
-  if (!store.offlineInbox[norm].some(m => m.id === msg.id)) {
+  if (!store.offlineInbox[norm].some((m) => m.id === msg.id)) {
     store.offlineInbox[norm].push(msg);
     store.offlineInbox[norm] = store.offlineInbox[norm].slice(-150);
     persistStore();
@@ -846,7 +852,7 @@ function applyCallLifecycle(sig) {
 
 function isSpamBurst(from, to) {
   const key = `${from}->${to}`, now = Date.now();
-  const list = (recentSpamTracker.get(key) || []).filter(t => now - t < 5000);
+  const list = (recentSpamTracker.get(key) || []).filter((t) => now - t < 5000);
   list.push(now);
   recentSpamTracker.set(key, list);
   return list.length > 12;
@@ -870,16 +876,16 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
 
   const isGroup = isGroupOrRoomId(to);
   if (isGroup) {
-    const ch = store.groups.find(g => g.id === to);
+    const ch = store.groups.find((g) => g.id === to);
     if (ch && ch.kind === "channel") {
       const allowed = new Set([...(ch.admins || []), ch.owner, SUPPORT_LINE].filter(Boolean));
       if (!allowed.has(from)) return { ok: false, error: "channel_read_only" };
     }
     const members = getGroupOrRoomMembers(to);
     if (!members.includes(from) && from !== SUPPORT_LINE) {
-      const grp = store.groups.find(g => g.id === to);
+      const grp = store.groups.find((g) => g.id === to);
       if (grp) grp.members.push(from);
-      else { const room = store.rooms.find(r => r.code === to); if (room) { room.members = room.members || []; room.members.push(from); } }
+      else { const room = store.rooms.find((r) => r.code === to); if (room) { room.members = room.members || []; room.members.push(from); } }
     }
   }
 
@@ -910,7 +916,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
 
   let delivered = false;
   if (isGroup) {
-    const recipients = getGroupOrRoomMembers(to).filter(m => m !== from);
+    const recipients = getGroupOrRoomMembers(to).filter((m) => m !== from);
     delivered = broadcast({ type: "new_message", message: msg }, recipients) > 0;
     if (!msg.silent) {
       for (const r of recipients) {
@@ -1009,7 +1015,7 @@ app.post("/api/push/subscribe", rateLimit({ windowMs: 60_000, max: 30, keyPrefix
   if (!sanadId || isGroupOrRoomId(sanadId) || !sub?.endpoint) return res.status(400).json({ ok: false, error: "invalid_subscription" });
   const list = store.pushSubscriptions[sanadId] || [];
   const rec = { endpoint: String(sub.endpoint), expirationTime: sub.expirationTime ?? null, keys: sub.keys || {}, updatedAt: new Date().toISOString() };
-  const idx = list.findIndex(x => x?.endpoint === sub.endpoint);
+  const idx = list.findIndex((x) => x?.endpoint === sub.endpoint);
   if (idx >= 0) list[idx] = rec; else list.push(rec);
   store.pushSubscriptions[sanadId] = list.slice(-10);
   persistStore();
@@ -1018,7 +1024,7 @@ app.post("/api/push/subscribe", rateLimit({ windowMs: 60_000, max: 30, keyPrefix
 app.post("/api/push/unsubscribe", (req, res) => {
   const sanadId = normalizePeerId(req.body?.sanadId || ""), endpoint = String(req.body?.endpoint || "").trim();
   if (sanadId && Array.isArray(store.pushSubscriptions[sanadId])) {
-    store.pushSubscriptions[sanadId] = endpoint ? store.pushSubscriptions[sanadId].filter(x => x?.endpoint !== endpoint) : [];
+    store.pushSubscriptions[sanadId] = endpoint ? store.pushSubscriptions[sanadId].filter((x) => x?.endpoint !== endpoint) : [];
     if (!store.pushSubscriptions[sanadId].length) delete store.pushSubscriptions[sanadId];
     persistStore();
   }
@@ -1028,7 +1034,7 @@ app.post("/api/push/unsubscribe", (req, res) => {
 app.get("/health", (_req, res) => {
   pruneExpiredMessages();
   res.json({
-    ok: true, service: "SANAD Unified Server", version: "10.2.1", uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
+    ok: true, service: "SANAD Unified Server", version: "10.3.0", uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     supportLine: SUPPORT_LINE, pushEnabled, onlineUsers: onlineClients.size, activeCalls: activeCalls.size,
     contacts: Object.keys(store.contacts).length, messages: store.messages.length, cards: Object.keys(store.cards).length,
     calls: store.calls.length, tabs: TABS_CONFIG, settingsIndex: SETTINGS_INDEX, layout: LAYOUT_SAFE_CONFIG, iceServers: ICE_SERVERS
@@ -1099,7 +1105,7 @@ app.post("/api/cards/issue", requireCardAuthIfEnabled, rateLimit({ windowMs: 60_
       syncContactEverywhere({ code, name: fullName, plan: plan.title, planPrice: plan.price });
       const owner = store.users[ownerCode] || { sanadCode: ownerCode, numbers: [] };
       owner.numbers = owner.numbers || [];
-      if (!owner.numbers.some(n => n.code === code) && owner.numbers.length < MAX_NUMBERS) owner.numbers.unshift({ code, planId: plan.id, label: plan.title, price: plan.price, voucherCode, holderName: fullName });
+      if (!owner.numbers.some((n) => n.code === code) && owner.numbers.length < MAX_NUMBERS) owner.numbers.unshift({ code, planId: plan.id, label: plan.title, price: plan.price, voucherCode, holderName: fullName });
       store.users[ownerCode] = owner;
       flushStoreSync();
       return { card, voucherCode, code, owner };
@@ -1110,7 +1116,7 @@ app.post("/api/cards/issue", requireCardAuthIfEnabled, rateLimit({ windowMs: 60_
 
 app.get("/api/contacts/directory", (req, res) => {
   const owner = normalizePeerId(req.query?.sanadId || ""), ownerBook = owner ? (store.users[owner]?.addressBook || {}) : {};
-  const contacts = Object.values(store.contacts).map(c => ({ ...c, name: ownerBook[c.code]?.name || c.name, online: isPeerOnline(c.code), presence: getClientPresence(c.code), vcardUrl: `/api/contacts/${encodeURIComponent(c.code)}/vcard` }));
+  const contacts = Object.values(store.contacts).map((c) => ({ ...c, name: ownerBook[c.code]?.name || c.name, online: isPeerOnline(c.code), presence: getClientPresence(c.code), vcardUrl: `/api/contacts/${encodeURIComponent(c.code)}/vcard` }));
   res.json({ ok: true, contacts, groups: store.groups, rooms: store.rooms });
 });
 app.post("/api/contacts/upsert", (req, res) => {
@@ -1132,8 +1138,8 @@ app.get("/api/messages/sync", (req, res) => {
   const sanadId = normalizePeerId(req.query?.sanadId || "");
   if (!sanadId) return res.json({ ok: true, messages: [] });
   const since = Number(req.query?.since || 0);
-  const memberGroupIds = new Set([...store.groups.filter(g => g.members?.includes(sanadId)).map(g => g.id), ...store.rooms.filter(r => r.members?.includes(sanadId)).map(r => r.code)]);
-  const list = store.messages.filter(m => (!since || Number(m.ts || 0) > since) && (isGroupOrRoomId(m.to) ? (memberGroupIds.has(m.to) || m.from === sanadId) : (m.from === sanadId || m.to === sanadId))).slice(-300);
+  const memberGroupIds = new Set([...store.groups.filter((g) => g.members?.includes(sanadId)).map((g) => g.id), ...store.rooms.filter((r) => r.members?.includes(sanadId)).map((r) => r.code)]);
+  const list = store.messages.filter((m) => (!since || Number(m.ts || 0) > since) && (isGroupOrRoomId(m.to) ? (memberGroupIds.has(m.to) || m.from === sanadId) : (m.from === sanadId || m.to === sanadId))).slice(-300);
   res.json({ ok: true, messages: list });
 });
 app.post("/api/messages/send", rateLimit({ windowMs: 60_000, max: 120, keyPrefix: "msg_send" }), (req, res) => {
@@ -1150,7 +1156,6 @@ app.post("/api/messages/edit", (req, res) => {
   const msg = messagesById.get(id);
   if (!msg || !text) return res.status(404).json({ ok: false, error: "not_found" });
 
-  // السماح للمرسل الأصلي فقط بالتعديل
   if (!editorId || normalizePeerId(msg.from) !== editorId) {
     return res.status(403).json({ ok: false, error: "forbidden_edit_not_sender" });
   }
@@ -1167,14 +1172,34 @@ app.post("/api/messages/edit", (req, res) => {
   res.json({ ok: true, message: msg });
 });
 app.post("/api/messages/delete", (req, res) => {
-  const id = String(req.body?.id || "").trim(), msg = messagesById.get(id);
+  const id = String(req.body?.id || "").trim();
+  const actorId = normalizePeerId(req.headers["x-sanad-id"] || req.body?.actorId || req.body?.from || "");
+  const msg = messagesById.get(id);
   if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
-  store.messages = store.messages.filter(m => m.id !== id); messagesById.delete(id); persistStore();
+
+  const allowedParties = new Set(
+    isGroupOrRoomId(msg.to)
+      ? [...getGroupOrRoomMembers(msg.to), SUPPORT_LINE]
+      : [normalizePeerId(msg.from), normalizePeerId(msg.to), SUPPORT_LINE]
+  );
+  if (actorId && !allowedParties.has(actorId)) {
+    return res.status(403).json({ ok: false, error: "forbidden_delete" });
+  }
+
+  store.messages = store.messages.filter((m) => m.id !== id);
+  messagesById.delete(id);
+  persistStore();
   broadcast({ type: "delete_message", id }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
   res.json({ ok: true, deletedId: id });
 });
 
-app.get("/api/calls", (_req, res) => res.json({ ok: true, calls: store.calls.slice(-100) }));
+app.get("/api/calls", (req, res) => {
+  const sanadId = normalizePeerId(req.query?.sanadId || "");
+  const list = sanadId
+    ? store.calls.filter((c) => normalizePeerId(c?.from) === sanadId || normalizePeerId(c?.to) === sanadId)
+    : store.calls;
+  res.json({ ok: true, calls: list.slice(-100) });
+});
 app.post("/api/calls/log", (req, res) => {
   const peer = normalizePeerId(req.body?.peer || req.body?.to || ""), by = normalizePeerId(req.body?.from || req.body?.by || "");
   const entry = appendCallLog({ from: by, to: peer, direction: req.body?.direction || "outgoing", kind: req.body?.kind || "audio", status: req.body?.status || "completed", durationSec: req.body?.durationSec || 0 });
@@ -1366,9 +1391,21 @@ wss.on("connection", (ws) => {
     }
 
     if (data.type === "key_exchange") { const from = getVerifiedWsSender(boundId, data.from), to = normalizePeerId(data.to); if (from && to && data.pubKey) broadcast({ type: "key_exchange", from, to, pubKey: data.pubKey }, [to]); return; }
-    if (data.type === "typing") { const from = getVerifiedWsSender(boundId, data.from), to = normalizePeerId(data.to); if (from && to && clientEntry?.presence === "online") broadcast({ type: "typing", from, to, active: Boolean(data.active) }, [to]); return; }
+    if (data.type === "typing") { const from = getVerifiedWsSender(boundId, data.from), to = normalizePeerId(data.to); if (from && to && from !== to && clientEntry?.presence === "online") broadcast({ type: "typing", from, to, active: Boolean(data.active) }, [to]); return; }
     if (data.type === "read_receipt") { const from = getVerifiedWsSender(boundId, data.from), to = normalizePeerId(data.to), msgId = String(data.id || ""); if (msgId && messagesById.get(msgId)) { messagesById.get(msgId).status = "👁"; persistStore(); } if (from && to) broadcast({ type: "read_receipt", from, to, id: msgId }, [to]); return; }
-    if (data.type === "delete_message") { const id = String(data.id || "").trim(), msg = messagesById.get(id); if (msg) { store.messages = store.messages.filter(m => m.id !== id); messagesById.delete(id); persistStore(); broadcast({ type: "delete_message", id }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]); } return; }
+    if (data.type === "delete_message") {
+      const id = String(data.id || "").trim(), msg = messagesById.get(id);
+      if (msg) {
+        const actor = getVerifiedWsSender(boundId, data.from);
+        const allowed = new Set(isGroupOrRoomId(msg.to) ? [...getGroupOrRoomMembers(msg.to), SUPPORT_LINE] : [msg.from, msg.to, SUPPORT_LINE]);
+        if (actor && !allowed.has(actor)) return;
+        store.messages = store.messages.filter((m) => m.id !== id);
+        messagesById.delete(id);
+        persistStore();
+        broadcast({ type: "delete_message", id }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
+      }
+      return;
+    }
     if (data.type === "new_message" && data.message) { const verifiedFrom = getVerifiedWsSender(boundId, data.message.from); if (verifiedFrom) storeAndDeliverMessage({ ...data.message, from: verifiedFrom }, ws); return; }
 
     if (data.type === "call_signal" && data.signal) {
@@ -1376,7 +1413,7 @@ wss.on("connection", (ws) => {
       if (!from || !rawTo) return;
       const callKind = (data.signal.callKind || data.signal.kind) === "video" ? "video" : "audio";
       if (data.signal.action === "group_join" && isGroupOrRoomId(rawTo)) {
-        broadcast({ type: "call_signal", signal: { ...data.signal, from, to: rawTo, kind: callKind, callKind, iceServers: ICE_SERVERS } }, getGroupOrRoomMembers(rawTo).filter(m => m !== from));
+        broadcast({ type: "call_signal", signal: { ...data.signal, from, to: rawTo, kind: callKind, callKind, iceServers: ICE_SERVERS } }, getGroupOrRoomMembers(rawTo).filter((m) => m !== from));
         return;
       }
       const to = normalizePeerId(rawTo);
@@ -1450,5 +1487,5 @@ process.on("unhandledRejection", (reason) => { console.error("Unhandled Rejectio
 process.on("uncaughtException", (err) => { console.error("Uncaught Exception:", err?.message || err); flushStoreSync(); });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`SANAD Unified Server v10.2.1 listening on port ${PORT}`);
+  console.log(`SANAD Unified Server v10.3.0 listening on port ${PORT}`);
 });

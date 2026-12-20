@@ -9,6 +9,13 @@ const express = require("express");
 const cors = require("cors");
 const { WebSocketServer } = require("ws");
 
+let webpush = null;
+try {
+  webpush = require("web-push");
+} catch (_) {
+  webpush = null;
+}
+
 const PORT = Number(process.env.PORT || 10000);
 const MAX_NUMBERS = 10;
 const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 25 * 1024 * 1024);
@@ -18,6 +25,10 @@ const CALL_RING_TIMEOUT_MS = Number(process.env.CALL_RING_TIMEOUT_MS || 35_000);
 const SUPPORT_LINE = "88885059";
 const LEGACY_SUPPORT_LINE = "88888888";
 const API_TOKEN = String(process.env.SANAD_ADMIN_TOKEN || "").trim();
+
+const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
+const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
+const VAPID_SUBJECT = String(process.env.VAPID_SUBJECT || "mailto:support@sanad.local").trim();
 
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
@@ -116,6 +127,7 @@ const defaultStore = {
   messages: [],
   offlineInbox: {},
   offlineNotifications: {},
+  pushSubscriptions: {},
   supportTickets: [],
   groups: [
     { id: "grp-8801", name: "مجموعة سند الرئيسية", kind: "group", members: [SUPPORT_LINE] },
@@ -154,6 +166,7 @@ function loadStore() {
       cards: parsed?.cards || {},
       offlineInbox: parsed?.offlineInbox || {},
       offlineNotifications: parsed?.offlineNotifications || {},
+      pushSubscriptions: parsed?.pushSubscriptions && typeof parsed.pushSubscriptions === "object" ? parsed.pushSubscriptions : {},
       supportTickets: Array.isArray(parsed?.supportTickets) ? parsed.supportTickets : [],
       messages: Array.isArray(parsed?.messages) ? parsed.messages : [],
       groups: Array.isArray(parsed?.groups) && parsed.groups.length ? parsed.groups : base.groups,
@@ -212,6 +225,15 @@ function runExclusiveIssuance(fn) {
   const next = issuanceLock.then(fn, fn);
   issuanceLock = next.catch(() => {});
   return next;
+}
+
+const pushEnabled = Boolean(webpush && VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY);
+if (pushEnabled) {
+  try {
+    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  } catch (err) {
+    console.error("Invalid VAPID configuration:", err?.message || err);
+  }
 }
 
 const rateBuckets = new Map();
@@ -328,7 +350,7 @@ function detectMime(fileName, kind, explicitMime, buf = null) {
 
 const recentSpamTracker = new Map();
 const pendingCallSignals = new Map();
-const activeCalls = new Map(); // callId -> { callId, from, to, callKind, state, startedAt, ringTimer, missedLogged }
+const activeCalls = new Map();
 
 function pruneExpiredMessages() {
   const now = Date.now();
@@ -529,6 +551,60 @@ async function trySendEmailBestEffort({ to, subject, text }) {
   }
 }
 
+async function sendWebPushToPeer(targetId, notif) {
+  const norm = normalizePeerId(targetId);
+  if (!norm || isGroupOrRoomId(norm) || !pushEnabled) return { sent: 0, pruned: 0 };
+
+  const subs = Array.isArray(store.pushSubscriptions[norm]) ? store.pushSubscriptions[norm] : [];
+  if (!subs.length) return { sent: 0, pruned: 0 };
+
+  const peer = notif.threadId || notif.from || "";
+  const payload = JSON.stringify({
+    title: notif.title || "منظومة سند",
+    body: notif.body || "وصلك تحديث جديد في منظومة سند",
+    kind: notif.kind || "message",
+    callKind: notif.callKind || "",
+    callId: notif.callId || "",
+    ring: Boolean(notif.ring),
+    from: notif.from || "",
+    fromName: notif.fromName || "",
+    peer,
+    threadId: notif.threadId || peer,
+    url: peer ? `./?peer=${encodeURIComponent(peer)}` : "./",
+    tag: notif.kind === "call" ? `sanad-call-${notif.from || peer || "peer"}` : `sanad-msg-${peer || "general"}`,
+    ts: notif.ts || Date.now()
+  });
+
+  const alive = [];
+  let sent = 0;
+  let pruned = 0;
+
+  for (const sub of subs) {
+    if (!sub || !sub.endpoint) continue;
+    try {
+      await webpush.sendNotification(sub, payload, {
+        TTL: notif.kind === "call" ? 35 : 300,
+        urgency: notif.kind === "call" ? "high" : "normal"
+      });
+      alive.push(sub);
+      sent++;
+    } catch (err) {
+      const status = Number(err?.statusCode || 0);
+      if (status === 404 || status === 410) {
+        pruned++;
+      } else {
+        alive.push(sub);
+      }
+    }
+  }
+
+  if (alive.length) store.pushSubscriptions[norm] = alive.slice(-10);
+  else delete store.pushSubscriptions[norm];
+  if (pruned > 0) persistStore();
+
+  return { sent, pruned };
+}
+
 function parseMultipartSingleFile(req) {
   return new Promise((resolve, reject) => {
     const ct = String(req.headers["content-type"] || "");
@@ -617,7 +693,7 @@ app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
   res.setHeader("Referrer-Policy", "no-referrer");
-  if (req.path === "/sw.js") {
+  if (req.path === "/sw.js" || req.path === "/SW.js") {
     res.setHeader("Cache-Control", "no-store, must-revalidate");
   }
   next();
@@ -728,7 +804,7 @@ function buildAppNotification({ kind, from, to, threadId, title, body, callKind 
   return {
     id: "notif_" + crypto.randomUUID(),
     source: "peer",
-    kind, // "message" | "call"
+    kind,
     callKind: kind === "call" ? (callKind || "audio") : "",
     callId: kind === "call" ? callId : "",
     ring: Boolean(ring),
@@ -754,6 +830,7 @@ function deliverNotificationToPeer(targetId, notif) {
     store.offlineNotifications[norm] = store.offlineNotifications[norm].slice(-100);
     persistStore();
   }
+  sendWebPushToPeer(norm, notif).catch(() => {});
   return delivered;
 }
 
@@ -769,7 +846,7 @@ function appendCallLog({ callId = "", from, to, direction = "outgoing", kind = "
     peerName: resolveDisplayName(direction === "incoming" ? fromNorm : toNorm, direction === "incoming" ? toNorm : fromNorm),
     direction,
     kind: kind === "video" ? "video" : "audio",
-    status, // "ringing" | "answered" | "missed" | "rejected" | "ended" | "offline"
+    status,
     durationSec: Math.max(0, Number(durationSec || 0)),
     inContacts: isSavedInContacts(fromNorm, toNorm),
     at: new Date().toISOString()
@@ -887,7 +964,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
           to: r,
           threadId: to,
           title: `${resolveDisplayName(from, r)} (${senderContact?.name || to})`,
-          body: msg.kind === "audio" ? "رسالة صوتية" : msg.kind === "media" ? (msg.mediaName || "مرفق") : (msg.text || "رسالة جديدة"),
+          body: msg.viewOnce ? "رسالة لمرة واحدة" : msg.kind === "audio" ? "رسالة صوتية" : msg.kind === "media" ? (msg.mediaName || "مرفق") : (msg.text || "رسالة جديدة"),
           msgId: msg.id
         });
         deliverNotificationToPeer(r, notif);
@@ -903,7 +980,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
         to,
         threadId: from,
         title: resolveDisplayName(from, to),
-        body: msg.kind === "audio" ? "رسالة صوتية" : msg.kind === "media" ? (msg.mediaName || "مرفق") : (msg.text || "رسالة جديدة"),
+        body: msg.viewOnce ? "رسالة لمرة واحدة" : msg.kind === "audio" ? "رسالة صوتية" : msg.kind === "media" ? (msg.mediaName || "مرفق") : (msg.text || "رسالة جديدة"),
         msgId: msg.id
       });
       deliverNotificationToPeer(to, notif);
@@ -919,15 +996,87 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   return { message: msg, deduped: false, delivered };
 }
 
+/* Web Push Endpoints */
+app.get("/api/push/vapid-public-key", (_req, res) => {
+  res.json({
+    ok: true,
+    enabled: pushEnabled,
+    libraryInstalled: Boolean(webpush),
+    publicKey: pushEnabled ? VAPID_PUBLIC_KEY : ""
+  });
+});
+
+app.post("/api/push/subscribe", rateLimit({ windowMs: 60_000, max: 30, keyPrefix: "push_sub" }), (req, res) => {
+  const sanadId = normalizePeerId(req.body?.sanadId || req.body?.sanadCode || "");
+  const sub = req.body?.subscription;
+  if (!sanadId || isGroupOrRoomId(sanadId) || !sub?.endpoint) {
+    return res.status(400).json({ ok: false, error: "invalid_subscription" });
+  }
+
+  const list = Array.isArray(store.pushSubscriptions[sanadId]) ? store.pushSubscriptions[sanadId] : [];
+  const idx = list.findIndex(x => x && x.endpoint === sub.endpoint);
+  const record = {
+    endpoint: String(sub.endpoint),
+    expirationTime: sub.expirationTime ?? null,
+    keys: sub.keys && typeof sub.keys === "object" ? {
+      p256dh: String(sub.keys.p256dh || ""),
+      auth: String(sub.keys.auth || "")
+    } : {},
+    updatedAt: new Date().toISOString()
+  };
+
+  if (idx >= 0) list[idx] = record;
+  else list.push(record);
+
+  store.pushSubscriptions[sanadId] = list.slice(-10);
+  persistStore();
+  res.json({ ok: true, count: store.pushSubscriptions[sanadId].length, pushEnabled });
+});
+
+app.post("/api/push/unsubscribe", (req, res) => {
+  const sanadId = normalizePeerId(req.body?.sanadId || req.body?.sanadCode || "");
+  const endpoint = String(req.body?.endpoint || "").trim();
+  if (sanadId && Array.isArray(store.pushSubscriptions[sanadId])) {
+    store.pushSubscriptions[sanadId] = endpoint
+      ? store.pushSubscriptions[sanadId].filter(x => x && x.endpoint !== endpoint)
+      : [];
+    if (!store.pushSubscriptions[sanadId].length) delete store.pushSubscriptions[sanadId];
+    persistStore();
+  }
+  res.json({ ok: true });
+});
+
+app.post("/api/push/call-alert", rateLimit({ windowMs: 60_000, max: 30, keyPrefix: "push_call" }), async (req, res) => {
+  const to = normalizePeerId(req.body?.to || "");
+  const from = normalizePeerId(req.body?.from || "");
+  const callKind = req.body?.kind === "video" ? "video" : "audio";
+  const callId = String(req.body?.callId || "");
+  if (!to || isGroupOrRoomId(to)) return res.status(400).json({ ok: false, error: "invalid_target" });
+
+  const notif = buildAppNotification({
+    kind: "call",
+    from,
+    to,
+    threadId: from,
+    callKind,
+    callId,
+    ring: true
+  });
+  const wsDelivered = deliverNotificationToPeer(to, notif);
+  const pushRes = await sendWebPushToPeer(to, notif);
+  res.json({ ok: true, wsDelivered, push: pushRes });
+});
+
 /* Health & Metrics */
 app.get("/health", (_req, res) => {
   pruneExpiredMessages();
   res.json({
     ok: true,
     service: "SANAD Unified Server",
-    version: "9.1.0",
+    version: "9.2.0",
     uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     supportLine: SUPPORT_LINE,
+    pushEnabled,
     onlineUsers: onlineClients.size,
     activeCalls: activeCalls.size,
     contacts: Object.keys(store.contacts).length,
@@ -947,6 +1096,8 @@ app.get("/api/metrics", requireAdminToken, (_req, res) => {
   res.json({
     ok: true,
     uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
+    pushEnabled,
+    pushSubscribers: Object.keys(store.pushSubscriptions || {}).length,
     onlineUsers: onlineClients.size,
     activeCalls: activeCalls.size,
     pendingCallQueues: pendingCallSignals.size,
@@ -962,6 +1113,7 @@ app.get("/api/tabs/config", (_req, res) => {
   res.json({
     ok: true,
     supportLine: SUPPORT_LINE,
+    pushEnabled,
     tabs: TABS_CONFIG,
     settingsIndex: SETTINGS_INDEX,
     layout: LAYOUT_SAFE_CONFIG,
@@ -971,15 +1123,11 @@ app.get("/api/tabs/config", (_req, res) => {
   });
 });
 
-/* Backup & Restore (Keep client data across app/icon updates) */
+/* Backup & Restore */
 app.get("/api/backup/export", requireAdminToken, (req, res) => {
   const owner = normalizePeerId(req.query?.sanadCode || "");
   if (!owner) {
-    return res.json({
-      ok: true,
-      exportedAt: new Date().toISOString(),
-      store
-    });
+    return res.json({ ok: true, exportedAt: new Date().toISOString(), store });
   }
   const userProfile = store.users[owner] || null;
   const userMessages = store.messages.filter(m => m.from === owner || m.to === owner);
@@ -2116,6 +2264,7 @@ process.on("SIGINT", () => shutdown("SIGINT"));
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`SANAD Unified Server listening on port ${PORT}`);
   console.log(`Support line: ${SUPPORT_LINE}`);
+  console.log(`Web Push enabled: ${pushEnabled}`);
   console.log(`Public dir: ${PUBLIC_DIR}`);
   console.log(`Uploads dir: ${UPLOADS_DIR}`);
   console.log(`Radio dir: ${RADIO_DIR}`);

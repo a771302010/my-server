@@ -1,6 +1,10 @@
-// File: public/client/sanad-rtc-fix.js
+// File: public/sanad-rtc-fix.js (compatible with public/client/sanad-rtc-fix.js)
 (() => {
   "use strict";
+
+  const API_BASES = ["", "https://my-server-t0s5.onrender.com"];
+  const MAX_EVENTS = 200;
+  const DEDUP_TTL_MS = 120_000;
 
   const diag = {
     startedAt: Date.now(),
@@ -16,7 +20,13 @@
   function logEvent(type, detail = {}) {
     const item = { ts: new Date().toISOString(), type, ...detail };
     diag.events.push(item);
-    if (diag.events.length > 200) diag.events.shift();
+    if (diag.events.length > MAX_EVENTS) diag.events.shift();
+  }
+
+  function digitsOnly(val) {
+    return String(val || "")
+      .replace(/[٠-٩]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1632))
+      .replace(/\D/g, "");
   }
 
   function getActiveSanadId() {
@@ -25,21 +35,36 @@
       localStorage.getItem("sanad_active_code") ||
       localStorage.getItem("sanadCode") ||
       "";
-    return String(raw).replace(/\D/g, "");
+    return digitsOnly(raw);
+  }
+
+  async function fetchApi(path, init = {}) {
+    let lastErr = null;
+    for (const base of API_BASES) {
+      try {
+        const res = await fetch(base + path, init);
+        if (res.ok) return res;
+        lastErr = new Error(`http_${res.status}`);
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error("network_error");
   }
 
   // 1) منع تعديل رسائل الآخرين في الواجهة
   function canEditMessage(msg, myId = getActiveSanadId()) {
-    if (!msg || !myId) return false;
-    const sender = String(msg.from || msg.senderId || "").replace(/\D/g, "");
-    return Boolean(sender && sender === myId);
+    const me = digitsOnly(myId);
+    if (!msg || !me) return false;
+    const sender = digitsOnly(msg.from || msg.senderId || "");
+    return Boolean(sender && sender === me);
   }
 
   function enforceEditPermissionsDom() {
     const myId = getActiveSanadId();
     if (!myId) return;
     document.querySelectorAll("[data-msg-from], [data-sender-id]").forEach((el) => {
-      const sender = String(el.dataset.msgFrom || el.dataset.senderId || "").replace(/\D/g, "");
+      const sender = digitsOnly(el.dataset.msgFrom || el.dataset.senderId || "");
       if (sender && sender !== myId) {
         el.querySelectorAll('[data-action="edit"], .msg-edit-btn, .edit-message-btn').forEach((btn) => {
           btn.remove();
@@ -74,7 +99,7 @@
         const r = await postHttpFn(msg);
         sent = Boolean(r && r.ok !== false);
       } else {
-        const res = await fetch("/api/messages/send", {
+        const res = await fetchApi("/api/messages/send", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(msg)
@@ -84,20 +109,21 @@
 
       if (sent) {
         diag.sentMsgIds.add(id);
-        setTimeout(() => diag.sentMsgIds.delete(id), 120_000);
+        setTimeout(() => diag.sentMsgIds.delete(id), DEDUP_TTL_MS);
         logEvent("msg_sent_once", { id, to: msg.to });
         return { ok: true, id };
       }
       return { ok: false, id, error: "send_failed" };
     } catch (err) {
       diag.lastError = err?.message || String(err);
+      logEvent("msg_send_error", { id, error: diag.lastError });
       return { ok: false, id, error: diag.lastError };
     } finally {
       diag.inflightMsgIds.delete(id);
     }
   }
 
-  // 3) إصلاح تعليق الشاشة والكيبورد على أندرويد
+  // 3) إصلاح تعليق الشاشة والكيبورد على أندرويد و iOS
   function unlockAndroidViewport() {
     const root = document.documentElement;
     const body = document.body;
@@ -112,7 +138,10 @@
     }
     document.querySelectorAll(".modal-backdrop, .overlay-backdrop, [data-backdrop]").forEach((el) => {
       const style = getComputedStyle(el);
-      const isHidden = style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0;
+      const isHidden =
+        style.display === "none" ||
+        style.visibility === "hidden" ||
+        Number(style.opacity) === 0;
       if (isHidden) el.style.pointerEvents = "none";
     });
   }
@@ -130,15 +159,16 @@
   // 4) جلب ICE/TURN وتغليف RTCPeerConnection مع فصل الصوت عن الفيديو
   async function loadRtcConfig() {
     try {
-      const res = await fetch("/api/rtc/config", { cache: "no-store" });
-      if (!res.ok) throw new Error(`rtc_config_http_${res.status}`);
+      const res = await fetchApi("/api/rtc/config", { cache: "no-store" });
       const data = await res.json();
       if (Array.isArray(data?.iceServers) && data.iceServers.length) {
         diag.iceServersLoaded = data.iceServers;
         window.__SANAD_ICE_SERVERS__ = data.iceServers;
+        logEvent("rtc_config_loaded", { count: data.iceServers.length });
       }
     } catch (err) {
       diag.lastError = err?.message || String(err);
+      logEvent("rtc_config_error", { error: diag.lastError });
     }
   }
 
@@ -150,7 +180,7 @@
       audioEl.autoplay = true;
       audioEl.playsInline = true;
       audioEl.style.display = "none";
-      document.body.appendChild(audioEl);
+      (document.body || document.documentElement).appendChild(audioEl);
     }
     if (audioEl.srcObject !== stream) audioEl.srcObject = stream;
     audioEl.muted = false;
@@ -169,6 +199,14 @@
       };
       const pc = new NativePC(mergedConfig);
       diag.pcs.add(pc);
+
+      const cleanup = () => {
+        diag.pcs.delete(pc);
+        logEvent("pc_closed", { remaining: diag.pcs.size });
+      };
+      pc.addEventListener("connectionstatechange", () => {
+        if (pc.connectionState === "closed" || pc.connectionState === "failed") cleanup();
+      });
 
       pc.addEventListener("track", (ev) => {
         const stream = ev.streams?.[0] || new MediaStream([ev.track]);
@@ -249,13 +287,12 @@
       } catch (_) {}
     }
     try {
-      const res = await fetch("/api/calls/signal", {
+      const res = await fetchApi("/api/calls/signal", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
-      if (!res.ok) throw new Error(`signal_http_${res.status}`);
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       return { ok: true, transport: "http", queued: Boolean(data?.queued) };
     } catch (err) {
       diag.lastError = err?.message || String(err);
@@ -268,8 +305,17 @@
   const observer = new MutationObserver(() => {
     enforceEditPermissionsDom();
   });
-  if (document.body) {
+
+  function startObserver() {
+    if (!document.body) return;
     observer.observe(document.body, { childList: true, subtree: true });
+    enforceEditPermissionsDom();
+  }
+
+  if (document.body) {
+    startObserver();
+  } else {
+    document.addEventListener("DOMContentLoaded", startObserver, { once: true });
   }
 
   window.SanadRtcDiag = {

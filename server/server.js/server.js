@@ -60,6 +60,32 @@ fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 fs.mkdirSync(RADIO_TRACKS_DIR, { recursive: true });
 fs.mkdirSync(ADMIN_DIR, { recursive: true });
 
+// تحميل موديولات الأيقونات والـ APIs الاختيارية بأمان
+let iconAssetsMod = null;
+for (const modPath of [
+  path.join(ROOT_DIR, "sanad-icon-assets.js"),
+  path.join(__dirname, "sanad-icon-assets.js")
+]) {
+  try {
+    if (fs.existsSync(modPath)) {
+      iconAssetsMod = require(modPath);
+      break;
+    }
+  } catch (_) {}
+}
+
+let handleVoiceCallsApi = null;
+try {
+  const vcMod = require(path.join(ROOT_DIR, "routes/voiceCallsApi"));
+  if (vcMod && typeof vcMod.handleVoiceCallsApi === "function") handleVoiceCallsApi = vcMod.handleVoiceCallsApi;
+} catch (_) {}
+
+let handleClientApi = null;
+try {
+  const clMod = require(path.join(ROOT_DIR, "routes/clientApi"));
+  if (clMod && typeof clMod.handleClientApi === "function") handleClientApi = clMod.handleClientApi;
+} catch (_) {}
+
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
@@ -189,19 +215,30 @@ function buildIceServersConfig() {
   };
 }
 
+function resolveShellFile() {
+  const candidates = [
+    path.join(ROOT_DIR, "sanad-client-shell.html"),
+    path.join(__dirname, "sanad-client-shell.html"),
+    path.join(PUBLIC_DIR, "sanad-client-shell.html")
+  ];
+  return candidates.find((p) => fs.existsSync(p) && fs.statSync(p).isFile()) || null;
+}
+
 function resolveIconFile() {
   const candidates = [
+    process.env.SANAD_ICON_FILE,
     path.join(PUBLIC_DIR, "icon.png"),
     path.join(ROOT_DIR, "sanad-icon.png"),
     path.join(PUBLIC_DIR, "sanad-icon.png"),
     path.join(ROOT_DIR, "icons", "icon-512.png"),
     path.join(ROOT_DIR, "sanad-icon.svg"),
     path.join(PUBLIC_DIR, "sanad-icon.svg")
-  ];
+  ].filter(Boolean);
   for (const p of candidates) {
-    if (fs.existsSync(p) && fs.statSync(p).isFile()) {
-      const ext = path.extname(p).toLowerCase();
-      return { filePath: p, mime: MIME_TYPES[ext] || "image/png", url: "/icon.png", ext };
+    const resolved = path.resolve(String(p));
+    if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+      const ext = path.extname(resolved).toLowerCase();
+      return { filePath: resolved, mime: MIME_TYPES[ext] || "image/png", url: "/icon.png", ext };
     }
   }
   return null;
@@ -229,7 +266,7 @@ const defaultStore = {
   waDeliveryStatuses: {},
   waMessageIdByLocalId: {},
   localIdByWaMessageId: {},
-  radioState: { live: false, activeIndex: 0, updatedAt: null },
+  radioState: { live: true, activeIndex: 0, updatedAt: null },
   preferences: {
     language: "ar",
     preferredTab: "subscription",
@@ -268,16 +305,6 @@ function normalizePeerId(val) {
 
 function normalizeTargetKey(raw = "") {
   return cleanDigits(raw) || String(raw || "").trim().toLowerCase().replace(/\s+/g, " ");
-}
-
-function normalizePhoneDigits(rawTarget = "") {
-  const digits = cleanDigits(rawTarget);
-  return digits.length >= 7 ? digits : "";
-}
-
-function formatE164Phone(rawTarget = "") {
-  const digits = normalizePhoneDigits(rawTarget);
-  return digits ? `+${digits}` : "";
 }
 
 function timingSafeEqualStr(a, b) {
@@ -688,9 +715,9 @@ function resolveDisplayName(peerId, ownerCode = "") {
   if (!norm) return "";
   if (norm === SUPPORT_LINE) return "دعم سند المباشر";
   const ownerBook = ownerCode ? store.users[normalizePeerId(ownerCode)]?.addressBook : null;
-  if (ownerBook && ownerBook[norm]?.name) return ownerBook[norm].name;
+  if (ownerBook && ownerBook[norm]?.name) return `${ownerBook[norm].name} (${norm})`;
   const c = store.contacts[norm];
-  if (c && c.savedInPhonebook !== false && c.name) return c.name;
+  if (c && c.savedInPhonebook !== false && c.name && c.name !== norm) return `${c.name} (${norm})`;
   return norm;
 }
 
@@ -754,7 +781,7 @@ function readRadioCatalog() {
     : audioFiles;
   const safeActiveIndex = tracks.length > 0 ? Math.max(0, Number(store.radioState?.activeIndex || 0)) % tracks.length : 0;
   return {
-    live: Boolean(store.radioState?.live),
+    live: store.radioState?.live !== false,
     activeIndex: safeActiveIndex,
     updatedAt: store.radioState?.updatedAt || null,
     playlistUrl: fs.existsSync(playlistPath) ? "/radio/playlist.json" : null,
@@ -908,22 +935,45 @@ app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
   res.setHeader("Referrer-Policy", "no-referrer");
-  if (req.path === "/sw.js" || req.path === "/sanad-hotfix.js") res.setHeader("Cache-Control", "no-store, must-revalidate");
+  if (req.path === "/sw.js" || req.path === "/sanad-hotfix.js" || req.path === "/sanad-client-shell.html") {
+    res.setHeader("Cache-Control", "no-store, must-revalidate");
+  }
   next();
 });
 
-function serveIconRoute(res) {
+// مسارات الواجهة المدمجة (Shell)
+function serveShell(res) {
+  const shellPath = resolveShellFile();
+  if (!shellPath) return false;
+  res.setHeader("Cache-Control", "no-store, must-revalidate");
+  return res.type("html").sendFile(shellPath), true;
+}
+app.get(["/sanad-client-shell.html", "/shell"], (_req, res, next) => {
+  if (!serveShell(res)) return next();
+});
+
+// مسارات الأيقونات مع دعم sanad-icon-assets.js
+function serveIconRoute(req, res) {
+  if (iconAssetsMod && typeof iconAssetsMod.getIconAssetForRoute === "function") {
+    const asset = iconAssetsMod.getIconAssetForRoute(req.path);
+    if (asset && asset.buffer) {
+      res.setHeader("Cache-Control", "public, max-age=300, must-revalidate");
+      if (asset.etag) res.setHeader("ETag", asset.etag);
+      res.setHeader("Content-Type", asset.mimeType || "image/png");
+      return res.send(asset.buffer), true;
+    }
+  }
   const iconInfo = resolveIconFile();
   if (!iconInfo) return false;
-  res.setHeader("Cache-Control", "public, max-age=3600");
+  res.setHeader("Cache-Control", "public, max-age=300, must-revalidate");
   res.type(iconInfo.mime);
   fs.createReadStream(iconInfo.filePath).pipe(res);
   return true;
 }
 
-for (const iconPath of ["/icon.png", "/sanad-icon.png", "/sanad-icon.svg", "/apple-touch-icon.png"]) {
-  app.get(iconPath, (_req, res, next) => {
-    if (!serveIconRoute(res)) return next();
+for (const iconPath of ["/icon.png", "/icon-192.png", "/icon-512.png", "/icon.svg", "/sanad-icon.png", "/sanad-icon.svg", "/apple-touch-icon.png"]) {
+  app.get(iconPath, (req, res, next) => {
+    if (!serveIconRoute(req, res)) return next();
   });
 }
 
@@ -932,20 +982,48 @@ function handleManifest(_req, res) {
   const webManifest = path.join(PUBLIC_DIR, "manifest.webmanifest");
   if (fs.existsSync(webManifest)) return res.type("application/manifest+json").sendFile(webManifest);
   if (fs.existsSync(customManifest)) return res.type("application/manifest+json").sendFile(customManifest);
-  const iconInfo = resolveIconFile();
-  const iconSrc = iconInfo ? "/icon.png" : "/sanad-icon.svg";
-  const iconType = iconInfo ? iconInfo.mime : "image/svg+xml";
   res.type("application/manifest+json").json({
-    name: "Sanad — منظومة الاتصال الرقمية", short_name: "Sanad", start_url: "/", scope: "/",
-    display: "standalone", orientation: "portrait", background_color: "#090e16", theme_color: "#143d6b", lang: "ar", dir: "rtl",
+    name: "Sanad — منظومة الاتصال الرقمية", short_name: "Sanad", start_url: "/sanad-client-shell.html", scope: "/",
+    display: "standalone", orientation: "portrait", background_color: "#071118", theme_color: "#0b1b26", lang: "ar", dir: "rtl",
     icons: [
-      { src: iconSrc, sizes: "192x192", type: iconType, purpose: "any maskable" },
-      { src: iconSrc, sizes: "512x512", type: iconType, purpose: "any maskable" }
+      { src: "/icon-192.png?v=20261221", sizes: "192x192", type: "image/png", purpose: "any maskable" },
+      { src: "/icon-512.png?v=20261221", sizes: "512x512", type: "image/png", purpose: "any maskable" },
+      { src: "/icon.svg?v=20261221", sizes: "any", type: "image/svg+xml", purpose: "any" }
     ]
   });
 }
 app.get("/manifest.json", handleManifest);
 app.get("/manifest.webmanifest", handleManifest);
+
+// دمج routes/voiceCallsApi.js و routes/clientApi.js إن وُجدا
+app.use(async (req, res, next) => {
+  const sendJson = (status, payload) => res.status(status).json(payload);
+  try {
+    if (handleVoiceCallsApi && req.path.startsWith("/api/client/calls")) {
+      const handled = await handleVoiceCallsApi({
+        pathname: req.path,
+        method: req.method,
+        query: req.query,
+        body: req.body,
+        headers: req.headers,
+        sendJson
+      });
+      if (handled !== false) return;
+    }
+    if (handleClientApi && (req.path.startsWith("/api/client/") || req.path.startsWith("/api/session/"))) {
+      const handled = await handleClientApi({
+        req,
+        pathname: req.path,
+        method: req.method,
+        query: req.query,
+        body: req.body,
+        sendJson
+      });
+      if (handled !== false) return;
+    }
+  } catch (_) {}
+  next();
+});
 
 if (fs.existsSync(PUBLIC_DIR)) app.use(express.static(PUBLIC_DIR, { maxAge: "1h", etag: true }));
 app.use("/uploads", express.static(UPLOADS_DIR, { maxAge: "7d", etag: true }));
@@ -1254,7 +1332,7 @@ function buildAdminAnalytics() {
       activeCallsCount: activeCalls.size, webhookEventsCount: store.webhookEvents.length
     },
     breakdown: { byTier, byCountry },
-    icon: { active: Boolean(iconInfo), url: iconInfo ? iconInfo.url : null },
+    icon: { active: Boolean(iconInfo || iconAssetsMod), url: "/icon-192.png" },
     rtc: buildIceServersConfig(),
     radio: readRadioCatalog(),
     onlineClients: onlineList,
@@ -1300,7 +1378,7 @@ app.post("/api/calls/signal", rateLimit({ windowMs: 60_000, max: 180, keyPrefix:
   const normSig = {
     ...sig, id: sig.id || ("sig_" + crypto.randomUUID()),
     callId: String(sig.callId || `call_${from}_${to}`), kind: callKind, callKind,
-    iceServers: rtc.iceServers, from, to, ts: Date.now()
+    iceServers: rtc.iceServers, from, to, fromName: resolveDisplayName(from, to), toName: resolveDisplayName(to, from), ts: Date.now()
   };
   applyCallLifecycle(normSig);
   const delivered = broadcast({ type: "call_signal", signal: normSig }, [to]) > 0;
@@ -1409,11 +1487,12 @@ function buildHealthPayload() {
   const iconInfo = resolveIconFile();
   const rtc = buildIceServersConfig();
   return {
-    ok: true, service: "SANAD Unified Server", version: "10.4.0", uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
+    ok: true, service: "SANAD Unified Server", version: "10.5.0", uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     supportLine: SUPPORT_LINE, pushEnabled, onlineUsers: onlineClients.size, activeCalls: activeCalls.size,
     contacts: Object.keys(store.contacts).length, messages: store.messages.length, cards: Object.keys(store.cards).length,
     calls: store.calls.length, tabs: TABS_CONFIG, settingsIndex: SETTINGS_INDEX, layout: LAYOUT_SAFE_CONFIG,
-    icon: { active: Boolean(iconInfo), url: iconInfo ? iconInfo.url : null },
+    icon: { active: Boolean(iconInfo || iconAssetsMod), url: "/icon-192.png" },
+    shellAvailable: Boolean(resolveShellFile()),
     rtc, iceServers: rtc.iceServers, presence: getPresenceSnapshotList(), radio: readRadioCatalog()
   };
 }
@@ -1706,6 +1785,7 @@ app.get("*", (req, res, next) => {
   if (path.extname(req.path)) return res.status(404).end();
   const indexHtml = path.join(PUBLIC_DIR, "index.html");
   if (fs.existsSync(indexHtml)) return res.sendFile(indexHtml);
+  if (serveShell(res)) return;
   return next();
 });
 
@@ -1723,7 +1803,7 @@ const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_WS_BYTES });
 server.on("upgrade", (req, socket, head) => {
   if (!isOriginAllowed(String(req.headers.origin || ""))) return socket.destroy();
   const reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
-  if (reqUrl.pathname !== "/ws") return socket.destroy();
+  if (reqUrl.pathname !== "/ws" && reqUrl.pathname !== "/") return socket.destroy();
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
 });
 
@@ -1740,9 +1820,9 @@ wss.on("connection", (ws) => {
 
     if (data.type === "ping") { if (boundId) markPeerActivity(boundId); try { ws.send(JSON.stringify({ type: "pong", ts: Date.now() })); } catch (_) {} return; }
 
-    if (data.type === "register_sanad") {
+    if (data.type === "register_sanad" || data.type === "register") {
       if (boundId && onlineClients.has(boundId) && clientEntry) onlineClients.get(boundId).delete(clientEntry);
-      boundId = normalizePeerId(data.sanadId);
+      boundId = normalizePeerId(data.sanadId || data.from);
       const presence = normalizePresence(data.presence || data.mode);
       clientEntry = { ws, presence };
       if (boundId) {
@@ -1805,7 +1885,12 @@ wss.on("connection", (ws) => {
       }
       return;
     }
-    if (data.type === "new_message" && data.message) { const verifiedFrom = getVerifiedWsSender(boundId, data.message.from); if (verifiedFrom) storeAndDeliverMessage({ ...data.message, from: verifiedFrom }, ws); return; }
+    if ((data.type === "new_message" || data.type === "chat") && (data.message || data.text)) {
+      const rawMsg = data.message || data;
+      const verifiedFrom = getVerifiedWsSender(boundId, rawMsg.from);
+      if (verifiedFrom) storeAndDeliverMessage({ ...rawMsg, from: verifiedFrom }, ws);
+      return;
+    }
 
     if (data.type === "call_signal" && data.signal) {
       const rawTo = String(data.signal.to || "").trim(), from = getVerifiedWsSender(boundId, data.signal.from);
@@ -1871,7 +1956,9 @@ function shutdown(signal) {
   console.log(`Received ${signal}, shutting down...`);
   clearInterval(wsHeartbeat); clearInterval(pruneTimer);
   for (const s of activeCalls.values()) { if (s.ringTimer) clearTimeout(s.ringTimer); }
-  activeCalls.clear(); flushStoreSync(); wss.close(() => {}); server.close(() => process.exit(0));
+  activeCalls.clear(); flushStoreSync();
+  try { wss.close(() => {}); } catch (_) {}
+  server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 5000).unref?.();
 }
 process.on("SIGTERM", () => shutdown("SIGTERM"));
@@ -1880,5 +1967,5 @@ process.on("unhandledRejection", (reason) => { console.error("Unhandled Rejectio
 process.on("uncaughtException", (err) => { console.error("Uncaught Exception:", err?.message || err); flushStoreSync(); });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`SANAD Unified Server v10.4.0 listening on port ${PORT}`);
+  console.log(`SANAD Unified Server v10.5.0 listening on port ${PORT}`);
 });

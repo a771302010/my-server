@@ -99,7 +99,19 @@ const LAYOUT_SAFE_CONFIG = {
   radioMode: "LIVE_BROADCAST_WITH_LOCAL_FALLBACK",
   contactSingleSource: true,
   aiPresentation: "cards_stream",
-  preserveClientDataOnUpdate: true
+  preserveClientDataOnUpdate: true,
+  bubbleShape: "rounded-rect",
+  voiceBubbleShape: "pill-rect",
+  palette: {
+    brand: "#1E3A5F",
+    accent: "#2B6CB0",
+    outgoingLight: "#E8F0FE",
+    outgoingDark: "#1B365D",
+    incomingLight: "#F4F6F9",
+    incomingDark: "#16202E"
+  },
+  androidSmoothScroll: true,
+  callAutoReconnect: true
 };
 
 const RADIO_LIVE_META = {
@@ -1322,7 +1334,7 @@ app.get("/health", (_req, res) => {
   res.json({
     ok: true,
     service: "SANAD Unified Server",
-    version: "9.7.0",
+    version: "9.8.0",
     uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     supportLine: SUPPORT_LINE,
     pushEnabled,
@@ -2256,6 +2268,28 @@ async function handleAi(req, res) {
 }
 app.post("/api/ai/chat", rateLimit({ windowMs: 60_000, max: 30, keyPrefix: "ai" }), handleAi);
 app.post("/api/ai/assist", rateLimit({ windowMs: 60_000, max: 30, keyPrefix: "ai" }), handleAi);
+
+/* UI Theme & Call Reconnect Config */
+app.get("/api/ui/theme", (_req, res) => {
+  res.json({
+    ok: true,
+    version: "9.8.0",
+    layout: LAYOUT_SAFE_CONFIG,
+    tabs: TABS_CONFIG,
+    settingsIndex: SETTINGS_INDEX,
+    iceServers: ICE_SERVERS
+  });
+});
+
+app.get("/api/calls/reconnect-config", (_req, res) => {
+  res.json({
+    ok: true,
+    ringTimeoutMs: CALL_RING_TIMEOUT_MS,
+    heartbeatIntervalMs: 25000,
+    reconnectBackoffMs: [800, 1600, 3200, 6000],
+    iceServers: ICE_SERVERS
+  });
+});
 
 /* SPA Fallback */
 app.get("*", (req, res, next) => {

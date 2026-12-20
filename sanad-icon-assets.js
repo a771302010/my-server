@@ -4,9 +4,9 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
-const ICON_BG_HEX = '#164e63';
-const ICON_ACCENT_HEX = '#f0fdfa';
-const ICON_SUB_HEX = '#0f3646';
+const ICON_BG_HEX = '#0b1b26';
+const ICON_ACCENT_HEX = '#e8c482';
+const ICON_SUB_HEX = '#071118';
 const CACHE_TTL_MS = 10 * 1000;
 
 let cachedOfficialIcon = null;
@@ -118,20 +118,20 @@ function buildFallbackShieldPng(size) {
 
         for (let x = 0; x < w; x++) {
             const nx = x / w;
-            const gradT = Math.min(1, Math.max(0, nx * 0.45 + ny * 0.75));
-            let r = Math.round(17 + gradT * 7);
-            let g = Math.round(78 - gradT * 34);
-            let b = Math.round(98 - gradT * 36);
+            const gradT = Math.min(1, Math.max(0, nx * 0.35 + ny * 0.85));
+            let r = Math.round(14 + gradT * 4);
+            let g = Math.round(34 - gradT * 16);
+            let b = Math.round(48 - gradT * 24);
 
             const dx = (x - cx) / rScale;
             const dy = (y - cy) / rScale;
             const dist = Math.hypot(dx, dy);
 
-            const glow = Math.max(0, 1 - dist / 150);
+            const glow = Math.max(0, 1 - dist / 160);
             if (glow > 0) {
-                r = Math.min(255, Math.round(r + glow * 45));
-                g = Math.min(255, Math.round(g + glow * 95));
-                b = Math.min(255, Math.round(b + glow * 105));
+                r = Math.min(255, Math.round(r + glow * 85));
+                g = Math.min(255, Math.round(g + glow * 64));
+                b = Math.min(255, Math.round(b + glow * 28));
             }
 
             const shieldW = 136;
@@ -145,15 +145,15 @@ function buildFallbackShieldPng(size) {
             if (dy >= shieldTop && dy <= shieldBottom && Math.abs(dx) <= maxHalfW) {
                 const edgeDist = Math.min(maxHalfW - Math.abs(dx), dy - shieldTop, shieldBottom - dy);
                 if (edgeDist < 10) {
-                    r = 224; g = 247; b = 250;
+                    r = 232; g = 196; b = 130;
                 } else {
-                    r = 12; g = 46; b = 64;
+                    r = 12; g = 22; b = 30;
                 }
             }
 
             const starVal = Math.pow(Math.max(0, 1 - Math.abs(dx) / 34), 1.6) + Math.pow(Math.max(0, 1 - Math.abs(dy) / 34), 1.6);
             if (starVal > 1.38) {
-                r = 250; g = 253; b = 255;
+                r = 255; g = 242; b = 204;
             }
 
             const idx = rowStart + 1 + x * 4;
@@ -186,19 +186,35 @@ const fallback512Etag = buildEtag(fallback512, 'fallback512');
 const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
     <linearGradient id="sanadBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#155e75"/>
+      <stop offset="0%" stop-color="#112938"/>
       <stop offset="55%" stop-color="${ICON_BG_HEX}"/>
       <stop offset="100%" stop-color="${ICON_SUB_HEX}"/>
     </linearGradient>
+    <linearGradient id="sanadGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f5dfad"/>
+      <stop offset="50%" stop-color="${ICON_ACCENT_HEX}"/>
+      <stop offset="100%" stop-color="#b8843e"/>
+    </linearGradient>
   </defs>
-  <rect width="512" height="512" fill="url(#sanadBgGrad)"/>
-  <g transform="translate(256, 266)">
-    <path d="M 0 -138 C 16 -152 44 -152 60 -138 M -24 -116 C 0 -142 36 -142 60 -116" stroke="#e0f2fe" stroke-width="8" stroke-linecap="round" fill="none"/>
-    <path d="M -126 -76 L 126 -76 L 126 24 C 126 96 68 142 0 166 C -68 142 -126 96 -126 24 Z" fill="#0c2f42" stroke="#bae6fd" stroke-width="10" stroke-linejoin="round"/>
-    <circle cx="0" cy="16" r="54" fill="none" stroke="#a5f3fc" stroke-width="2.5" stroke-dasharray="8 6"/>
-    <path d="M 0 -22 L 8 -8 L 22 0 L 8 8 L 0 22 L -8 8 L -22 0 L -8 -8 Z" fill="#ffffff"/>
+  <rect width="512" height="512" rx="96" fill="url(#sanadBgGrad)"/>
+  <g stroke="#d4af6a" stroke-opacity="0.16" stroke-width="1.5" fill="none">
+    <line x1="70" y1="110" x2="180" y2="170"/>
+    <line x1="442" y1="120" x2="332" y2="180"/>
+    <line x1="85" y1="390" x2="175" y2="320"/>
+    <line x1="425" y1="385" x2="338" y2="320"/>
+    <circle cx="70" cy="110" r="3" fill="#e8c482"/>
+    <circle cx="442" cy="120" r="3" fill="#e8c482"/>
+    <circle cx="85" cy="390" r="3" fill="#e8c482"/>
+    <circle cx="425" cy="385" r="3" fill="#e8c482"/>
   </g>
-  <text x="256" y="476" text-anchor="middle" fill="${ICON_ACCENT_HEX}" font-family="'IBM Plex Sans Arabic', 'Cairo', 'Tahoma', sans-serif" font-size="42" font-weight="700">سند • Sanad</text>
+  <g transform="translate(256, 232)">
+    <path d="M -28 -124 C -10 -146 18 -146 36 -124 M -44 -106 C -16 -138 24 -138 52 -106" stroke="url(#sanadGoldGrad)" stroke-width="10" stroke-linecap="round" fill="none"/>
+    <circle cx="4" cy="-94" r="9" fill="url(#sanadGoldGrad)"/>
+    <text x="0" y="-42" text-anchor="middle" fill="url(#sanadGoldGrad)" font-family="'IBM Plex Sans Arabic', 'Cairo', 'Tahoma', sans-serif" font-size="88" font-weight="800">سند</text>
+    <path d="M -116 -24 L 116 -24 L 116 42 C 116 102 64 142 0 166 C -64 142 -116 102 -116 42 Z" fill="#0b151d" stroke="url(#sanadGoldGrad)" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M 0 16 L 10 42 L 36 52 L 10 62 L 0 88 L -10 62 L -36 52 L -10 42 Z" fill="#fff2cc"/>
+  </g>
+  <text x="256" y="466" text-anchor="middle" letter-spacing="6" fill="url(#sanadGoldGrad)" font-family="'IBM Plex Sans Arabic', 'Cairo', 'Tahoma', sans-serif" font-size="44" font-weight="800">SANAD</text>
 </svg>`;
 const fallbackSvgBuf = Buffer.from(fallbackSvg, 'utf8');
 const fallbackSvgEtag = buildEtag(fallbackSvgBuf, 'fallback-svg');

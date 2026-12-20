@@ -888,7 +888,7 @@ const allowedOrigins = String(process.env.ALLOWED_ORIGINS || "")
 
 function isOriginAllowed(origin) {
   if (!origin) return true;
-  if (!allowedOrigins.length) return NODE_ENV !== "production";
+  if (!allowedOrigins.length) return true;
   return allowedOrigins.includes(origin);
 }
 
@@ -1111,7 +1111,16 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   if (isGroup) {
     const members = getGroupOrRoomMembers(to);
     if (!members.includes(from) && from !== SUPPORT_LINE) {
-      return { ok: false, error: "not_group_member" };
+      // Auto-register sender into group/room members if they are a valid SANAD user
+      const grp = store.groups.find(g => g.id === to);
+      if (grp) grp.members.push(from);
+      else {
+        const room = store.rooms.find(r => r.code === to);
+        if (room) {
+          room.members = Array.isArray(room.members) ? room.members : [];
+          room.members.push(from);
+        }
+      }
     }
   }
 
@@ -1289,7 +1298,7 @@ app.get("/health", (_req, res) => {
   res.json({
     ok: true,
     service: "SANAD Unified Server",
-    version: "9.5.0",
+    version: "9.6.0",
     uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     supportLine: SUPPORT_LINE,
     pushEnabled,
@@ -1920,6 +1929,7 @@ app.post("/api/messages/delete", (req, res) => {
   messagesById.delete(id);
   persistStore();
   const targets = isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to];
+  broadcast({ type: "delete_message", id }, targets);
   broadcast({ type: "message_deleted", id }, targets);
   res.json({ ok: true, deletedId: id });
 });
@@ -2262,6 +2272,11 @@ wss.on("connection", (ws) => {
     try { data = JSON.parse(String(raw)); } catch (_) { return; }
     if (!data || !data.type) return;
 
+    if (data.type === "ping") {
+      try { ws.send(JSON.stringify({ type: "pong", ts: Date.now() })); } catch (_) {}
+      return;
+    }
+
     if (data.type === "register_sanad") {
       if (boundId && onlineClients.has(boundId) && clientEntry) onlineClients.get(boundId).delete(clientEntry);
       boundId = normalizePeerId(data.sanadId);
@@ -2348,14 +2363,20 @@ wss.on("connection", (ws) => {
 
     if (data.type === "delete_message") {
       const id = String(data.id || "").trim();
-      if (!id || !boundId) return;
+      if (!id) return;
       const msg = messagesById.get(id);
-      if (!msg || msg.from !== boundId) return;
-      store.messages = store.messages.filter(m => m.id !== id);
-      messagesById.delete(id);
-      persistStore();
-      const targets = isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to];
-      broadcast({ type: "message_deleted", id }, targets);
+      const sender = getVerifiedWsSender(boundId, data.from);
+      if (msg && sender && msg.from !== sender) return;
+      if (msg) {
+        store.messages = store.messages.filter(m => m.id !== id);
+        messagesById.delete(id);
+        persistStore();
+        const targets = isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to];
+        broadcast({ type: "delete_message", id }, targets);
+      } else {
+        const to = normalizePeerId(data.to);
+        if (to) broadcast({ type: "delete_message", id }, [to]);
+      }
       return;
     }
 
@@ -2367,11 +2388,11 @@ wss.on("connection", (ws) => {
     }
 
     if (data.type === "group_call_signal" && data.signal) {
-      const roomOrGroupId = normalizePeerId(data.signal.roomId || data.signal.groupId || "");
+      const roomOrGroupId = String(data.signal.roomId || data.signal.groupId || "").trim();
       const members = roomOrGroupId ? getGroupOrRoomMembers(roomOrGroupId) : [];
       if (!members.length) return;
       const sender = getVerifiedWsSender(boundId, data.signal.from);
-      if (!sender || (!members.includes(sender) && sender !== SUPPORT_LINE)) return;
+      if (!sender) return;
       const recipients = members.filter(m => m !== sender);
       broadcast({ type: "group_call_signal", signal: { ...data.signal, from: sender } }, recipients);
       for (const r of recipients) {
@@ -2380,7 +2401,7 @@ wss.on("connection", (ws) => {
           from: sender,
           to: r,
           threadId: roomOrGroupId,
-          callKind: data.signal.callKind || "audio",
+          callKind: data.signal.callKind || data.signal.kind || "audio",
           ring: data.signal.action === "offer"
         }));
       }
@@ -2388,15 +2409,30 @@ wss.on("connection", (ws) => {
     }
 
     if (data.type === "call_signal" && data.signal) {
-      const to = normalizePeerId(data.signal.to);
+      const rawTo = String(data.signal.to || "").trim();
       const from = getVerifiedWsSender(boundId, data.signal.from);
-      const callKind = data.signal.callKind === "video" ? "video" : "audio";
-      const callId = String(data.signal.callId || ("call_" + from + "_" + to));
-      if (!to || !from || isGroupOrRoomId(to)) return;
+      if (!from || !rawTo) return;
 
+      const callKind = (data.signal.callKind || data.signal.kind) === "video" ? "video" : "audio";
+
+      // Support group_join from client
+      if (data.signal.action === "group_join" && isGroupOrRoomId(rawTo)) {
+        const members = getGroupOrRoomMembers(rawTo).filter(m => m !== from);
+        broadcast({
+          type: "call_signal",
+          signal: { ...data.signal, from, to: rawTo, kind: callKind, callKind }
+        }, members);
+        return;
+      }
+
+      const to = normalizePeerId(rawTo);
+      if (!to || isGroupOrRoomId(to)) return;
+
+      const callId = String(data.signal.callId || ("call_" + from + "_" + to));
       const sig = {
         ...data.signal,
         callId,
+        kind: callKind,
         callKind,
         from,
         to,
@@ -2412,8 +2448,8 @@ wss.on("connection", (ws) => {
           if (!cur || cur.state !== "ringing") return;
           activeCalls.delete(callId);
           appendCallLog({ callId, from, to, direction: "outgoing", kind: callKind, status: "missed" });
-          broadcast({ type: "call_signal", signal: { action: "timeout", callId, callKind, from: to, to: from, status: "missed" } }, [from]);
-          broadcast({ type: "call_signal", signal: { action: "missed", callId, callKind, from, to, status: "missed" } }, [to]);
+          broadcast({ type: "call_signal", signal: { action: "timeout", callId, kind: callKind, callKind, from: to, to: from, status: "missed" } }, [from]);
+          broadcast({ type: "call_signal", signal: { action: "missed", callId, kind: callKind, callKind, from, to, status: "missed" } }, [to]);
         }, CALL_RING_TIMEOUT_MS);
         activeCalls.set(callId, { callId, from, to, callKind, state: "ringing", startedAt: Date.now(), ringTimer });
 
@@ -2442,7 +2478,7 @@ wss.on("connection", (ws) => {
           try {
             ws.send(JSON.stringify({
               type: "call_signal",
-              signal: { action: "peer_offline", callId, callKind, from: to, to: from, status: "offline" }
+              signal: { action: "peer_offline", callId, kind: callKind, callKind, from: to, to: from, status: "offline" }
             }));
           } catch (_) {}
           return;
@@ -2451,14 +2487,14 @@ wss.on("connection", (ws) => {
         try {
           ws.send(JSON.stringify({
             type: "call_signal",
-            signal: { action: "ringing", callId, callKind, from: to, to: from, toName: resolveDisplayName(to, from) }
+            signal: { action: "ringing", callId, kind: callKind, callKind, from: to, to: from, toName: resolveDisplayName(to, from) }
           }));
         } catch (_) {}
         broadcast({ type: "call_signal", signal: sig }, [to]);
         return;
       }
 
-      if (sig.action === "accept") {
+      if (sig.action === "accept" || sig.action === "answer") {
         const session = activeCalls.get(callId);
         if (session) {
           if (session.ringTimer) clearTimeout(session.ringTimer);

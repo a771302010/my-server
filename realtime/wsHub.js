@@ -85,16 +85,19 @@ function createFallbackHubDb() {
         m.deletedForMe = true;
       } else if (payload.text !== undefined) {
         m.text = String(payload.text);
+        m.edited = true;
         m.editedAt = Date.now();
       }
       return m;
     },
-    updatePresence(peerId, online, name = '') {
+    updatePresence(peerId, online, name = '', mode = '') {
       const key = normPeerId(peerId);
       if (!key) return null;
+      const presenceMode = mode || (online ? 'online' : 'offline');
       const entry = {
         peerId: key,
-        online: Boolean(online),
+        online: Boolean(online) && presenceMode === 'online',
+        presence: presenceMode,
         name: String(name || '').trim(),
         updatedAt: Date.now()
       };
@@ -145,7 +148,7 @@ class WsHub {
     this.clients = new Set();
     this.peerSockets = new Map();
     this.heartbeatTimer = null;
-    this.recentMsgIds = new Map(); // id -> timestamp
+    this.recentMsgIds = new Map();
   }
 
   ensureWss() {
@@ -173,6 +176,7 @@ class WsHub {
       const meta = {
         peerId: '',
         name: '',
+        presence: 'online',
         isAlive: true,
         connectedAt: Date.now()
       };
@@ -182,7 +186,7 @@ class WsHub {
       ws.on('pong', () => {
         meta.isAlive = true;
         if (meta.peerId && typeof db.updatePresence === 'function') {
-          db.updatePresence(meta.peerId, true, meta.name);
+          db.updatePresence(meta.peerId, meta.presence === 'online', meta.name, meta.presence);
         }
       });
 
@@ -269,7 +273,7 @@ class WsHub {
     this.recentMsgIds.clear();
   }
 
-  bindPeer(ws, peerId, name = '') {
+  bindPeer(ws, peerId, name = '', mode = 'online') {
     const cleanId = normPeerId(peerId);
     if (!cleanId || !ws || !ws._meta) return '';
     if (ws._meta.peerId && ws._meta.peerId !== cleanId) {
@@ -279,19 +283,20 @@ class WsHub {
         if (!oldSet.size) {
           this.peerSockets.delete(ws._meta.peerId);
           if (typeof db.updatePresence === 'function') {
-            db.updatePresence(ws._meta.peerId, false, ws._meta.name);
+            db.updatePresence(ws._meta.peerId, false, ws._meta.name, 'offline');
           }
         }
       }
     }
     ws._meta.peerId = cleanId;
+    ws._meta.presence = mode || 'online';
     if (name) ws._meta.name = String(name).trim();
     if (!this.peerSockets.has(cleanId)) {
       this.peerSockets.set(cleanId, new Set());
     }
     this.peerSockets.get(cleanId).add(ws);
     if (typeof db.updatePresence === 'function') {
-      db.updatePresence(cleanId, true, ws._meta.name);
+      db.updatePresence(cleanId, ws._meta.presence === 'online', ws._meta.name, ws._meta.presence);
     }
     return cleanId;
   }
@@ -305,7 +310,7 @@ class WsHub {
       if (!set.size) {
         this.peerSockets.delete(pid);
         if (typeof db.updatePresence === 'function') {
-          db.updatePresence(pid, false, ws._meta ? ws._meta.name : '');
+          db.updatePresence(pid, false, ws._meta ? ws._meta.name : '', 'offline');
         }
         this.broadcastPresence();
       }
@@ -405,29 +410,75 @@ class WsHub {
       return;
     }
 
+    const mode = String(msg.presence || msg.mode || (ws && ws._meta ? ws._meta.presence : 'online'));
     const fromId = normPeerId(msg.from || msg.peerId || msg.sanadId || (ws && ws._meta ? ws._meta.peerId : ''));
-    if (fromId && (msg.mode === undefined || msg.mode === 'online')) {
-      this.bindPeer(ws, fromId, msg.fromName || msg.name || (ws && ws._meta ? ws._meta.name : '') || '');
+    if (fromId) {
+      this.bindPeer(ws, fromId, msg.fromName || msg.name || (ws && ws._meta ? ws._meta.name : '') || '', mode);
     }
 
-    if (msg.type === 'register' || msg.type === 'register_sanad' || msg.type === 'heartbeat') {
+    if (msg.type === 'register' || msg.type === 'register_sanad' || msg.type === 'heartbeat' || msg.type === 'presence_update') {
       if (fromId) {
-        const online = msg.mode === undefined ? true : msg.mode === 'online';
+        const online = mode === 'online';
         if (typeof db.updatePresence === 'function') {
-          db.updatePresence(fromId, online, msg.fromName || msg.name || (ws && ws._meta ? ws._meta.name : '') || '');
+          db.updatePresence(fromId, online, msg.fromName || msg.name || (ws && ws._meta ? ws._meta.name : '') || '', mode);
         }
         this.broadcastAll({
-          type: 'peer_presence',
+          type: 'presence_update',
           sanadId: fromId,
           peerId: fromId,
+          presence: mode,
           online
-        });
+        }, ws);
       }
       this.sendJson(ws, {
         type: 'pong',
         ts: Date.now(),
         presence: typeof db.getPresenceMap === 'function' ? db.getPresenceMap() : {}
       });
+      return;
+    }
+
+    if (msg.type === 'key_exchange') {
+      const toId = normPeerId(msg.to);
+      if (toId && msg.pubKey) {
+        this.sendToPeer(toId, {
+          type: 'key_exchange',
+          from: fromId,
+          to: toId,
+          pubKey: msg.pubKey,
+          ts: Date.now()
+        }, ws);
+      }
+      return;
+    }
+
+    if (msg.type === 'read_receipt') {
+      const toId = normPeerId(msg.to);
+      const id = String(msg.id || '').trim();
+      if (id) {
+        if (typeof db.updateMessageStatus === 'function') db.updateMessageStatus(id, 'read');
+        const payload = { type: 'read_receipt', id, from: fromId, to: toId, ts: Date.now() };
+        if (toId) this.sendToPeer(toId, payload, ws);
+        else this.broadcastAll(payload, ws);
+      }
+      return;
+    }
+
+    if (msg.type === 'delete_message') {
+      const id = String(msg.id || '').trim();
+      const toId = normPeerId(msg.to);
+      if (id) {
+        if (typeof db.editOrDeleteMessage === 'function') {
+          db.editOrDeleteMessage({ id, action: 'delete_both', actorId: fromId });
+        }
+        const payload = { type: 'delete_message', id, from: fromId, to: toId, ts: Date.now() };
+        if (toId) {
+          this.sendToPeer(toId, payload, ws);
+          if (fromId && fromId !== toId) this.sendToPeer(fromId, payload, ws);
+        } else {
+          this.broadcastAll(payload, ws);
+        }
+      }
       return;
     }
 
@@ -471,7 +522,7 @@ class WsHub {
       }
 
       const outgoing = Object.assign({}, incomingMsg, {
-        type: 'chat',
+        type: 'new_message',
         id: saved.id,
         clientMsgId: saved.clientMsgId,
         from: saved.from || senderId,
@@ -480,6 +531,8 @@ class WsHub {
         groupId: saved.groupId || groupId,
         kind: saved.kind,
         text: saved.text,
+        enc: saved.enc,
+        encrypted: saved.encrypted,
         mediaUrl: saved.mediaUrl,
         mediaName: saved.mediaName,
         mediaType: saved.mediaType,
@@ -487,20 +540,19 @@ class WsHub {
         durationSec: saved.durationSec,
         replyTo: saved.replyTo,
         status: 'sent',
-        timestamp: saved.timestamp
+        timestamp: saved.timestamp,
+        message: saved
       });
 
       if (groupId) {
         if (!this.sendToGroupMembers(groupId, outgoing, ws)) {
-          this.broadcastAll(outgoing, ws);
+          if (senderId) this.sendToPeer(senderId, outgoing, ws);
         }
       } else if (toId) {
         this.sendToPeer(toId, outgoing, ws);
         if (senderId && senderId !== toId) {
           this.sendToPeer(senderId, outgoing, ws);
         }
-      } else {
-        this.broadcastAll(outgoing, ws);
       }
 
       this.sendJson(ws, {
@@ -574,9 +626,7 @@ class WsHub {
       };
 
       if (cleanMsg.groupId) {
-        if (!this.sendToGroupMembers(cleanMsg.groupId, payload, ws)) {
-          this.broadcastAll(payload, ws);
-        }
+        this.sendToGroupMembers(cleanMsg.groupId, payload, ws);
         this.sendToGroupMembers(cleanMsg.groupId, actionPayload, ws);
       } else if (msg.to) {
         const targetPeer = normPeerId(msg.to);
@@ -585,9 +635,6 @@ class WsHub {
         if (fromId && fromId !== targetPeer) {
           this.sendToPeer(fromId, payload, ws);
         }
-      } else {
-        this.broadcastAll(payload, ws);
-        this.broadcastAll(actionPayload, ws);
       }
       return;
     }
@@ -601,17 +648,14 @@ class WsHub {
         fromName: msg.fromName || (ws && ws._meta ? ws._meta.name : '') || fromId,
         to: toId,
         groupId,
-        isTyping: Boolean(msg.isTyping),
+        active: msg.active !== undefined ? Boolean(msg.active) : Boolean(msg.isTyping),
+        isTyping: msg.isTyping !== undefined ? Boolean(msg.isTyping) : Boolean(msg.active),
         ts: Date.now()
       };
       if (toId) {
         this.sendToPeer(toId, payload, ws);
       } else if (groupId) {
-        if (!this.sendToGroupMembers(groupId, payload, ws)) {
-          this.broadcastAll(payload, ws);
-        }
-      } else {
-        this.broadcastAll(payload, ws);
+        this.sendToGroupMembers(groupId, payload, ws);
       }
       return;
     }
@@ -643,22 +687,22 @@ class WsHub {
       msg.type === 'webrtc_ice' ||
       msg.type === 'ice_candidate'
     ) {
-      const targetId = normPeerId(msg.to || msg.targetPeerId);
-      const groupId = normGroupId(msg.groupId);
-      const payload = Object.assign({}, msg, {
-        from: fromId,
-        to: targetId,
-        groupId,
-        ts: Date.now()
-      });
+      const signalObj = msg.signal && typeof msg.signal === 'object' ? msg.signal : msg;
+      const targetId = normPeerId(signalObj.to || msg.to || msg.targetPeerId);
+      const groupId = normGroupId(signalObj.groupId || msg.groupId);
+      const payload = {
+        type: 'call_signal',
+        signal: Object.assign({}, signalObj, {
+          from: normPeerId(signalObj.from || fromId),
+          to: targetId,
+          groupId,
+          ts: Date.now()
+        })
+      };
       if (targetId) {
         this.sendToPeer(targetId, payload, ws);
       } else if (groupId) {
-        if (!this.sendToGroupMembers(groupId, payload, ws)) {
-          this.broadcastAll(payload, ws);
-        }
-      } else {
-        this.broadcastAll(payload, ws);
+        this.sendToGroupMembers(groupId, payload, ws);
       }
     }
   }

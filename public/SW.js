@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_VERSION = 'v24.0.0';
+const CACHE_VERSION = 'v25.0.0';
 const CACHE_NAME = `sanad-ai-${CACHE_VERSION}-bg`;
 const FONT_CACHE_NAME = `sanad-fonts-${CACHE_VERSION}`;
 const NETWORK_TIMEOUT_MS = 4500;
@@ -41,6 +41,11 @@ function sanitizeNotificationUrl(rawUrl) {
     return trimmed;
   }
   return './';
+}
+
+function resolvePeerFromPayload(payload = {}) {
+  const raw = payload.peer || payload.threadId || payload.from || '';
+  return String(raw || '').trim();
 }
 
 function fetchWithTimeout(request, timeoutMs = NETWORK_TIMEOUT_MS) {
@@ -127,12 +132,14 @@ async function notifyClients(payload) {
 
 function buildNotificationOptions(payload = {}) {
   const isCall = payload.kind === 'call';
+  const isSilent = Boolean(payload.silent);
   const callKindLabel = payload.callKind === 'video' ? 'مكالمة فيديو' : 'مكالمة صوتية';
   const senderLabel = payload.fromName || payload.from || 'منظومة سند';
+  const peer = resolvePeerFromPayload(payload);
 
   const title = String(
     payload.title ||
-      (isCall ? `${callKindLabel} — ${senderLabel}` : senderLabel)
+      (isCall ? `${callKindLabel} — ${senderLabel}` : `سَنَد · ${senderLabel}`)
   );
 
   const body = String(
@@ -144,8 +151,8 @@ function buildNotificationOptions(payload = {}) {
         : 'وصلك تحديث جديد في منظومة سند')
   );
 
-  const defaultUrl = payload.threadId
-    ? `./?thread=${encodeURIComponent(String(payload.threadId))}`
+  const defaultUrl = peer
+    ? `./?peer=${encodeURIComponent(peer)}`
     : './';
 
   const options = {
@@ -154,22 +161,33 @@ function buildNotificationOptions(payload = {}) {
     badge: './icons/icon-192.png',
     dir: 'rtl',
     lang: 'ar',
-    tag: String(payload.tag || (isCall ? `sanad-call-${payload.from || 'peer'}` : `sanad-msg-${payload.threadId || 'peer'}`)),
-    renotify: true,
-    requireInteraction: Boolean(isCall && payload.ring),
+    tag: String(
+      payload.tag ||
+        (isCall ? `sanad-call-${payload.from || peer || 'peer'}` : `sanad-msg-${peer || 'general'}`)
+    ),
+    renotify: !isSilent,
+    silent: isSilent,
+    timestamp: Number(payload.ts) || Date.now(),
+    requireInteraction: Boolean(isCall && (payload.ring || payload.requireInteraction !== false)),
+    vibrate: isSilent
+      ? undefined
+      : isCall
+        ? [450, 160, 450, 160, 600]
+        : [220, 90, 220],
     data: {
       url: sanitizeNotificationUrl(payload.url || defaultUrl),
       kind: payload.kind || 'message',
       callKind: payload.callKind || '',
       callId: payload.callId || '',
       from: payload.from || '',
-      threadId: payload.threadId || ''
+      peer,
+      threadId: payload.threadId || peer
     }
   };
 
   if (isCall && payload.ring) {
     options.actions = [
-      { action: 'accept', title: 'رد' },
+      { action: 'accept', title: 'قبول / رد' },
       { action: 'reject', title: 'رفض' }
     ];
   }
@@ -194,6 +212,7 @@ self.addEventListener('activate', (event) => {
       .then(() =>
         notifyClients({
           type: 'SANAD_SW_UPDATED',
+          version: CACHE_VERSION,
           cacheName: CACHE_NAME,
           preserveClientData: true,
           fontStack: 'Cairo, IBM Plex Sans Arabic, Noto Sans Arabic'
@@ -219,6 +238,7 @@ self.addEventListener('message', (event) => {
   if (type === 'GET_CACHE_INFO' && event.ports && event.ports[0]) {
     event.ports[0].postMessage({
       ok: true,
+      version: CACHE_VERSION,
       cacheName: CACHE_NAME,
       fontCacheName: FONT_CACHE_NAME,
       preserveClientData: true,
@@ -232,7 +252,7 @@ self.addEventListener('message', (event) => {
     return;
   }
 
-  if (type === 'SANAD_PUSH_NOTIFICATION' && (data.title || data.body || data.from)) {
+  if (type === 'SANAD_PUSH_NOTIFICATION' && (data.title || data.body || data.from || data.peer)) {
     event.waitUntil(
       self.registration
         .showNotification(
@@ -443,7 +463,10 @@ self.addEventListener('notificationclick', (event) => {
   const notifData = (event.notification && event.notification.data) || {};
   event.notification.close();
 
-  const safeUrl = sanitizeNotificationUrl(notifData.url || './');
+  const peer = resolvePeerFromPayload(notifData);
+  const safeUrl = sanitizeNotificationUrl(
+    notifData.url || (peer ? `./?peer=${encodeURIComponent(peer)}` : './')
+  );
 
   event.waitUntil(
     (async () => {
@@ -453,7 +476,13 @@ self.addEventListener('notificationclick', (event) => {
           action,
           callId: notifData.callId || '',
           from: notifData.from || '',
+          peer,
           callKind: notifData.callKind || 'audio'
+        });
+      } else if (peer) {
+        await notifyClients({
+          type: 'OPEN_PEER',
+          peer
         });
       }
 

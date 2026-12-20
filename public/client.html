@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b131f" />
+  <link rel="manifest" href="/manifest-client.json" />
   <title>Sanad — منظومة الاتصال الرقمية</title>
   <style>
     :root {
@@ -72,6 +74,12 @@
     .icon-btn.pri { background: var(--accent); color: #fff; border-color: transparent; }
     .icon-btn.ok { background: var(--green); color: #fff; border-color: transparent; }
     .icon-btn.danger { background: var(--red); color: #fff; border-color: transparent; }
+
+    .nav-chevron {
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 18px; font-weight: 900; color: var(--muted); line-height: 1;
+      transition: transform 0.16s ease;
+    }
 
     .wrap { max-width: 840px; margin: 0 auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 10px; }
 
@@ -218,7 +226,7 @@
   <div class="composer" id="composer" style="display:none;">
     <div class="composer-in">
       <textarea id="msgInp" class="msg-inp" rows="1" placeholder="اكتب رسالتك المشفرة في Sanad..."></textarea>
-      <button type="button" class="icon-btn pri" onclick="sendText()">➤</button>
+      <button type="button" class="icon-btn pri" data-nav="enter" data-arrow-base="left" aria-label="إرسال" onclick="sendText()">➤</button>
     </div>
   </div>
 
@@ -229,6 +237,7 @@
 
     const KEY = "sanad_clean_v2";
     const E2EE_PREFIX = "ENC:v1:";
+    const SUPPORT_LINE = "88885059";
     const API_BASES = ["", "https://my-server-t0s5.onrender.com"];
     const ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
     const PLANS = [
@@ -279,10 +288,22 @@
     const radioAudio = new Audio();
     radioAudio.preload = "none";
 
-    const clean = (v) => String(v || "").replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/[^\d]/g, "");
+    const clean = (v) => {
+      const s = String(v || "").replace(/[٠-٩]/g, d => String.fromCharCode(d.charCodeAt(0) - 1632)).replace(/[^\d]/g, "");
+      if (window.SanadHotfix && typeof window.SanadHotfix.normalizePeer === "function") {
+        return window.SanadHotfix.normalizePeer(s);
+      }
+      return s;
+    };
     const valid88 = (v) => /^88\d{4,12}$/.test(clean(v));
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     const nowTime = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+    function syncArrows() {
+      if (window.SanadHotfix && typeof window.SanadHotfix.applyDirectionArrows === "function") {
+        window.SanadHotfix.applyDirectionArrows(document.documentElement.dir || "rtl");
+      }
+    }
 
     function toast(msg) {
       const el = document.getElementById("toast");
@@ -312,11 +333,15 @@
         }
       } catch (_) {}
       document.body.classList.toggle("light", S.theme === "light");
+      if (window.SanadHotfix && typeof window.SanadHotfix.scrubStore === "function") {
+        window.SanadHotfix.scrubStore(S);
+      }
     }
 
     function contactName(code) {
       const c = clean(code);
       if (!c) return "Sanad";
+      if (c === SUPPORT_LINE) return "دعم سند المباشر";
       const hit = S.contacts.find(x => clean(x.code) === c);
       return hit ? hit.name : c;
     }
@@ -414,6 +439,12 @@
     }
 
     /* E2EE AES-GCM */
+    function bytesToB64(arr) {
+      let bin = "";
+      for (let i = 0; i < arr.length; i += 1) bin += String.fromCharCode(arr[i]);
+      return btoa(bin);
+    }
+
     async function deriveKey(seed) {
       if (!window.crypto?.subtle) return null;
       const dig = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(seed));
@@ -426,8 +457,7 @@
         const key = await deriveKey(seed);
         const iv = crypto.getRandomValues(new Uint8Array(12));
         const enc = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(text)));
-        const b64 = (a) => btoa(String.fromCharCode(...a));
-        return `${E2EE_PREFIX}${b64(iv)}.${b64(enc)}`;
+        return `${E2EE_PREFIX}${bytesToB64(iv)}.${bytesToB64(enc)}`;
       } catch (_) { return text; }
     }
 
@@ -715,16 +745,17 @@
         t.textContent = contactName(S.peerNum);
         sub.textContent = S.peerNum || "محادثة مشفرة";
         r.innerHTML = `
-          <button type="button" class="icon-btn" onclick="startCall('audio',S.peerNum)">📞</button>
-          <button type="button" class="icon-btn" onclick="startCall('video',S.peerNum)">📹</button>
-          <button type="button" class="icon-btn" onclick="S.chatView='list';render();">‹</button>
+          <button type="button" class="icon-btn" aria-label="اتصال صوتي" onclick="startCall('audio',S.peerNum)">📞</button>
+          <button type="button" class="icon-btn" aria-label="اتصال فيديو" onclick="startCall('video',S.peerNum)">📹</button>
+          <button type="button" class="icon-btn" data-nav="back" data-arrow-base="left" aria-label="رجوع" onclick="S.chatView='list';render();">‹</button>
         `;
       } else {
         const map = { chats: "Sanad", contacts: "جهات الاتصال", calls: "المكالمات", radio: "راديو سند", account: "الحساب" };
         t.textContent = map[S.tab] || "Sanad";
         sub.textContent = S.myNum ? `رقمي: ${S.myNum}` : "غير مفعّل";
-        r.innerHTML = `<button type="button" class="icon-btn pri" onclick="S.addOpen=!S.addOpen;S.tab='contacts';render();">+</button>`;
+        r.innerHTML = `<button type="button" class="icon-btn pri" aria-label="إضافة جهة اتصال" onclick="S.addOpen=!S.addOpen;S.tab='contacts';render();">+</button>`;
       }
+      syncArrows();
     }
 
     function renderDock() {
@@ -775,15 +806,17 @@
         `;
         const area = document.getElementById("chatArea");
         if (area) area.scrollTop = area.scrollHeight;
+        syncArrows();
         return;
       }
 
       if (S.tab === "chats") {
         view.innerHTML = `<div class="group-box">${
           S.contacts.length
-            ? S.contacts.map(c => `<div class="item-row" onclick="S.peerNum='${esc(c.code)}';S.chatView='thread';render();"><div class="item-left"><span class="avatar">${esc(c.name[0] || "8")}</span><div style="min-width:0;"><div class="item-title">${esc(c.name)}</div><div class="item-sub">${esc(c.code)}</div></div></div><span>›</span></div>`).join("")
+            ? S.contacts.map(c => `<div class="item-row" onclick="S.peerNum='${esc(c.code)}';S.chatView='thread';render();"><div class="item-left"><span class="avatar">${esc(c.name[0] || "8")}</span><div style="min-width:0;"><div class="item-title">${esc(c.name)}</div><div class="item-sub">${esc(c.code)}</div></div></div><span class="nav-chevron" data-nav="enter" data-arrow-base="right">›</span></div>`).join("")
             : `<div class="group-pad muted">لا توجد محادثات بعد. أضف جهة اتصال من تبويب «الجهات».</div>`
         }</div>`;
+        syncArrows();
         return;
       }
 
@@ -792,10 +825,11 @@
           ${S.addOpen ? `<div class="group-box"><div class="group-pad"><input class="inp" placeholder="الاسم" value="${esc(S.newName)}" oninput="S.newName=this.value;" /><div class="row"><input class="inp" placeholder="رقم 88" value="${esc(S.newNum)}" oninput="S.newNum=clean(this.value);this.value=S.newNum;" style="flex:1;" /><button type="button" class="btn pri" onclick="saveContact(S.newName,S.newNum)">حفظ</button></div></div></div>` : ""}
           <div class="group-box">${
             S.contacts.length
-              ? S.contacts.map(c => `<div class="item-row" onclick="S.peerNum='${esc(c.code)}';S.tab='chats';S.chatView='thread';render();"><div class="item-left"><span class="avatar">${esc(c.name[0] || "8")}</span><div style="min-width:0;"><div class="item-title">${esc(c.name)}</div><div class="item-sub">${esc(c.code)}</div></div></div><button type="button" class="icon-btn" onclick="event.stopPropagation();startCall('audio','${esc(c.code)}')">📞</button></div>`).join("")
+              ? S.contacts.map(c => `<div class="item-row" onclick="S.peerNum='${esc(c.code)}';S.tab='chats';S.chatView='thread';render();"><div class="item-left"><span class="avatar">${esc(c.name[0] || "8")}</span><div style="min-width:0;"><div class="item-title">${esc(c.name)}</div><div class="item-sub">${esc(c.code)}</div></div></div><button type="button" class="icon-btn" aria-label="اتصال" onclick="event.stopPropagation();startCall('audio','${esc(c.code)}')">📞</button></div>`).join("")
               : `<div class="group-pad muted">اضغط + لإضافة رقم 88.</div>`
           }</div>
         `;
+        syncArrows();
         return;
       }
 
@@ -820,6 +854,7 @@
           </div></div>
         `;
         bindMediaElements();
+        syncArrows();
         return;
       }
 
@@ -846,6 +881,7 @@
             </div>
           </div></div>
         `;
+        syncArrows();
         return;
       }
 
@@ -884,10 +920,11 @@
           <textarea class="inp" rows="2" placeholder="اكتب ملاحظتك أو بلاغك..." oninput="S.ticketMsg=this.value;">${esc(S.ticketMsg)}</textarea>
           <div class="row" style="justify-content:space-between;">
             <button type="button" class="btn pri mini" onclick="sendSupportTicket()">إرسال بلاغ</button>
-            <button type="button" class="btn sec mini" onclick="S.theme=S.theme==='dark'?'light':'dark';document.body.classList.toggle('light',S.theme==='light');save();">تبديل المظهر</button>
+            <button type="button" class="btn sec mini" onclick="S.theme=S.theme==='dark'?'light':'dark';document.body.classList.toggle('light',S.theme==='light');save();render();">تبديل المظهر</button>
           </div>
         </div></div>
       `;
+      syncArrows();
     }
 
     const msgInp = document.getElementById("msgInp");
@@ -902,6 +939,12 @@
     msgInp.addEventListener("focus", () => document.body.classList.add("kb-open"));
     msgInp.addEventListener("blur", () => document.body.classList.remove("kb-open"));
 
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      });
+    }
+
     load();
     apiGet("/api/radio/stations").then(d => {
       if (Array.isArray(d?.stations) && d.stations.length) { S.stations = d.stations; render(); }
@@ -910,5 +953,6 @@
     render();
     initWs();
   </script>
+  <script src="/sanad-hotfix.js"></script>
 </body>
 </html>

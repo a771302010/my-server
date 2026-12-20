@@ -342,8 +342,6 @@ function requireAdminToken(req, res, next) {
 const requireCardAuthIfEnabled = (req, res, next) => (!REQUIRE_CARD_AUTH || !API_TOKEN ? next() : requireAdminToken(req, res, next));
 const getVerifiedWsSender = (boundId, rawFrom) => normalizePeerId(boundId) || normalizePeerId(rawFrom);
 const normalizePresence = (val) => (["online", "stealth", "invisible"].includes(val) ? val : "online");
-const normalizeThemeMode = (val) => (["auto", "dark", "light"].includes(val) ? val : "auto");
-const normalizeChatBgPattern = (val) => (["arabesque", "dots", "none"].includes(val) ? val : "arabesque");
 
 function safeFileName(name, fallbackExt = ".bin") {
   const base = path.basename(String(name || "attachment")).replace(/[^a-zA-Z0-9._\-\u0600-\u06FF]/g, "_");
@@ -394,7 +392,7 @@ function queueCallSignalForPeer(targetId, sig) {
     const next = cur.filter(x => x.id !== item.id);
     if (next.length) pendingCallSignals.set(norm, next);
     else pendingCallSignals.delete(norm);
-  }, 45_000);
+  }, CALL_RING_TIMEOUT_MS);
 }
 
 function pruneExpiredMessages() {
@@ -655,6 +653,12 @@ function isPeerOnline(peerId) {
   if (set && set.size) return Array.from(set).some(e => e.presence === "online");
   return (Date.now() - (lastActivityMap.get(norm) || 0)) < 60_000;
 }
+function isPeerReachable(peerId) {
+  const norm = normalizePeerId(peerId);
+  const set = onlineClients.get(norm);
+  if (set && set.size) return Array.from(set).some(e => e.ws && e.ws.readyState === 1);
+  return (Date.now() - (lastActivityMap.get(norm) || 0)) < 60_000;
+}
 function getClientPresence(sanadId) {
   const norm = normalizePeerId(sanadId);
   const set = onlineClients.get(norm);
@@ -741,6 +745,63 @@ function clearCallSession(callId) {
   if (!s) return;
   if (s.ringTimer) clearTimeout(s.ringTimer);
   activeCalls.delete(callId);
+}
+
+function applyCallLifecycle(sig, senderWs = null) {
+  const callId = String(sig.callId || `call_${sig.from}_${sig.to}`);
+  const callKind = (sig.callKind || sig.kind) === "video" ? "video" : "audio";
+
+  if (sig.action === "offer") {
+    clearCallSession(callId);
+    const ringTimer = setTimeout(() => {
+      const cur = activeCalls.get(callId);
+      if (!cur || cur.state !== "ringing") return;
+      activeCalls.delete(callId);
+      if (!cur.logged) {
+        cur.logged = true;
+        appendCallLog({ callId, from: sig.from, to: sig.to, direction: "outgoing", kind: callKind, status: "missed" });
+      }
+      broadcast({ type: "call_signal", signal: { action: "timeout", callId, from: sig.to, to: sig.from, status: "missed" } }, [sig.from]);
+    }, CALL_RING_TIMEOUT_MS);
+    activeCalls.set(callId, { callId, from: sig.from, to: sig.to, callKind, state: "ringing", startedAt: Date.now(), ringTimer, logged: false });
+    if (senderWs && senderWs.readyState === 1) {
+      try { senderWs.send(JSON.stringify({ type: "call_signal", signal: { ...sig, action: "ringing" } })); } catch (_) {}
+    }
+    return;
+  }
+
+  if (sig.action === "answer" || sig.action === "accept") {
+    const s = activeCalls.get(callId);
+    if (s) {
+      clearTimeout(s.ringTimer);
+      s.state = "connected";
+      s.answeredAt = s.answeredAt || Date.now();
+    }
+    pendingCallSignals.delete(sig.from);
+    pendingCallSignals.delete(sig.to);
+    return;
+  }
+
+  if (sig.action === "end" || sig.action === "reject" || sig.action === "timeout") {
+    const s = activeCalls.get(callId);
+    const durationSec = s?.answeredAt ? Math.max(1, Math.floor((Date.now() - s.answeredAt) / 1000)) : 0;
+    clearCallSession(callId);
+    pendingCallSignals.delete(sig.from);
+    pendingCallSignals.delete(sig.to);
+    if (s && !s.logged) {
+      s.logged = true;
+      appendCallLog({
+        callId,
+        from: s.from,
+        to: s.to,
+        direction: "outgoing",
+        kind: s.callKind || callKind,
+        status: sig.action === "reject" ? "rejected" : (sig.action === "timeout" ? "missed" : "ended"),
+        durationSec
+      });
+    }
+    sig.durationSec = durationSec;
+  }
 }
 
 function isSpamBurst(from, to) {
@@ -838,7 +899,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   return { message: msg, deduped: false, delivered };
 }
 
-/* HTTP Call Signaling Endpoints (Compat with v115_pro) */
+/* HTTP Call Signaling Endpoints */
 app.get("/api/calls/signals", (req, res) => {
   const sanadId = normalizePeerId(req.query?.sanadId || "");
   if (!sanadId) return res.json({ ok: true, signals: [] });
@@ -851,12 +912,15 @@ app.post("/api/calls/signal", rateLimit({ windowMs: 60_000, max: 90, keyPrefix: 
   const sig = req.body && typeof req.body === "object" ? req.body : null;
   if (!sig?.action || !sig?.from || !sig?.to) return res.status(400).json({ ok: false, error: "invalid_signal" });
   const from = normalizePeerId(sig.from), to = normalizePeerId(sig.to);
-  const normSig = { ...sig, id: sig.id || ("sig_" + crypto.randomUUID()), from, to, ts: Date.now() };
+  if (!from || !to) return res.status(400).json({ ok: false, error: "invalid_parties" });
+  const callKind = (sig.callKind || sig.kind) === "video" ? "video" : "audio";
+  const normSig = { ...sig, id: sig.id || ("sig_" + crypto.randomUUID()), callId: String(sig.callId || `call_${from}_${to}`), kind: callKind, callKind, from, to, ts: Date.now() };
+  applyCallLifecycle(normSig, null);
   const delivered = broadcast({ type: "call_signal", signal: normSig }, [to]) > 0;
   if (!delivered) queueCallSignalForPeer(to, normSig);
   if (normSig.action === "offer") {
     deliverNotificationToPeer(to, buildAppNotification({
-      kind: "call", from, to, threadId: from, callKind: normSig.kind === "video" ? "video" : "audio", callId: normSig.callId || "", ring: true
+      kind: "call", from, to, threadId: from, callKind, callId: normSig.callId, ring: true
     }));
   }
   res.json({ ok: true, delivered, queued: !delivered });
@@ -871,7 +935,7 @@ app.get("/api/notifications/sync", (req, res) => {
   res.json({ ok: true, notifications: list });
 });
 
-/* Push, Health, Metrics, Backup, Contacts, Messages, Groups, Calls, Radio, AI */
+/* Push, Health, Metrics, Contacts, Messages, Calls, Support, AI, Radio */
 app.get("/api/push/vapid-public-key", (_req, res) => res.json({ ok: true, enabled: pushEnabled, libraryInstalled: Boolean(webpush), publicKey: pushEnabled ? VAPID_PUBLIC_KEY : "" }));
 app.post("/api/push/subscribe", rateLimit({ windowMs: 60_000, max: 30, keyPrefix: "push_sub" }), (req, res) => {
   const sanadId = normalizePeerId(req.body?.sanadId || req.body?.sanadCode || ""), sub = req.body?.subscription;
@@ -897,7 +961,7 @@ app.post("/api/push/unsubscribe", (req, res) => {
 app.get("/health", (_req, res) => {
   pruneExpiredMessages();
   res.json({
-    ok: true, service: "SANAD Unified Server", version: "9.9.0", uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
+    ok: true, service: "SANAD Unified Server", version: "9.9.1", uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     supportLine: SUPPORT_LINE, pushEnabled, onlineUsers: onlineClients.size, activeCalls: activeCalls.size,
     contacts: Object.keys(store.contacts).length, messages: store.messages.length, cards: Object.keys(store.cards).length,
     calls: store.calls.length, tabs: TABS_CONFIG, settingsIndex: SETTINGS_INDEX, layout: LAYOUT_SAFE_CONFIG, iceServers: ICE_SERVERS
@@ -1081,28 +1145,67 @@ function pipeUpstreamWithRedirects(rawUrl, res, cleanupRef, fallbackPump, redire
 }
 
 function handleRadioStream(stationKey, req, res) {
-  const key = stationKey === "quran" ? "quran" : "sanad", meta = RADIO_LIVE_META[key];
+  const key = stationKey === "quran" ? "quran" : "sanad";
+  const meta = RADIO_LIVE_META[key] || RADIO_LIVE_META.sanad;
+  const preferLive = String(process.env.RADIO_PREFER_LIVE || "true").toLowerCase() !== "false";
+  const upstream =
+    key === "quran"
+      ? (process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || "")
+      : (process.env.RADIO_SANAD_URL || process.env.RADIO_UPSTREAM_URL || "");
+
   res.setHeader("Content-Type", "audio/mpeg");
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
-  res.setHeader("icy-name", meta.name);
+  res.setHeader("X-Radio-Station", meta.name);
   if (req.method === "HEAD") return res.status(200).end();
-  const tracks = getLocalRadioTrackPaths(), cleanupRef = { active: null };
-  let closed = false, idx = tracks.length ? Math.floor(Date.now() / 60000) % tracks.length : 0;
-  const cleanup = () => { closed = true; try { cleanupRef.active?.destroy?.(); } catch (_) {} };
-  req.on("close", cleanup); req.on("aborted", cleanup); res.on("close", cleanup);
-  const pumpLocal = () => {
-    if (closed || res.writableEnded || !tracks.length) { if (!res.headersSent) res.status(503).end(); return; }
-    const rs = fs.createReadStream(tracks[idx++ % tracks.length], { highWaterMark: 32 * 1024 });
-    cleanupRef.active = rs;
-    rs.pipe(res, { end: false });
-    rs.on("end", () => { if (!closed && !res.writableEnded) setImmediate(pumpLocal); });
-    rs.on("error", () => { if (!closed && !res.writableEnded) setTimeout(pumpLocal, 500); });
+
+  const tracks = getLocalRadioTrackPaths();
+  const cleanupRef = { active: null };
+  let closed = false;
+  let idx = tracks.length ? Math.floor(Date.now() / 60000) % tracks.length : 0;
+
+  const cleanup = () => {
+    closed = true;
+    try { cleanupRef.active?.destroy?.(); } catch (_) {}
   };
-  const upstream = key === "quran" ? (process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || "") : (process.env.RADIO_UPSTREAM_URL || "");
-  if (key === "sanad" && tracks.length) pumpLocal();
-  else if (upstream && isValidHttpUrl(upstream)) pipeUpstreamWithRedirects(upstream, res, cleanupRef, pumpLocal);
-  else pumpLocal();
+  req.on("close", cleanup);
+  req.on("aborted", cleanup);
+  res.on("close", cleanup);
+
+  const pumpLocal = () => {
+    if (closed || res.writableEnded || res.destroyed) return;
+    if (!tracks.length) {
+      if (!res.headersSent) res.status(503).end();
+      return;
+    }
+    const filePath = tracks[idx++ % tracks.length];
+    const rs = fs.createReadStream(filePath, { highWaterMark: 32 * 1024 });
+    cleanupRef.active = rs;
+    rs.on("data", (chunk) => {
+      if (closed || res.writableEnded || res.destroyed) { rs.destroy(); return; }
+      if (!res.write(chunk)) {
+        rs.pause();
+        res.once("drain", () => { if (!closed && !rs.destroyed) rs.resume(); });
+      }
+    });
+    rs.on("end", () => {
+      if (!closed && !res.writableEnded && !res.destroyed) setImmediate(pumpLocal);
+    });
+    rs.on("error", () => {
+      if (!closed && !res.writableEnded && !res.destroyed) setTimeout(pumpLocal, 400);
+    });
+  };
+
+  if (preferLive && upstream && isValidHttpUrl(upstream)) {
+    pipeUpstreamWithRedirects(upstream, res, cleanupRef, pumpLocal);
+  } else if (tracks.length) {
+    pumpLocal();
+  } else if (upstream && isValidHttpUrl(upstream)) {
+    pipeUpstreamWithRedirects(upstream, res, cleanupRef, null);
+  } else {
+    res.status(503).end();
+  }
 }
+
 app.all("/api/radio/stream", (req, res) => handleRadioStream("sanad", req, res));
 app.all("/api/radio/stream/:station", (req, res) => handleRadioStream(String(req.params.station || "sanad"), req, res));
 app.all(["/radio/live.m3u8", "/radio/stream.mp3"], (req, res) => handleRadioStream("sanad", req, res));
@@ -1187,18 +1290,11 @@ wss.on("connection", (ws) => {
       const callId = String(data.signal.callId || `call_${from}_${to}`);
       const sig = { ...data.signal, callId, kind: callKind, callKind, from, to, fromName: resolveDisplayName(from, to), toName: resolveDisplayName(to, from) };
 
+      applyCallLifecycle(sig, ws);
+
       if (sig.action === "offer") {
-        clearCallSession(callId);
-        const ringTimer = setTimeout(() => {
-          const cur = activeCalls.get(callId);
-          if (!cur || cur.state !== "ringing") return;
-          activeCalls.delete(callId);
-          appendCallLog({ callId, from, to, direction: "outgoing", kind: callKind, status: "missed" });
-          broadcast({ type: "call_signal", signal: { action: "timeout", callId, from: to, to: from, status: "missed" } }, [from]);
-        }, CALL_RING_TIMEOUT_MS);
-        activeCalls.set(callId, { callId, from, to, callKind, state: "ringing", startedAt: Date.now(), ringTimer });
         deliverNotificationToPeer(to, buildAppNotification({ kind: "call", from, to, threadId: from, callKind, callId, ring: true }));
-        if (!isPeerOnline(to)) {
+        if (!isPeerReachable(to)) {
           queueCallSignalForPeer(to, sig);
           clearCallSession(callId);
           appendCallLog({ callId, from, to, direction: "outgoing", kind: callKind, status: "offline" });
@@ -1208,21 +1304,7 @@ wss.on("connection", (ws) => {
         broadcast({ type: "call_signal", signal: sig }, [to]);
         return;
       }
-      if (sig.action === "answer" || sig.action === "accept") {
-        const s = activeCalls.get(callId); if (s) { clearTimeout(s.ringTimer); s.state = "connected"; s.answeredAt = Date.now(); }
-        pendingCallSignals.delete(from); pendingCallSignals.delete(to);
-        broadcast({ type: "call_signal", signal: sig }, [to]);
-        return;
-      }
-      if (sig.action === "end" || sig.action === "reject") {
-        const s = activeCalls.get(callId);
-        const durationSec = s?.answeredAt ? Math.max(1, Math.floor((Date.now() - s.answeredAt) / 1000)) : 0;
-        clearCallSession(callId);
-        appendCallLog({ callId, from: s?.from || from, to: s?.to || to, direction: "outgoing", kind: callKind, status: sig.action === "reject" ? "rejected" : "ended", durationSec });
-        pendingCallSignals.delete(from); pendingCallSignals.delete(to);
-        broadcast({ type: "call_signal", signal: { ...sig, durationSec } }, [to]);
-        return;
-      }
+
       broadcast({ type: "call_signal", signal: sig }, [to]);
     }
   });
@@ -1254,5 +1336,5 @@ process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`SANAD Unified Server v9.9.0 listening on port ${PORT}`);
+  console.log(`SANAD Unified Server v9.9.1 listening on port ${PORT}`);
 });

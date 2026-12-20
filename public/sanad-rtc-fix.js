@@ -5,21 +5,129 @@
   const diag = {
     startedAt: Date.now(),
     iceServersLoaded: [],
-    wsState: "unknown",
     lastError: null,
     events: [],
     pendingIce: new Map(), // callId -> RTCIceCandidateInit[]
-    pcs: new Set()
+    pcs: new Set(),
+    inflightMsgIds: new Set(),
+    sentMsgIds: new Set()
   };
 
   function logEvent(type, detail = {}) {
     const item = { ts: new Date().toISOString(), type, ...detail };
     diag.events.push(item);
-    if (diag.events.length > 150) diag.events.shift();
-    console.debug("[SANAD-RTC]", type, detail);
+    if (diag.events.length > 200) diag.events.shift();
   }
 
-  // 1) جلب ICE/TURN من الخادم وتخزينها عالمياً
+  function getActiveSanadId() {
+    const raw =
+      window.__SANAD_ACTIVE_ID__ ||
+      localStorage.getItem("sanad_active_code") ||
+      localStorage.getItem("sanadCode") ||
+      "";
+    return String(raw).replace(/\D/g, "");
+  }
+
+  // 1) منع تعديل رسائل الآخرين في الواجهة
+  function canEditMessage(msg, myId = getActiveSanadId()) {
+    if (!msg || !myId) return false;
+    const sender = String(msg.from || msg.senderId || "").replace(/\D/g, "");
+    return Boolean(sender && sender === myId);
+  }
+
+  function enforceEditPermissionsDom() {
+    const myId = getActiveSanadId();
+    if (!myId) return;
+    document.querySelectorAll("[data-msg-from], [data-sender-id]").forEach((el) => {
+      const sender = String(el.dataset.msgFrom || el.dataset.senderId || "").replace(/\D/g, "");
+      if (sender && sender !== myId) {
+        el.querySelectorAll('[data-action="edit"], .msg-edit-btn, .edit-message-btn').forEach((btn) => {
+          btn.remove();
+        });
+      }
+    });
+  }
+
+  // 2) منع الرسائل المكررة وإعادة الإرسال التلقائي
+  function createMessageId() {
+    if (window.crypto?.randomUUID) return "m_" + crypto.randomUUID();
+    return "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
+  }
+
+  async function sendMessageSafe(ws, payload, postHttpFn = null) {
+    const msg = { ...(payload || {}) };
+    const id = String(msg.id || createMessageId());
+    msg.id = id;
+
+    if (diag.inflightMsgIds.has(id) || diag.sentMsgIds.has(id)) {
+      logEvent("msg_dedup_blocked", { id });
+      return { ok: true, deduped: true, id };
+    }
+
+    diag.inflightMsgIds.add(id);
+    try {
+      let sent = false;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "new_message", message: msg }));
+        sent = true;
+      } else if (typeof postHttpFn === "function") {
+        const r = await postHttpFn(msg);
+        sent = Boolean(r && r.ok !== false);
+      } else {
+        const res = await fetch("/api/messages/send", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(msg)
+        });
+        sent = res.ok;
+      }
+
+      if (sent) {
+        diag.sentMsgIds.add(id);
+        setTimeout(() => diag.sentMsgIds.delete(id), 120_000);
+        logEvent("msg_sent_once", { id, to: msg.to });
+        return { ok: true, id };
+      }
+      return { ok: false, id, error: "send_failed" };
+    } catch (err) {
+      diag.lastError = err?.message || String(err);
+      return { ok: false, id, error: diag.lastError };
+    } finally {
+      diag.inflightMsgIds.delete(id);
+    }
+  }
+
+  // 3) إصلاح تعليق الشاشة والكيبورد على أندرويد
+  function unlockAndroidViewport() {
+    const root = document.documentElement;
+    const body = document.body;
+    if (root) {
+      root.style.overflow = "";
+      root.style.touchAction = "pan-y pinch-zoom";
+    }
+    if (body) {
+      body.style.overflow = "";
+      body.style.position = "";
+      body.style.touchAction = "pan-y pinch-zoom";
+    }
+    document.querySelectorAll(".modal-backdrop, .overlay-backdrop, [data-backdrop]").forEach((el) => {
+      const style = getComputedStyle(el);
+      const isHidden = style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0;
+      if (isHidden) el.style.pointerEvents = "none";
+    });
+  }
+
+  if (window.visualViewport) {
+    let vvTimer = null;
+    window.visualViewport.addEventListener("resize", () => {
+      clearTimeout(vvTimer);
+      vvTimer = setTimeout(unlockAndroidViewport, 120);
+    });
+  }
+  window.addEventListener("focusout", () => setTimeout(unlockAndroidViewport, 180));
+  window.addEventListener("pageshow", unlockAndroidViewport);
+
+  // 4) جلب ICE/TURN وتغليف RTCPeerConnection مع فصل الصوت عن الفيديو
   async function loadRtcConfig() {
     try {
       const res = await fetch("/api/rtc/config", { cache: "no-store" });
@@ -28,15 +136,27 @@
       if (Array.isArray(data?.iceServers) && data.iceServers.length) {
         diag.iceServersLoaded = data.iceServers;
         window.__SANAD_ICE_SERVERS__ = data.iceServers;
-        logEvent("rtc_config_loaded", { count: data.iceServers.length });
       }
     } catch (err) {
       diag.lastError = err?.message || String(err);
-      logEvent("rtc_config_error", { error: diag.lastError });
     }
   }
 
-  // 2) تغليف RTCPeerConnection لمراقبة ICE والفيديو وحفظ المرشحات المؤجلة
+  function ensureRemoteAudioElement(stream) {
+    let audioEl = document.querySelector("#remoteAudio, [data-role='remote-audio']");
+    if (!audioEl) {
+      audioEl = document.createElement("audio");
+      audioEl.id = "remoteAudio";
+      audioEl.autoplay = true;
+      audioEl.playsInline = true;
+      audioEl.style.display = "none";
+      document.body.appendChild(audioEl);
+    }
+    if (audioEl.srcObject !== stream) audioEl.srcObject = stream;
+    audioEl.muted = false;
+    audioEl.play?.().catch(() => {});
+  }
+
   const NativePC = window.RTCPeerConnection;
   if (NativePC && !NativePC.__sanadWrapped) {
     function SanadPeerConnection(config = {}) {
@@ -50,26 +170,15 @@
       const pc = new NativePC(mergedConfig);
       diag.pcs.add(pc);
 
-      pc.addEventListener("connectionstatechange", () => {
-        logEvent("pc_connection_state", { state: pc.connectionState });
-        if (pc.connectionState === "failed") {
-          diag.lastError = "webrtc_connection_failed";
-          updateCallBanner("فشل ربط الوسائط — تحقق من TURN أو الشبكة", "error");
-        }
-      });
-
-      pc.addEventListener("iceconnectionstatechange", () => {
-        logEvent("ice_state", { state: pc.iceConnectionState });
-      });
-
       pc.addEventListener("track", (ev) => {
-        const stream = ev.streams && ev.streams[0];
-        logEvent("remote_track", { kind: ev.track?.kind, hasStream: Boolean(stream) });
-        const remoteVideo =
-          document.querySelector("#remoteVideo, [data-role='remote-video'], video.remote");
-        if (remoteVideo && stream) {
+        const stream = ev.streams?.[0] || new MediaStream([ev.track]);
+        if (ev.track?.kind === "audio") {
+          ensureRemoteAudioElement(stream);
+        }
+        const remoteVideo = document.querySelector("#remoteVideo, [data-role='remote-video'], video.remote");
+        if (remoteVideo && ev.track?.kind === "video") {
           remoteVideo.playsInline = true;
-          remoteVideo.muted = false;
+          remoteVideo.muted = true;
           if (remoteVideo.srcObject !== stream) remoteVideo.srcObject = stream;
           remoteVideo.play?.().catch(() => {});
         }
@@ -83,7 +192,6 @@
     window.RTCPeerConnection = SanadPeerConnection;
   }
 
-  // 3) تحديث شريط حالة المكالمة دون إظهار "تعذر الوصول" عند نجاح الإرسال
   function updateCallBanner(text, level = "info") {
     const el = document.querySelector("#callStatus, [data-role='call-status'], .call-status-text");
     if (!el) return;
@@ -91,12 +199,19 @@
     el.dataset.level = level;
   }
 
-  // 4) معالج موحد لاستقبال إشارات المكالمة (يدعم candidate و ice)
+  async function flushBufferedIce(pc, callId) {
+    const list = diag.pendingIce.get(callId);
+    if (!list?.length) return;
+    diag.pendingIce.delete(callId);
+    for (const cand of list) {
+      try { await pc.addIceCandidate(new RTCIceCandidate(cand)); } catch (_) {}
+    }
+  }
+
   async function handleIncomingSignal(pc, signal) {
     if (!signal || !pc) return;
     const callId = String(signal.callId || "default");
     const action = signal.action;
-    logEvent("signal_in", { action, callId, from: signal.from });
 
     if (action === "offer" && signal.sdp) {
       await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
@@ -107,16 +222,13 @@
       updateCallBanner("تم الرد — جاري فتح الصوت/الفيديو", "ok");
     } else if ((action === "candidate" || action === "ice") && (signal.candidate || signal.ice)) {
       const cand = signal.candidate || signal.ice;
-      if (!pc.remoteDescription || !pc.remoteDescription.type) {
+      if (!pc.remoteDescription?.type) {
         const list = diag.pendingIce.get(callId) || [];
         list.push(cand);
         diag.pendingIce.set(callId, list);
-        logEvent("ice_buffered", { callId, count: list.length });
         return;
       }
-      await pc.addIceCandidate(new RTCIceCandidate(cand)).catch((e) => {
-        logEvent("ice_add_error", { error: e?.message || String(e) });
-      });
+      try { await pc.addIceCandidate(new RTCIceCandidate(cand)); } catch (_) {}
     } else if (action === "queued_push") {
       updateCallBanner("الطرف غير متصل حالياً — تم إرسال إشعار الرنين", "warn");
     } else if (action === "timeout" || action === "reject" || action === "end") {
@@ -124,21 +236,6 @@
     }
   }
 
-  async function flushBufferedIce(pc, callId) {
-    const list = diag.pendingIce.get(callId);
-    if (!list || !list.length) return;
-    diag.pendingIce.delete(callId);
-    for (const cand of list) {
-      try {
-        await pc.addIceCandidate(new RTCIceCandidate(cand));
-      } catch (e) {
-        logEvent("ice_flush_error", { error: e?.message || String(e) });
-      }
-    }
-    logEvent("ice_flushed", { callId, count: list.length });
-  }
-
-  // 5) إرسال آمن للإشارة: WebSocket أولاً ثم HTTP fallback فقط عند فشل النقل
   async function sendSignalSafe(ws, signal) {
     const payload = {
       ...signal,
@@ -148,11 +245,8 @@
     if (ws && ws.readyState === WebSocket.OPEN) {
       try {
         ws.send(JSON.stringify({ type: "call_signal", signal: payload }));
-        logEvent("signal_ws_sent", { action: payload.action, to: payload.to });
         return { ok: true, transport: "ws" };
-      } catch (e) {
-        logEvent("signal_ws_fail", { error: e?.message || String(e) });
-      }
+      } catch (_) {}
     }
     try {
       const res = await fetch("/api/calls/signal", {
@@ -162,7 +256,6 @@
       });
       if (!res.ok) throw new Error(`signal_http_${res.status}`);
       const data = await res.json();
-      logEvent("signal_http_sent", { action: payload.action, queued: Boolean(data?.queued) });
       return { ok: true, transport: "http", queued: Boolean(data?.queued) };
     } catch (err) {
       diag.lastError = err?.message || String(err);
@@ -171,27 +264,34 @@
     }
   }
 
-  // 6) واجهة فحص سريعة من Console أو زر التشخيص
+  // مراقبة تلقائية لـ DOM لتطبيق صلاحيات التعديل وفك تعليق أندرويد
+  const observer = new MutationObserver(() => {
+    enforceEditPermissionsDom();
+  });
+  if (document.body) {
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+
   window.SanadRtcDiag = {
+    canEditMessage,
+    enforceEditPermissionsDom,
+    unlockAndroidViewport,
+    sendMessageSafe,
     handleIncomingSignal,
     sendSignalSafe,
     report() {
-      const states = Array.from(diag.pcs).map((pc) => ({
-        connectionState: pc.connectionState,
-        iceConnectionState: pc.iceConnectionState,
-        signalingState: pc.signalingState
-      }));
       return {
         hasTurn: diag.iceServersLoaded.some((s) =>
           String(Array.isArray(s?.urls) ? s.urls.join(",") : s?.urls || "").includes("turn:")
         ),
         iceServersCount: diag.iceServersLoaded.length,
         lastError: diag.lastError,
-        peerConnections: states,
-        recentEvents: diag.events.slice(-25)
+        activePeerConnections: diag.pcs.size,
+        recentEvents: diag.events.slice(-30)
       };
     }
   };
 
+  unlockAndroidViewport();
   loadRtcConfig();
 })();

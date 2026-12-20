@@ -21,7 +21,7 @@ const MAX_NUMBERS = 10;
 const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 25 * 1024 * 1024);
 const MAX_WS_BYTES = 512 * 1024;
 const MAX_STORED_MESSAGES = Number(process.env.MAX_STORED_MESSAGES || 5000);
-const CALL_RING_TIMEOUT_MS = Number(process.env.CALL_RING_TIMEOUT_MS || 35_000);
+const CALL_RING_TIMEOUT_MS = Number(process.env.CALL_RING_TIMEOUT_MS || 45_000);
 const SUPPORT_LINE = "88885059";
 const LEGACY_SUPPORT_LINE = "88888888";
 const API_TOKEN = String(process.env.SANAD_ADMIN_TOKEN || "").trim();
@@ -44,6 +44,7 @@ const PUBLIC_DIR = PUBLIC_CANDIDATES.find(p => fs.existsSync(p)) || path.join(__
 
 const RADIO_DIR = path.join(PUBLIC_DIR, "radio");
 const RADIO_TRACKS_DIR = path.join(RADIO_DIR, "tracks");
+const CLIENT_RADIO_DIR = path.join(PUBLIC_DIR, "client");
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
@@ -85,8 +86,12 @@ const LAYOUT_SAFE_CONFIG = {
   composerAboveDock: true,
   hideDockOnKeyboard: true,
   hideDockInThreadAndProfile: true,
+  lockViewportOnComposer: true,
+  lockViewportOnRecording: true,
+  lockViewportOnDialpad: true,
+  preventBlurOnRecord: true,
   chatBackgroundPatterns: ["arabesque", "dots", "none"],
-  radioMode: "LIVE_BROADCAST_ONLY",
+  radioMode: "LIVE_BROADCAST_WITH_LOCAL_FALLBACK",
   contactSingleSource: true,
   aiPresentation: "cards_stream",
   preserveClientDataOnUpdate: true
@@ -96,7 +101,7 @@ const RADIO_LIVE_META = {
   sanad: {
     id: "sanad",
     name: "راديو سند — بث مباشر",
-    freq: "LIVE",
+    freq: "88.5 FM",
     cat: "بث مباشر",
     isLive: true,
     url: "/api/radio/stream/sanad"
@@ -104,12 +109,34 @@ const RADIO_LIVE_META = {
   quran: {
     id: "quran",
     name: "إذاعة القرآن الكريم",
-    freq: "LIVE",
+    freq: "90.0 FM",
     cat: "بث مباشر",
     isLive: true,
     url: "/api/radio/stream/quran"
   }
 };
+
+function parseJsonEnv(name, fallback) {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed ?? fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+const FEDERATION_SERVERS = parseJsonEnv("FEDERATION_SERVERS_JSON", [
+  { id: "primary", name: "خادم سند الرئيسي", role: "primary", region: "auto", active: true }
+]);
+
+const RECEIVER_ENDPOINTS = parseJsonEnv("RECEIVER_ENDPOINTS_JSON", []);
+
+const ICE_SERVERS = parseJsonEnv("ICE_SERVERS_JSON", [
+  { urls: "stun:stun.l.google.com:19302" },
+  { urls: "stun:stun1.l.google.com:19302" }
+]);
 
 const defaultStore = {
   users: {},
@@ -200,36 +227,54 @@ const reservedCodes = new Set();
 let issuanceLock = Promise.resolve();
 const startedAt = Date.now();
 
-function writeStoreAtomic() {
+function writeStoreAtomicAsync(done = null) {
   if (isPersisting) {
     pendingPersist = true;
+    if (done) done();
     return;
   }
   isPersisting = true;
-  try {
-    const tmp = `${STORE_FILE}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(store, null, 2), "utf8");
-    fs.renameSync(tmp, STORE_FILE);
-  } catch (err) {
-    console.error("Persist store error:", err?.message || err);
-  } finally {
-    isPersisting = false;
-    if (pendingPersist) {
-      pendingPersist = false;
-      setImmediate(writeStoreAtomic);
-    }
-  }
-}
+  store.updatedAt = Date.now();
+  const tmp = `${STORE_FILE}.${process.pid}.tmp`;
+  const payload = JSON.stringify(store, null, 2);
 
-function persistStore() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(writeStoreAtomic, 120);
+  fs.writeFile(tmp, payload, "utf8", (writeErr) => {
+    if (writeErr) {
+      console.error("Persist store write error:", writeErr?.message || writeErr);
+      isPersisting = false;
+      if (done) done();
+      return;
+    }
+    fs.rename(tmp, STORE_FILE, (renameErr) => {
+      if (renameErr) {
+        console.error("Persist store rename error:", renameErr?.message || renameErr);
+      }
+      isPersisting = false;
+      if (done) done();
+      if (pendingPersist) {
+        pendingPersist = false;
+        setImmediate(() => writeStoreAtomicAsync());
+      }
+    });
+  });
 }
 
 function flushStoreSync() {
   clearTimeout(saveTimer);
   pendingPersist = false;
-  writeStoreAtomic();
+  try {
+    store.updatedAt = Date.now();
+    const tmp = `${STORE_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(store, null, 2), "utf8");
+    fs.renameSync(tmp, STORE_FILE);
+  } catch (err) {
+    console.error("Flush store sync error:", err?.message || err);
+  }
+}
+
+function persistStore() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => writeStoreAtomicAsync(), 120);
 }
 
 function runExclusiveIssuance(fn) {
@@ -519,10 +564,39 @@ function buildVCard(contact) {
   ].filter(Boolean).join("\r\n");
 }
 
+function readPlaylistJson() {
+  const playlistPath = path.join(RADIO_DIR, "playlist.json");
+  if (!fs.existsSync(playlistPath)) return [];
+  try {
+    const raw = JSON.parse(fs.readFileSync(playlistPath, "utf8"));
+    if (Array.isArray(raw)) return raw;
+    if (Array.isArray(raw?.tracks)) return raw.tracks;
+    if (Array.isArray(raw?.items)) return raw.items;
+    return [];
+  } catch (_) {
+    return [];
+  }
+}
+
 function getLocalRadioTrackPaths() {
   const dirs = [RADIO_TRACKS_DIR, RADIO_DIR];
   const seen = new Set();
   const list = [];
+
+  for (const item of readPlaylistJson()) {
+    const rawFile = typeof item === "string" ? item : (item?.file || item?.url || item?.src || "");
+    const cleanName = path.basename(String(rawFile || "").split("?")[0]);
+    if (!cleanName || !/\.(mp3|ogg|aac|m4a|wav)$/i.test(cleanName)) continue;
+    for (const dir of dirs) {
+      const candidate = path.join(dir, cleanName);
+      if (fs.existsSync(candidate) && !seen.has(candidate)) {
+        seen.add(candidate);
+        list.push(candidate);
+        break;
+      }
+    }
+  }
+
   for (const dir of dirs) {
     if (!fs.existsSync(dir)) continue;
     let files = [];
@@ -544,10 +618,26 @@ function getLocalRadioTrackPaths() {
   return list;
 }
 
+function readRadioFrequencies() {
+  const freqPath = path.join(CLIENT_RADIO_DIR, "sanad-radio-frequencies.json");
+  if (!fs.existsSync(freqPath)) return [];
+  try {
+    const data = JSON.parse(fs.readFileSync(freqPath, "utf8"));
+    return Array.isArray(data) ? data : (Array.isArray(data?.frequencies) ? data.frequencies : []);
+  } catch (_) {
+    return [];
+  }
+}
+
 function isValidHttpUrl(raw) {
   try {
     const u = new URL(String(raw || "").trim());
-    return u.protocol === "http:" || u.protocol === "https:";
+    if (u.protocol !== "http:" && u.protocol !== "https:") return false;
+    const host = u.hostname.toLowerCase();
+    if (host === "localhost" || host === "127.0.0.1" || host === "::1" || host.startsWith("10.") || host.startsWith("192.168.")) {
+      return false;
+    }
+    return true;
   } catch (_) {
     return false;
   }
@@ -1104,7 +1194,7 @@ app.get("/health", (_req, res) => {
   res.json({
     ok: true,
     service: "SANAD Unified Server",
-    version: "9.3.0",
+    version: "9.4.0",
     uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     supportLine: SUPPORT_LINE,
     pushEnabled,
@@ -1118,7 +1208,8 @@ app.get("/health", (_req, res) => {
     profiles: Object.keys(store.users).length,
     tabs: TABS_CONFIG,
     settingsIndex: SETTINGS_INDEX,
-    layout: LAYOUT_SAFE_CONFIG
+    layout: LAYOUT_SAFE_CONFIG,
+    iceServers: ICE_SERVERS
   });
 });
 
@@ -1148,10 +1239,31 @@ app.get("/api/tabs/config", (_req, res) => {
     tabs: TABS_CONFIG,
     settingsIndex: SETTINGS_INDEX,
     layout: LAYOUT_SAFE_CONFIG,
+    iceServers: ICE_SERVERS,
     plans: PLANS,
     maxNumbers: MAX_NUMBERS,
     maxUploadBytes: MAX_UPLOAD_BYTES
   });
+});
+
+/* Federation & Receivers Bridge */
+app.get("/api/federation/servers", (_req, res) => {
+  res.json({
+    ok: true,
+    servers: FEDERATION_SERVERS,
+    receiversCount: RECEIVER_ENDPOINTS.length,
+    iceServers: ICE_SERVERS
+  });
+});
+
+app.get("/api/receivers/status", (_req, res) => {
+  const safeReceivers = (Array.isArray(RECEIVER_ENDPOINTS) ? RECEIVER_ENDPOINTS : []).map((r, idx) => ({
+    id: r?.id || `rx-${idx + 1}`,
+    name: r?.name || `Receiver ${idx + 1}`,
+    protocol: r?.protocol || "rtmp/hls/ws",
+    enabled: r?.enabled !== false
+  }));
+  res.json({ ok: true, receivers: safeReceivers });
 });
 
 /* Backup & Restore */
@@ -1800,57 +1912,78 @@ app.get("/api/radio/stations", (_req, res) => {
   const localTracks = getLocalRadioTrackPaths();
   res.json({
     ok: true,
-    mode: "LIVE_BROADCAST",
+    mode: "LIVE_BROADCAST_WITH_LOCAL_FALLBACK",
     status: "on_air",
     localTracksCount: localTracks.length,
     stations: Object.values(RADIO_LIVE_META)
   });
 });
 
+app.get("/api/radio/playlist", (_req, res) => {
+  const tracks = getLocalRadioTrackPaths().map((fullPath, idx) => ({
+    index: idx,
+    name: path.basename(fullPath),
+    url: `/radio/${path.basename(fullPath)}`
+  }));
+  res.json({ ok: true, count: tracks.length, tracks });
+});
+
+app.get("/api/radio/frequencies", (_req, res) => {
+  res.json({ ok: true, frequencies: readRadioFrequencies() });
+});
+
 app.get("/api/radio/status", (_req, res) => {
   const localTracks = getLocalRadioTrackPaths();
   res.json({
     ok: true,
-    mode: "LIVE_BROADCAST",
+    mode: "LIVE_BROADCAST_WITH_LOCAL_FALLBACK",
     localTracksCount: localTracks.length,
     hasQuranUpstream: isValidHttpUrl(process.env.RADIO_QURAN_URL),
-    hasSanadUpstream: isValidHttpUrl(process.env.RADIO_UPSTREAM_URL)
+    hasSanadUpstream: isValidHttpUrl(process.env.RADIO_UPSTREAM_URL),
+    federationCount: FEDERATION_SERVERS.length
   });
 });
 
-function pipeUpstreamWithRedirects(rawUrl, res, cleanupRef, redirectsLeft = 4) {
+function pipeUpstreamWithRedirects(rawUrl, res, cleanupRef, fallbackPump, redirectsLeft = 4) {
   if (!isValidHttpUrl(rawUrl) || redirectsLeft <= 0) {
+    if (typeof fallbackPump === "function") return fallbackPump();
     if (!res.headersSent) res.status(503).end();
     else if (!res.writableEnded) res.end();
     return;
   }
   const client = rawUrl.startsWith("https:") ? https : http;
   const req = client.get(rawUrl, {
-    headers: { "User-Agent": "SanadRadio/2.0", "Icy-MetaData": "0" }
+    headers: { "User-Agent": "SanadRadio/3.0", "Icy-MetaData": "0" }
   }, (upRes) => {
     cleanupRef.active = upRes;
     if ([301, 302, 303, 307, 308].includes(upRes.statusCode) && upRes.headers.location) {
       upRes.destroy();
       const nextUrl = new URL(upRes.headers.location, rawUrl).toString();
-      return pipeUpstreamWithRedirects(nextUrl, res, cleanupRef, redirectsLeft - 1);
+      return pipeUpstreamWithRedirects(nextUrl, res, cleanupRef, fallbackPump, redirectsLeft - 1);
     }
     if (upRes.statusCode && upRes.statusCode >= 400) {
       upRes.destroy();
+      if (typeof fallbackPump === "function") return fallbackPump();
       if (!res.headersSent) res.status(503).end();
       else if (!res.writableEnded) res.end();
       return;
     }
     upRes.pipe(res);
-    upRes.on("error", () => { if (!res.writableEnded) res.end(); });
+    upRes.on("error", () => {
+      if (typeof fallbackPump === "function") fallbackPump();
+      else if (!res.writableEnded) res.end();
+    });
   });
-  req.setTimeout(10000, () => {
+  req.setTimeout(8000, () => {
     try { req.destroy(); } catch (_) {}
-    if (!res.headersSent) res.status(504).end();
+    if (typeof fallbackPump === "function") fallbackPump();
+    else if (!res.headersSent) res.status(504).end();
     else if (!res.writableEnded) res.end();
   });
   cleanupRef.active = req;
   req.on("error", () => {
-    if (!res.headersSent) res.status(503).end();
+    if (typeof fallbackPump === "function") fallbackPump();
+    else if (!res.headersSent) res.status(503).end();
     else if (!res.writableEnded) res.end();
   });
 }
@@ -1896,26 +2029,36 @@ function handleRadioStream(stationKey, req, res) {
   req.on("aborted", cleanup);
   res.on("close", cleanup);
 
+  const pumpLocal = () => {
+    if (closed || res.writableEnded) return;
+    if (!broadcastSources.length) {
+      if (!res.headersSent) res.status(503).end();
+      else if (!res.writableEnded) res.end();
+      return;
+    }
+    const sourcePath = broadcastSources[idx % broadcastSources.length];
+    idx++;
+    const rs = fs.createReadStream(sourcePath, { highWaterMark: 32 * 1024 });
+    cleanupRef.active = rs;
+    rs.pipe(res, { end: false });
+    rs.on("end", () => { if (!closed && !res.writableEnded) setImmediate(pumpLocal); });
+    rs.on("error", () => { if (!closed && !res.writableEnded) setTimeout(pumpLocal, 500); });
+  };
+
   if (key === "sanad" && broadcastSources.length) {
-    const pumpLive = () => {
-      if (closed || res.writableEnded) return;
-      const sourcePath = broadcastSources[idx % broadcastSources.length];
-      idx++;
-      const rs = fs.createReadStream(sourcePath, { highWaterMark: 32 * 1024 });
-      cleanupRef.active = rs;
-      rs.pipe(res, { end: false });
-      rs.on("end", () => { if (!closed && !res.writableEnded) setImmediate(pumpLive); });
-      rs.on("error", () => { if (!closed && !res.writableEnded) setTimeout(pumpLive, 500); });
-    };
-    pumpLive();
+    pumpLocal();
     return;
   }
 
   const candidateUpstream = key === "quran"
-    ? (process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || "https://ice1.somafm.com/groovesalad-128-mp3")
-    : (process.env.RADIO_UPSTREAM_URL || "https://ice1.somafm.com/groovesalad-128-mp3");
+    ? (process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || "")
+    : (process.env.RADIO_UPSTREAM_URL || "");
 
-  pipeUpstreamWithRedirects(candidateUpstream, res, cleanupRef);
+  if (candidateUpstream && isValidHttpUrl(candidateUpstream)) {
+    pipeUpstreamWithRedirects(candidateUpstream, res, cleanupRef, pumpLocal);
+  } else {
+    pumpLocal();
+  }
 }
 
 app.all("/api/radio/stream", (req, res) => handleRadioStream("sanad", req, res));
@@ -2195,7 +2338,7 @@ wss.on("connection", (ws) => {
             const next = cur.filter(x => x !== sig);
             if (next.length) pendingCallSignals.set(to, next);
             else pendingCallSignals.delete(to);
-          }, 25000);
+          }, 30000);
           clearCallSession(callId);
           appendCallLog({ callId, from, to, direction: "outgoing", kind: callKind, status: "offline" });
           try {
@@ -2278,7 +2421,7 @@ const wsHeartbeat = setInterval(() => {
     client.isAlive = false;
     try { client.ping(); } catch (_) {}
   });
-}, 30000);
+}, 25000);
 wsHeartbeat.unref?.();
 
 const pruneTimer = setInterval(pruneExpiredMessages, 60000);

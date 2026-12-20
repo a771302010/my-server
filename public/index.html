@@ -616,7 +616,7 @@
         radio: { station: "sanad", sources: [PRIMARY_API + "/api/radio/stream/sanad", PRIMARY_API + "/api/radio/stream/quran", PRIMARY_API + "/radio/live.m3u8", PRIMARY_API + "/radio/stream.mp3", "https://ice1.somafm.com/groovesalad-128-mp3"], activeSrc: "", playing: false, status: "READY", startedAt: 0 }
       };
 
-      let ws = null, wsKeepAlive = null, pollTimer = null, signalPollTimer = null, reconnectDelay = 1000, toastTimer = null, notifHideTimer = null;
+      let ws = null, wsKeepAlive = null, pollTimer = null, signalPollTimer = null, reconnectTimer = null, reconnectDelay = 1000, toastTimer = null, notifHideTimer = null;
       let rec = null, recChunks = [], recTimer = null, callTick = null, speechRec = null;
       let recStream = null, recCancelFlag = false, recStopToPreview = false, previewAudio = null;
       let audioCtx = null, analyser = null, waveFrame = null;
@@ -819,13 +819,27 @@
         return norm;
       }
 
-      async function apiGet(path) { for (const b of API_BASES) { try { const r = await fetch(b + path, { signal: AbortSignal.timeout(4500) }); if (r.ok) return await r.json(); } catch (_) {} } return null; }
+      async function apiGet(path) {
+        for (const b of API_BASES) {
+          try {
+            const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+            const t = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
+            const r = await fetch(b + path, ctrl ? { signal: ctrl.signal } : undefined);
+            if (t) clearTimeout(t);
+            if (r.ok) return await r.json();
+          } catch (_) {}
+        }
+        return null;
+      }
       async function apiPost(p, body, queue = false) {
         const isCallApi = /\/api\/(call|calls|webrtc)/i.test(p);
         if (isCallApi) setCallDiag("جاري إرسال إشارة المكالمة للطرف الآخر...");
         for (const b of API_BASES) {
           try {
-            const r = await fetch(b + p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(5500) });
+            const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+            const t = ctrl ? setTimeout(() => ctrl.abort(), 5500) : null;
+            const r = await fetch(b + p, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), ...(ctrl ? { signal: ctrl.signal } : {}) });
+            if (t) clearTimeout(t);
             if (r.ok) { const json = await r.json().catch(() => ({ ok: true })); if (isCallApi) setCallDiag("تم إرسال الدعوة — بانتظار رد الطرف الآخر"); return json; }
             if (isCallApi) setCallDiag(`تعذر إرسال الدعوة (${r.status})`);
           } catch (_) {}
@@ -891,9 +905,12 @@
         if (sig.to && !isGroupOrRoomId(sig.to) && normPeer(sig.to) !== normPeer(S.myNum)) return;
         if (sig.action === "offer") showIncomingRing(sig);
         else if (sig.action === "answer" && sig.sdp && pc) {
-          stopRinging(); await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
-          S.call.statusText = "متصل الآن · مشفر"; setCallDiag("متصل الآن · مشفر E2EE");
-          clearInterval(callTick); callTick = setInterval(() => { S.call.sec++; updateCallTimers(); }, 1000); renderCallOverlay();
+          try {
+            stopRinging();
+            await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+            S.call.statusText = "متصل الآن · مشفر"; setCallDiag("متصل الآن · مشفر E2EE");
+            clearInterval(callTick); callTick = setInterval(() => { S.call.sec++; updateCallTimers(); }, 1000); renderCallOverlay();
+          } catch (_) {}
         } else if (sig.action === "ice" && sig.candidate && pc) { try { await pc.addIceCandidate(new RTCIceCandidate(sig.candidate)); } catch (_) {} }
         else if (sig.action === "end" || sig.action === "peer_offline") { stopRinging(); document.getElementById("incomingRing").classList.remove("active"); endCall(false); }
       }
@@ -907,8 +924,20 @@
       async function ensureEcdhKeys() { if (ecdhKeyPair || !window.crypto?.subtle) return ecdhKeyPair; try { ecdhKeyPair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveKey"]); } catch (_) {} return ecdhKeyPair; }
       async function exportPublicJwk() { const kp = await ensureEcdhKeys(); if (!kp) return null; try { return await crypto.subtle.exportKey("jwk", kp.publicKey); } catch (_) { return null; } }
       async function deriveAesKey(peer, peerJwk) { const kp = await ensureEcdhKeys(); if (!kp || !peerJwk || !window.crypto?.subtle) return null; try { const pub = await crypto.subtle.importKey("jwk", peerJwk, { name: "ECDH", namedCurve: "P-256" }, false, []); const aes = await crypto.subtle.deriveKey({ name: "ECDH", public: pub }, kp.privateKey, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]); peerSharedKeys.set(peer, aes); return aes; } catch (_) { return null; } }
-      async function encryptTextForPeer(peer, plainText) { const key = peerSharedKeys.get(peer); if (!key || !plainText || !window.crypto?.subtle) return null; try { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(plainText)); return { iv: Array.from(iv).map(b => b.toString(16).padStart(2, "0")).join(""), ct: btoa(String.fromCharCode(...new Uint8Array(ct))) }; } catch (_) { return null; } }
-      async function decryptCipherForPeer(peer, enc) { const key = peerSharedKeys.get(peer); if (!key || !enc?.iv || !enc?.ct || !window.crypto?.subtle) return null; try { const iv = new Uint8Array(enc.iv.match(/.{1,2}/g).map(h => parseInt(h, 16))); const bin = atob(enc.ct); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, buf)); } catch (_) { return null; } }
+      function bytesToBase64(bytes) {
+        const chunk = 0x8000;
+        let out = "";
+        for (let i = 0; i < bytes.length; i += chunk) out += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        return btoa(out);
+      }
+      function base64ToBytes(b64) {
+        const bin = atob(b64);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+      }
+      async function encryptTextForPeer(peer, plainText) { const key = peerSharedKeys.get(peer); if (!key || !plainText || !window.crypto?.subtle) return null; try { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(plainText)); return { iv: Array.from(iv).map(b => b.toString(16).padStart(2, "0")).join(""), ct: bytesToBase64(new Uint8Array(ct)) }; } catch (_) { return null; } }
+      async function decryptCipherForPeer(peer, enc) { const key = peerSharedKeys.get(peer); if (!key || !enc?.iv || !enc?.ct || !window.crypto?.subtle) return null; try { const iv = new Uint8Array(enc.iv.match(/.{1,2}/g).map(h => parseInt(h, 16))); const buf = base64ToBytes(enc.ct); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, buf)); } catch (_) { return null; } }
 
       function playTone(freq = 440, dur = 0.35, type = "sine") {
         if (!S.notif.sound) return;
@@ -926,7 +955,21 @@
         const sig = S.incomingOffer; if (!sig) return; stopRinging(); document.getElementById("incomingRing").classList.remove("active"); S.incomingOffer = null;
         const peer = normPeer(sig.from);
         S.call = { active: true, minimized: false, kind: sig.kind || "audio", scope: "personal", target: peer, statusText: "متصل الآن · مشفر", muted: false, speaker: true, sec: 0 };
-        if (pc && sig.sdp) { try { await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp)); const ans = await pc.createAnswer(); await pc.setLocalDescription(ans); await sendCallSignal({ action: "answer", from: normPeer(S.myNum), to: peer, sdp: ans }); } catch (_) {} }
+        try {
+          if (!pc) {
+            pc = new RTCPeerConnection({ iceServers: ICE }); remoteStream = new MediaStream();
+            localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: S.call.kind === "video" ? { facingMode: "user" } : false });
+            localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+            pc.onicecandidate = (ev) => { if (ev.candidate) sendCallSignal({ action: "ice", from: normPeer(S.myNum), to: peer, candidate: ev.candidate }); };
+            pc.ontrack = (ev) => { const remVid = document.getElementById("remVid"); if (remVid && ev.streams?.[0]) remVid.srcObject = ev.streams[0]; };
+          }
+          if (sig.sdp) {
+            await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+            const ans = await pc.createAnswer();
+            await pc.setLocalDescription(ans);
+            await sendCallSignal({ action: "answer", from: normPeer(S.myNum), to: peer, sdp: ans });
+          }
+        } catch (_) {}
         renderCallOverlay(); setCallDiag("متصل الآن · مشفر E2EE"); clearInterval(callTick); callTick = setInterval(() => { S.call.sec++; updateCallTimers(); }, 1000);
       }
       function rejectIncomingCall() { const sig = S.incomingOffer; stopRinging(); document.getElementById("incomingRing").classList.remove("active"); if (sig && !sig.simulated) sendCallSignal({ action: "end", from: normPeer(S.myNum), to: normPeer(sig.from) }); S.incomingOffer = null; }
@@ -940,6 +983,7 @@
           ? `<div class="video-stage-full"><video id="remVid" class="remote-main" autoplay playsinline></video><video id="locVid" class="local-pip" autoplay playsinline muted></video></div>`
           : `<div class="call-center"><div class="call-avatar-lg">${esc((contactName(S.call.target)[0]||"س"))}</div><div class="pill ok">${S.call.scope === "group" ? "مكالمة جماعية مشفرة" : "مكالمة مباشرة مشفرة E2EE"}</div><div class="muted ltr">${esc(S.call.target)}</div></div>`;
         const locVid = document.getElementById("locVid"); if (locVid && localStream) locVid.srcObject = localStream;
+        const remVid = document.getElementById("remVid"); if (remVid && remoteStream) remVid.srcObject = remoteStream;
       }
       async function startCall(kind, target, scope = S.callScope) {
         if (!S.myNum) { S.tab = "settings"; S.setBranch = "account"; scheduleRender(); return toast("فعّل حسابك أولاً"); }
@@ -953,11 +997,14 @@
         S.callLogs.unshift({ id: "c_" + Date.now(), peer, kind, scope: S.call.scope, time: nowTime() });
         save(); scheduleRender(); renderCallOverlay(); setCallDiag("جاري إرسال إشارة المكالمة للطرف الآخر..."); startRinging(false);
         try {
+          if (pc) { try { pc.close(); } catch (_) {} pc = null; }
+          localStream?.getTracks().forEach(t => t.stop());
           pc = new RTCPeerConnection({ iceServers: ICE }); remoteStream = new MediaStream();
           localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: kind === "video" ? { facingMode: "user" } : false });
           localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+          const locVid = document.getElementById("locVid"); if (locVid) locVid.srcObject = localStream;
           pc.onicecandidate = (ev) => { if (ev.candidate && !isGroup) sendCallSignal({ action: "ice", from: normPeer(S.myNum), to: peer, candidate: ev.candidate }); };
-          pc.ontrack = (ev) => { const remVid = document.getElementById("remVid"); if (remVid && ev.streams?.[0]) remVid.srcObject = ev.streams[0]; };
+          pc.ontrack = (ev) => { const remVid = document.getElementById("remVid"); if (ev.streams?.[0]) { remoteStream = ev.streams[0]; if (remVid) remVid.srcObject = remoteStream; } };
           if (!isGroup) {
             const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
             const sentOk = await sendCallSignal({ action: "offer", kind, scope: "personal", from: normPeer(S.myNum), to: peer, sdp: offer });
@@ -981,7 +1028,7 @@
       async function startRadioLive() {
         clearTimeout(radioRetryTimer); const a = document.getElementById("radioAudio");
         const stUrl = S.radio.station === "quran" ? `${PRIMARY_API}/api/radio/stream/quran` : `${PRIMARY_API}/api/radio/stream/sanad`;
-        const list = [stUrl, ...(S.radio.sources || [])]; let idx = 0; S.radio.status = "CONNECTING"; scheduleRender();
+        const list = Array.from(new Set([stUrl, ...(S.radio.sources || [])])); let idx = 0; S.radio.status = "CONNECTING"; scheduleRender();
         const tryNext = () => {
           if (idx >= list.length) { S.radio.playing = false; S.radio.startedAt = 0; S.radio.status = "OFFLINE"; scheduleRender(); radioRetryTimer = setTimeout(() => { if (!S.radio.playing) startRadioLive(); }, 12000); return; }
           const url = list[idx++]; S.radio.activeSrc = url; a.onerror = tryNext; a.pause(); a.src = url;
@@ -992,7 +1039,10 @@
       function stopRadioLive() { clearTimeout(radioRetryTimer); const a = document.getElementById("radioAudio"); a.pause(); a.removeAttribute("src"); a.load(); S.radio.playing = false; S.radio.startedAt = 0; S.radio.status = "STOPPED"; save(); scheduleRender(); }
 
       function initWs() {
-        clearInterval(wsKeepAlive); clearInterval(pollTimer); clearInterval(signalPollTimer);
+        clearInterval(wsKeepAlive); clearInterval(pollTimer); clearInterval(signalPollTimer); clearTimeout(reconnectTimer);
+        if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+          try { ws.close(); } catch (_) {}
+        }
         pollTimer = setInterval(() => { if (S.myNum) syncFromServer(); }, 12000);
         signalPollTimer = setInterval(() => { if (S.myNum) pollCallSignals(); }, 3500);
         try {
@@ -1005,7 +1055,7 @@
             wsKeepAlive = setInterval(() => sendWs({ type: "ping", from: normPeer(S.myNum) }), 22000);
             flushPendingQueue(); syncFromServer(); pollCallSignals();
           };
-          ws.onclose = () => { S.wsOn = false; clearInterval(wsKeepAlive); renderHdr(); setTimeout(initWs, reconnectDelay); reconnectDelay = Math.min(7000, reconnectDelay * 1.3); };
+          ws.onclose = () => { S.wsOn = false; clearInterval(wsKeepAlive); renderHdr(); reconnectTimer = setTimeout(initWs, reconnectDelay); reconnectDelay = Math.min(7000, reconnectDelay * 1.3); };
           ws.onmessage = async (ev) => {
             let p = null; try { p = JSON.parse(ev.data || "null"); } catch (_) { return; }
             if (!p || p.type === "pong") return;
@@ -1067,8 +1117,8 @@
         const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
         writeStr(0, "RIFF"); view.setUint32(4, 36 + samples * 2, true); writeStr(8, "WAVE"); writeStr(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, sr, true); view.setUint32(28, sr * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true); writeStr(36, "data"); view.setUint32(40, samples * 2, true);
         for (let i = 0; i < samples; i++) { const t = i / sr, env = Math.min(1, t * 8) * Math.min(1, (durationSec - t) * 6), freq = t < 0.7 ? 523.25 : (t < 1.4 ? 659.25 : 783.99); view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, Math.sin(2 * Math.PI * freq * t) * 0.35 * env)) * 32767, true); }
-        let bin = ""; const bytes = new Uint8Array(buf); for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-        return "data:audio/wav;base64," + btoa(bin);
+        const bytes = new Uint8Array(buf);
+        return "data:audio/wav;base64," + bytesToBase64(bytes);
       }
 
       function startWaveMeter(stream) {
@@ -1086,7 +1136,7 @@
         btn.classList.toggle("rec", !!S.recording); btn.classList.toggle("send-mode", !S.recording && hasText); btn.innerHTML = S.recording ? SVG_STOP : (hasText ? SVG_SEND : SVG_MIC);
       }
       function clearVoicePreview() { if (previewAudio) { previewAudio.pause(); previewAudio = null; } S.recPreviewPlaying = false; S.recPreviewUrl = ""; S.recPreviewDur = ""; syncComposerActionBtn(); }
-      function stopVoiceRecorder(mode = "send") { recCancelFlag = mode === "cancel"; recStopToPreview = mode === "preview"; clearInterval(recTimer); stopWaveMeter(); document.body.classList.remove("sanad-recording-active"); if (rec && rec.state !== "inactive") { try { rec.stop(); } catch (_) {} } else { S.recording = false; S.recPaused = false; syncComposerActionBtn(); } }
+      function stopVoiceRecorder(mode = "send") { recCancelFlag = mode === "cancel"; recStopToPreview = mode === "preview"; clearInterval(recTimer); stopWaveMeter(); document.body.classList.remove("sanad-recording-active"); if (rec && rec.state !== "inactive") { try { rec.stop(); } catch (_) {} } else { recStream?.getTracks().forEach(t => t.stop()); recStream = null; S.recording = false; S.recPaused = false; syncComposerActionBtn(); } }
       function togglePauseVoice() { if (!rec || !S.recording) return; if (rec.state === "recording" && rec.pause) { rec.pause(); S.recPaused = true; stopWaveMeter(); toast("تم إيقاف التسجيل مؤقتاً"); } else if (rec.state === "paused" && rec.resume) { rec.resume(); S.recPaused = false; if (recStream) startWaveMeter(recStream); toast("استمرار التسجيل"); } syncComposerActionBtn(); }
       async function startOrStopVoice() {
         if (S.recording) { stopVoiceRecorder("send"); return; } clearVoicePreview();
@@ -1103,7 +1153,7 @@
             fr.readAsDataURL(new Blob(recChunks, { type: rec.mimeType || "audio/webm" }));
           };
           rec.start();
-        } catch (_) { S.recording = false; S.recPaused = false; document.body.classList.remove("sanad-recording-active"); syncComposerActionBtn(); toast("الميكروفون غير متاح"); }
+        } catch (_) { recStream?.getTracks().forEach(t => t.stop()); recStream = null; S.recording = false; S.recPaused = false; document.body.classList.remove("sanad-recording-active"); syncComposerActionBtn(); toast("الميكروفون غير متاح"); }
       }
       async function sendRecordedPreview() { if (S.recording) { stopVoiceRecorder("send"); return; } if (!S.recPreviewUrl) return; const url = S.recPreviewUrl, dur = S.recPreviewDur || "0:01"; clearVoicePreview(); const up = await apiPost("/api/uploads", { kind: "audio", name: `voice_${Date.now()}.webm`, dataUrl: url, mimeType: "audio/webm" }); sendPayload({ kind: "audio", audioUrl: up?.url || url, audioDur: dur }); }
       function toggleVoicePreviewPlay() { if (!S.recPreviewUrl) return; if (previewAudio && S.recPreviewPlaying) { previewAudio.pause(); S.recPreviewPlaying = false; syncComposerActionBtn(); return; } previewAudio = new Audio(S.recPreviewUrl); previewAudio.onended = () => { S.recPreviewPlaying = false; syncComposerActionBtn(); }; previewAudio.play().then(() => { S.recPreviewPlaying = true; syncComposerActionBtn(); }).catch(() => {}); }
@@ -1376,7 +1426,7 @@
         else if (act === "restore-call") { S.call.minimized = false; renderCallOverlay(); }
         else if (act === "toggle-speaker") { S.call.speaker = !S.call.speaker; renderCallOverlay(); }
         else if (act === "toggle-call-video") { S.call.kind = S.call.kind === "video" ? "audio" : "video"; renderCallOverlay(); }
-        else if (act === "mute-call") { S.call.muted = !S.call.muted; localStream?.getAudioTracks().forEach(tr => { tr.enabled = !S.call.muted; }); renderCallOverlay(); }
+        else if (act === "mute-call") { S.call.muted = !S.call.muted; localStream?.getAudioTracks().forEach(track => { track.enabled = !S.call.muted; }); renderCallOverlay(); }
         else if (act === "flip-camera") toast("تبديل الكاميرا");
         else if (act === "add-contact") { const res = upsertContactSystematic({ name: document.getElementById("cName")?.value, role: document.getElementById("cRole")?.value, code: document.getElementById("cNum")?.value }); if (!res.ok) return toast("أدخل الاسم ورقماً صحيحاً (88XXXXXX)"); scheduleRender(); toast("تم حفظ جهة الاتصال: " + res.name); }
         else if (act === "toggle-voice") startOrStopVoice();
@@ -1444,13 +1494,14 @@
       document.getElementById("fileInp").onchange = (e) => {
         const f = e.target?.files?.[0]; if (!f || f.size > MAX_UPLOAD_BYTES) return toast("حجم الملف كبير");
         const kind = f.type.startsWith("image/") ? "image" : f.type.startsWith("video/") ? "video" : f.type.startsWith("audio/") ? "audio" : "file";
-        const fr = new FileReader(); fr.onload = async () => { const dataUrl = String(fr.result || ""); const up = await apiPost("/api/uploads", { kind, name: f.name, dataUrl, mimeType: f.type }); sendPayload({ kind, mediaName: f.name, mediaType: f.type, mediaUrl: up?.url || dataUrl, audioUrl: kind === "audio" ? (up?.url || dataUrl) : "" }); };
+        const fr = new FileReader(); fr.onload = async () => { const dataUrl = String(fr.result || ""); const up = await apiPost("/api/uploads", { kind, name: f.name, dataUrl, mimeType: f.type }); sendPayload({ kind, mediaName: f.name, mediaType: f.type, mediaUrl: up?.url || dataUrl, audioUrl: kind === "audio" ? (up?.url || dataUrl) : "" }); e.target.value = ""; };
         fr.readAsDataURL(f);
       };
       document.getElementById("folderInp").onchange = (e) => {
         const files = Array.from(e.target?.files || []); if (!files.length) return;
         const folderName = (files[0].webkitRelativePath || "folder").split("/")[0] || "folder";
         sendPayload({ kind: "folder", text: `📁 ${folderName} (${files.length})`, mediaName: folderName, folderEntries: files.map(f => f.webkitRelativePath || f.name) });
+        e.target.value = "";
       };
 
       function syncViewportKb() {

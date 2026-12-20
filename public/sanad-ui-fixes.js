@@ -1,3 +1,4 @@
+// File: public/sanad-ui-fixes.js
 (function attachSanadUiFixes() {
   'use strict';
   if (window.SanadUiFixes) return;
@@ -84,6 +85,13 @@
   let focusOutTimer = null;
   let rafViewportId = 0;
 
+  function digitsOnly(val) {
+    return String(val || '')
+      .replace(/[٠-٩]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1776))
+      .replace(/\D/g, '');
+  }
+
   function safeCssEscape(val) {
     const str = String(val ?? '');
     if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
@@ -99,9 +107,12 @@
     const height = vv ? vv.height : layoutHeight;
     const offsetTop = vv ? vv.offsetTop : 0;
     const kb = vv ? Math.max(0, Math.round(layoutHeight - vv.height - offsetTop)) : 0;
+    const kbPx = `${kb > 80 ? kb : 0}px`;
 
     document.documentElement.style.setProperty('--sanad-vh', `${height * 0.01}px`);
-    document.documentElement.style.setProperty('--sanad-kb', `${kb > 80 ? kb : 0}px`);
+    document.documentElement.style.setProperty('--sanad-kb', kbPx);
+    document.documentElement.style.setProperty('--sanad-app-height', `${Math.round(height)}px`);
+    document.documentElement.style.setProperty('--sanad-kb-offset', kbPx);
   }
 
   function scheduleViewportUpdate() {
@@ -126,12 +137,19 @@
   }
 
   function unlockBodyScroll() {
-    if (!isScrollLocked) return;
+    if (!isScrollLocked) {
+      document.body?.classList.remove('sanad-lock-scroll');
+      if (document.body?.style.top) document.body.style.top = '';
+      return;
+    }
     const y = savedScrollY;
     isScrollLocked = false;
     document.body.classList.remove('sanad-lock-scroll');
     document.body.style.top = '';
     requestAnimationFrame(() => window.scrollTo(0, y));
+    if (window.SanadRtcDiag?.unlockAndroidViewport) {
+      window.SanadRtcDiag.unlockAndroidViewport();
+    }
   }
 
   function isVoiceRecordTarget(target) {
@@ -160,17 +178,19 @@
 
   function getActiveSanadId() {
     try {
-      const s = globalThis.state;
-      if (s && (s.activeCode || s.sanadCode || s.myCode)) {
-        return String(s.activeCode || s.sanadCode || s.myCode).trim();
+      const s = globalThis.state || globalThis.S;
+      if (s && (s.activeCode || s.sanadCode || s.myCode || s.myNum)) {
+        return digitsOnly(s.activeCode || s.sanadCode || s.myCode || s.myNum);
       }
     } catch (_) {}
     try {
-      return String(
-        localStorage.getItem('sanad_active_code') ||
+      return digitsOnly(
+        window.__SANAD_ACTIVE_ID__ ||
+          localStorage.getItem('sanad_active_code') ||
           localStorage.getItem('sanadCode') ||
+          localStorage.getItem('sanad_active_number') ||
           ''
-      ).trim();
+      );
     } catch (_) {
       return '';
     }
@@ -211,6 +231,18 @@
   window.addEventListener('pointercancel', () => {
     if (isRecordingActive) setRecordingState(false);
   }, { passive: true });
+
+  window.addEventListener('pageshow', () => {
+    if (!isRecordingActive && !hasOpenCallSheet()) unlockBodyScroll();
+    scheduleViewportUpdate();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && !isRecordingActive && !hasOpenCallSheet()) {
+      unlockBodyScroll();
+      scheduleViewportUpdate();
+    }
+  });
 
   // تحديث أبعاد الإطار والكيبورد
   document.addEventListener('focusin', (ev) => {
@@ -260,13 +292,17 @@
     if (optimistic && el) el.remove();
 
     try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (actor) headers['x-sanad-id'] = actor;
+
       const resp = await fetch('/api/messages/delete', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           id: cleanId,
           messageId: cleanId,
           actor,
+          actorId: actor,
           from: actor,
           scope
         })

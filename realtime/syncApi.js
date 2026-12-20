@@ -6,8 +6,8 @@ function isGroupOrRoomId(raw) {
 
 function toAsciiDigits(value) {
   return String(value === undefined || value === null ? '' : value)
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+    .replace(/[٠-٩]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1776));
 }
 
 function cleanId(raw) {
@@ -100,8 +100,15 @@ function createFallbackStore() {
     editOrDeleteMessage(payload = {}) {
       const id = String(payload.messageId || payload.msgId || payload.id || '');
       const action = String(payload.action || payload.scope || '').trim();
+      const actor = cleanId(payload.actorId || payload.from || payload.senderId || '');
       const target = state.messages.find((m) => m && String(m.id) === id);
       if (!target) return null;
+
+      const sender = cleanId(target.from || target.senderId || '');
+      if (actor && sender && actor !== sender && (action === 'edit' || payload.text !== undefined || action === 'delete_both' || action === 'both' || action === 'delete')) {
+        return { error: 'forbidden', message: target };
+      }
+
       if (action === 'delete_both' || action === 'both' || action === 'delete') {
         target.deletedForAll = true;
         target.deletedAt = Date.now();
@@ -156,8 +163,7 @@ function createFallbackStore() {
   };
 }
 
-function loadSyncDb() {
-  const candidates = ['../storage/db', '../core/store'];
+function tryRequire(candidates) {
   for (const modPath of candidates) {
     try {
       const loaded = require(modPath);
@@ -172,11 +178,16 @@ function loadSyncDb() {
       }
     }
   }
-  return createFallbackStore();
+  return null;
+}
+
+function loadSyncDb() {
+  return tryRequire(['../storage/db', '../core/store']) || createFallbackStore();
 }
 
 const syncModule = loadSyncDb();
 const db = (syncModule && syncModule.db) || syncModule || createFallbackStore();
+const wsHubModule = tryRequire(['./wsHub', '../realtime/wsHub']);
 
 function clampLimit(raw, fallback = 200) {
   const n = Number(toAsciiDigits(raw));
@@ -185,16 +196,28 @@ function clampLimit(raw, fallback = 200) {
 }
 
 function notifyRealtime(payload, targets = null) {
+  const cleanTargets = Array.isArray(targets) ? targets.map(cleanId).filter(Boolean) : null;
   try {
     if (typeof syncModule.broadcast === 'function') {
-      syncModule.broadcast(payload, targets);
-    } else if (typeof db.broadcast === 'function') {
-      db.broadcast(payload, targets);
+      syncModule.broadcast(payload, cleanTargets);
+      return;
+    }
+    if (typeof db.broadcast === 'function') {
+      db.broadcast(payload, cleanTargets);
+      return;
+    }
+    if (wsHubModule) {
+      if (typeof wsHubModule.broadcastToTargets === 'function') {
+        wsHubModule.broadcastToTargets(payload, cleanTargets);
+      } else if (typeof wsHubModule.broadcast === 'function') {
+        wsHubModule.broadcast(payload, cleanTargets);
+      }
     }
   } catch (_) {}
 }
 
 function sendJson(res, statusCode, payload) {
+  if (!res || res.writableEnded) return;
   const isNoContent = statusCode === 204;
   const body = isNoContent ? '' : JSON.stringify(payload);
   res.writeHead(statusCode, {
@@ -381,8 +404,9 @@ async function handleSyncApi(req, res) {
         return true;
       }
 
+      const rawId = String(msg.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
       const normalizedMsg = Object.assign({}, msg, {
-        id: cleanId(msg.id) || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        id: rawId || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         clientMsgId: cleanId(msg.clientMsgId || msg.id) || undefined,
         from: fromId,
         to: toId || gid,
@@ -404,7 +428,7 @@ async function handleSyncApi(req, res) {
 
     if (req.method === 'POST' && pathname === '/api/sync/message/status') {
       const body = await readBody(req);
-      const msgId = cleanId(body && (body.msgId || body.id || body.messageId));
+      const msgId = String((body && (body.msgId || body.id || body.messageId)) || '').trim();
       const status = String((body && body.status) || '').trim();
       if (!msgId || !status) {
         sendJson(res, 400, { ok: false, error: 'msgId and status are required' });
@@ -420,16 +444,18 @@ async function handleSyncApi(req, res) {
     if (req.method === 'POST' && (pathname === '/api/sync/message/action' || pathname === '/api/messages/action')) {
       const body = await readBody(req);
       const safeBody = body && typeof body === 'object' ? Object.assign({}, body) : {};
-      if (safeBody.msgId) safeBody.msgId = cleanId(safeBody.msgId);
-      if (safeBody.id) safeBody.id = cleanId(safeBody.id);
-      if (safeBody.messageId) safeBody.messageId = cleanId(safeBody.messageId);
-
-      const targetId = safeBody.messageId || safeBody.msgId || safeBody.id || '';
+      const targetId = String(safeBody.messageId || safeBody.msgId || safeBody.id || '').trim();
       const action = String(safeBody.action || safeBody.scope || 'delete_both').trim();
+      safeBody.actorId = cleanId(safeBody.actorId || safeBody.from || safeBody.senderId || '');
 
       const updated = typeof db.editOrDeleteMessage === 'function'
         ? db.editOrDeleteMessage(safeBody)
         : (targetId ? { id: targetId, action } : null);
+
+      if (updated && updated.error === 'forbidden') {
+        sendJson(res, 403, { ok: false, error: 'Forbidden: cannot modify another user message' });
+        return true;
+      }
 
       if (targetId) {
         const state = (db && db.state) || {};

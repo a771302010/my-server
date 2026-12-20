@@ -1,33 +1,70 @@
 /* Service Worker — سَنَد / my-server */
-const CACHE_NAME = 'sanad-sw-v1';
+const CACHE_VERSION = 'sanad-sw-v2';
+const CACHE_NAME = CACHE_VERSION;
 const CORE_ASSETS = [
   '/',
-  '/index.html'
+  '/index.html',
+  '/sanad-rtc-fix.js'
 ];
+
+const BYPASS_PREFIXES = [
+  '/api/',
+  '/socket.io/',
+  '/ws',
+  '/rtc',
+  '/webrtc',
+  '/stream',
+  '/live'
+];
+
+function shouldBypassRequest(url, request) {
+  if (url.origin !== self.location.origin) return true;
+  if (request.headers.get('range')) return true;
+  if (BYPASS_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) return true;
+  if (/\.(mp4|webm|m3u8|mpd|aac|ogg|opus)(\?|$)/i.test(url.pathname + url.search)) {
+    return true;
+  }
+  return false;
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
+    caches
+      .open(CACHE_NAME)
+      .then((cache) =>
+        Promise.allSettled(
+          CORE_ASSETS.map((asset) =>
+            cache.add(asset).catch(() => null)
+          )
+        )
+      )
+      .then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME)
+            .map((key) => caches.delete(key))
+        )
       )
-    )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
+  const data = event.data;
+  if (!data || typeof data !== 'object') return;
+
+  if (data.type === 'SKIP_WAITING') {
     self.skipWaiting();
+  } else if (data.type === 'CLEAR_SANAD_CACHE') {
+    event.waitUntil(caches.delete(CACHE_NAME));
   }
 });
 
@@ -36,27 +73,28 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-
-  // لا تعترض طلبات الـ API أو البث المباشر أو الروابط الخارجية
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
-    return;
-  }
+  if (shouldBypassRequest(url, request)) return;
 
   // للصفحات والتنقل: شبكة أولاً مع الرجوع للكاش عند انقطاع الاتصال
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+          if (response && response.ok && response.type === 'basic') {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+          }
           return response;
         })
-        .catch(() => caches.match('/index.html'))
+        .catch(async () => {
+          const cachedPage = await caches.match(request);
+          return cachedPage || (await caches.match('/index.html')) || Response.error();
+        })
     );
     return;
   }
 
-  // للملفات الثابتة: كاش أولاً ثم تحديث من الشبكة
+  // للملفات الثابتة: كاش أولاً مع تحديث خلفي آمن من الشبكة
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)
@@ -67,9 +105,51 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => cached);
+        .catch(() => cached || Response.error());
 
       return cached || networkFetch;
+    })
+  );
+});
+
+self.addEventListener('push', (event) => {
+  if (!event.data) return;
+  let payload = {};
+  try {
+    payload = event.data.json();
+  } catch (_) {
+    payload = { title: 'سَنَد', body: event.data.text() };
+  }
+
+  const title = payload.title || 'سَنَد';
+  const options = {
+    body: payload.body || 'لديك إشعار جديد',
+    icon: payload.icon || '/index.html',
+    badge: payload.badge || '/index.html',
+    tag: payload.tag || 'sanad-alert',
+    renotify: true,
+    data: { url: payload.url || '/' }
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ('focus' in client) {
+          client.navigate(targetUrl).catch(() => null);
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return null;
     })
   );
 });

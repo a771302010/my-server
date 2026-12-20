@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_VERSION = 'v25.0.0';
+const CACHE_VERSION = 'v26.0.0';
 const CACHE_NAME = `sanad-ai-${CACHE_VERSION}-bg`;
 const FONT_CACHE_NAME = `sanad-fonts-${CACHE_VERSION}`;
 const NETWORK_TIMEOUT_MS = 4500;
@@ -32,6 +32,9 @@ const CORE_ASSETS = [
 
 const MEDIA_OR_STREAM_EXT_RE = /\.(mp3|m4a|mp4|aac|ogg|wav|webm|m3u|m3u8|ts)$/i;
 const MANIFEST_OR_ICON_RE = /(manifest[^/]*\.json|manifest\.webmanifest|icon\.svg|icons\/.+\.(svg|png))$/i;
+const STATIC_ASSET_EXT_RE = /\.(js|css|svg|png|jpg|jpeg|webp|gif|ico|json|webmanifest)$/i;
+
+let lastAnnouncedVersion = '';
 
 function sanitizeNotificationUrl(rawUrl) {
   if (typeof rawUrl !== 'string') return './';
@@ -70,7 +73,7 @@ function fetchWithTimeout(request, timeoutMs = NETWORK_TIMEOUT_MS) {
           headers: request.headers,
           mode: isNav ? 'same-origin' : request.mode,
           credentials: request.credentials || 'same-origin',
-          cache: isNav ? 'no-store' : 'no-cache',
+          cache: isNav ? 'no-cache' : 'default',
           redirect: request.redirect || 'follow',
           signal: controller.signal
         };
@@ -128,6 +131,19 @@ async function notifyClients(payload) {
       }
     }
   } catch (_) {}
+}
+
+async function notifyUpdateOnce() {
+  const marker = `${CACHE_VERSION}:${CACHE_NAME}`;
+  if (lastAnnouncedVersion === marker) return;
+  lastAnnouncedVersion = marker;
+  await notifyClients({
+    type: 'SANAD_SW_UPDATED',
+    version: CACHE_VERSION,
+    cacheName: CACHE_NAME,
+    preserveClientData: true,
+    fontStack: 'Cairo, IBM Plex Sans Arabic, Noto Sans Arabic'
+  });
 }
 
 function buildNotificationOptions(payload = {}) {
@@ -209,15 +225,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     cleanupOldCaches()
       .then(() => self.clients.claim())
-      .then(() =>
-        notifyClients({
-          type: 'SANAD_SW_UPDATED',
-          version: CACHE_VERSION,
-          cacheName: CACHE_NAME,
-          preserveClientData: true,
-          fontStack: 'Cairo, IBM Plex Sans Arabic, Noto Sans Arabic'
-        })
-      )
+      .then(() => notifyUpdateOnce())
   );
 });
 
@@ -387,8 +395,9 @@ self.addEventListener('fetch', (event) => {
 
   const isNavigation = req.mode === 'navigate';
   const isManifestOrIcon = MANIFEST_OR_ICON_RE.test(url.pathname);
+  const isStaticAsset = STATIC_ASSET_EXT_RE.test(url.pathname);
 
-  if (isManifestOrIcon) {
+  if (isManifestOrIcon || isStaticAsset) {
     event.respondWith(
       matchCachedAsset(req, url).then((cached) => {
         const networkRefresh = fetchWithTimeout(req, NETWORK_TIMEOUT_MS)
@@ -491,7 +500,10 @@ self.addEventListener('notificationclick', (event) => {
         if (!client) continue;
         if ('focus' in client) {
           await client.focus().catch(() => null);
-          if (safeUrl !== './' && 'navigate' in client && typeof client.navigate === 'function') {
+          const currentUrl = String(client.url || '');
+          const targetPathname = new URL(safeUrl, self.location.origin).pathname;
+          const alreadyOnPage = currentUrl.includes(targetPathname);
+          if (!alreadyOnPage && 'navigate' in client && typeof client.navigate === 'function') {
             return client.navigate(safeUrl).catch(() => client);
           }
           return client;
@@ -504,4 +516,3 @@ self.addEventListener('notificationclick', (event) => {
     })()
   );
 });
-

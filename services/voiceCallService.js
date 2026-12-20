@@ -54,6 +54,22 @@ function findVoiceCall(stateObj, callId) {
   return calls.find((c) => c && normalizeCallId(c.id) === targetId) || null;
 }
 
+function findActiveCallBetween(stateObj, callerCard, calleeCard) {
+  const calls = ensureCallsStore(stateObj);
+  const caller = normalizeCard(callerCard);
+  const callee = normalizeCard(calleeCard);
+  if (!caller || !callee) return null;
+  return (
+    calls.find(
+      (c) =>
+        c &&
+        !TERMINAL_STATUSES.has(c.status) &&
+        normalizeCard(c.callerCard) === caller &&
+        normalizeCard(c.calleeCard) === callee
+    ) || null
+  );
+}
+
 function startVoiceCall(
   stateObj,
   {
@@ -62,7 +78,9 @@ function startVoiceCall(
     calleeCard = '',
     calleeTarget = '',
     channel = 'web',
-    callType = 'voice'
+    callType = 'voice',
+    roomCode = '',
+    reuseActive = true
   } = {}
 ) {
   const cleanCaller = normalizeCard(callerCard);
@@ -93,16 +111,34 @@ function startVoiceCall(
       message: 'رقم البطاقة المطلوب يجب أن يكون من 8 أرقام ويبدأ بـ 88.'
     };
   }
+  if (cleanCallee && cleanCallee === cleanCaller) {
+    return {
+      ok: false,
+      code: 'SELF_CALL_NOT_ALLOWED',
+      message: 'لا يمكن إجراء مكالمة إلى نفس البطاقة.'
+    };
+  }
 
   const calls = ensureCallsStore(stateObj);
-  const normalizedType = normalizeCallType(callType);
   const validCalleeCard = isValidSanadCard(cleanCallee) ? cleanCallee : '';
+
+  if (reuseActive && validCalleeCard) {
+    const existing = findActiveCallBetween(stateObj, cleanCaller, validCalleeCard);
+    if (existing) {
+      return { ok: true, call: existing, reused: true };
+    }
+  }
+
+  const normalizedType = normalizeCallType(callType);
   const resolvedTarget =
     cleanTarget ||
     (validCalleeCard ? `بطاقة ${validCalleeCard}` : String(calleeCard || '').trim().slice(0, 120));
 
+  const nowIso = new Date().toISOString();
+  const callId = 'CALL-' + crypto.randomBytes(3).toString('hex').toUpperCase();
   const call = {
-    id: 'CALL-' + crypto.randomBytes(3).toString('hex').toUpperCase(),
+    id: callId,
+    roomCode: String(roomCode || callId).trim().slice(0, 64),
     callType: normalizedType,
     callerCard: cleanCaller,
     callerName: String(callerName || '').trim().slice(0, 100) || `بطاقة ${cleanCaller}`,
@@ -112,7 +148,8 @@ function startVoiceCall(
     status: 'ringing',
     durationSec: 0,
     durationFormatted: '00:00',
-    startedAt: new Date().toISOString(),
+    startedAt: nowIso,
+    updatedAt: nowIso,
     answeredAt: null,
     endedAt: null
   };
@@ -122,10 +159,10 @@ function startVoiceCall(
     calls.length = MAX_CALL_HISTORY;
   }
 
-  return { ok: true, call };
+  return { ok: true, call, reused: false };
 }
 
-function updateVoiceCallStatus(stateObj, { callId = '', status = '', durationSec = 0 } = {}) {
+function updateVoiceCallStatus(stateObj, { callId = '', status = '', durationSec = 0, actorCard = '' } = {}) {
   const targetId = normalizeCallId(callId);
   const nextStatus = String(status || '').trim().toLowerCase();
 
@@ -141,13 +178,23 @@ function updateVoiceCallStatus(stateObj, { callId = '', status = '', durationSec
     return { ok: false, code: 'CALL_NOT_FOUND', message: 'المكالمة غير موجودة.' };
   }
 
+  const cleanActor = normalizeCard(actorCard);
+  if (
+    cleanActor &&
+    cleanActor !== normalizeCard(call.callerCard) &&
+    cleanActor !== normalizeCard(call.calleeCard)
+  ) {
+    return { ok: false, code: 'FORBIDDEN_CALL_UPDATE', message: 'غير مصرح بتحديث حالة هذه المكالمة.' };
+  }
+
   if (TERMINAL_STATUSES.has(call.status) && !TERMINAL_STATUSES.has(nextStatus)) {
-    return { ok: true, call };
+    return { ok: true, call, ignoredTerminal: true };
   }
 
   const nowMs = Date.now();
   const nowIso = new Date(nowMs).toISOString();
   call.status = nextStatus;
+  call.updatedAt = nowIso;
 
   if (nextStatus === 'active' && !call.answeredAt) {
     call.answeredAt = nowIso;
@@ -196,6 +243,7 @@ module.exports = {
   formatDuration,
   ensureCallsStore,
   findVoiceCall,
+  findActiveCallBetween,
   startVoiceCall,
   updateVoiceCallStatus,
   listVoiceCallsForCard

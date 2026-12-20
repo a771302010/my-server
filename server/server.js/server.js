@@ -1,369 +1,1470 @@
-// SANAD Unified Backend Server (Express + WebSocket + Call Signaling Fallback + Radio Stream Proxy + Uploads)
-import http from "node:http";
-import fs from "node:fs";
-import path from "node:path";
-import { WebSocketServer } from "ws";
+"use strict";
+
+const path = require("path");
+const fs = require("fs");
+const http = require("http");
+const https = require("https");
+const crypto = require("crypto");
+const express = require("express");
+const cors = require("cors");
+const { WebSocketServer } = require("ws");
 
 const PORT = Number(process.env.PORT || 10000);
-const DATA_DIR = path.join(process.cwd(), "data");
-const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
+const MAX_NUMBERS = 10;
+const MAX_UPLOAD_BYTES = Number(process.env.MAX_UPLOAD_BYTES || 25 * 1024 * 1024);
+const MAX_WS_BYTES = 512 * 1024;
+const SUPPORT_LINE = "88885059";
+const LEGACY_SUPPORT_LINE = "88888888";
+const API_TOKEN = String(process.env.SANAD_ADMIN_TOKEN || "").trim();
+
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
+const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
 const STORE_FILE = path.join(DATA_DIR, "sanad-store.json");
 
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+const PUBLIC_CANDIDATES = [
+  path.join(__dirname, "src/public"),
+  path.join(__dirname, "public"),
+  path.join(__dirname, "../public")
+];
+const PUBLIC_DIR = PUBLIC_CANDIDATES.find(p => fs.existsSync(p)) || path.join(__dirname, "public");
 
-const defaultStore = {
-  contacts: [
-    { code: "88885059", name: "دعم سند المباشر", plan: "VIP", online: true }
-  ],
-  messages: [],
-  calls: [],
-  tickets: []
+const RADIO_DIR = path.join(PUBLIC_DIR, "radio");
+const RADIO_TRACKS_DIR = path.join(RADIO_DIR, "tracks");
+
+fs.mkdirSync(DATA_DIR, { recursive: true });
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+
+const PLANS = [
+  { id: "vip10", price: "$10", prefix: "8888", title: "VIP Sovereign", digits: 8 },
+  { id: "pro5",  price: "$5",  prefix: "8850", title: "Business Pro",  digits: 8 },
+  { id: "plus3", price: "$3",  prefix: "8830", title: "Verified Plus", digits: 8 },
+  { id: "lite2", price: "$2",  prefix: "8820", title: "Smart Line",    digits: 8 },
+  { id: "base1", price: "$1",  prefix: "8810", title: "Starter Line",  digits: 8 }
+];
+
+const TABS_CONFIG = [
+  { id: "chats",    label: "الدردشات",  order: 1, enabled: true },
+  { id: "contacts", label: "الجهات",    order: 2, enabled: true },
+  { id: "calls",    label: "المكالمات", order: 3, enabled: true },
+  { id: "radio",    label: "الراديو",   order: 4, enabled: true },
+  { id: "ai",       label: "سند AI",    order: 5, enabled: true },
+  { id: "settings", label: "الإعدادات", order: 6, enabled: true }
+];
+
+const SETTINGS_INDEX = [
+  { id: "account",       label: "حسابي",               meta: "الأرقام والتوثيق" },
+  { id: "cards",         label: "البطائق والاشتراكات", meta: "$1–$10" },
+  { id: "chats",         label: "رسائل المؤقت",         meta: "24h / 7d / 90d" },
+  { id: "privacy",       label: "الخصوصية والأمان",     meta: "PIN وE2EE" },
+  { id: "notifications", label: "الإشعارات",            meta: "صوت وتنبيه" },
+  { id: "storage",       label: "البيانات والتخزين",     meta: "مزامنة وتحديث" },
+  { id: "appearance",    label: "اللغات والمظهر",        meta: "17 لغة وخلفية" },
+  { id: "lowbw",         label: "النطاق المنخفض",      meta: "توفير البيانات" },
+  { id: "support",       label: "الدعم وسنترال سند",    meta: SUPPORT_LINE },
+  { id: "faq",           label: "دليل العميل والأسئلة", meta: "3" },
+  { id: "lab",           label: "مختبر الاختبار",        meta: "VN / CALL" }
+];
+
+const LAYOUT_SAFE_CONFIG = {
+  dockClearancePx: 96,
+  composerAboveDock: true,
+  hideDockOnKeyboard: true,
+  hideDockInThreadAndProfile: true,
+  chatBackgroundPatterns: ["arabesque", "dots", "none"],
+  radioMode: "LIVE_BROADCAST_ONLY",
+  contactSingleSource: true,
+  aiPresentation: "cards_stream"
 };
 
-let store = { ...defaultStore };
-try {
-  if (fs.existsSync(STORE_FILE)) {
-    const parsed = JSON.parse(fs.readFileSync(STORE_FILE, "utf8"));
-    store = { ...defaultStore, ...parsed };
+const RADIO_LIVE_META = {
+  sanad: {
+    id: "sanad",
+    name: "راديو سند — بث مباشر",
+    freq: "LIVE",
+    cat: "بث مباشر",
+    isLive: true,
+    url: "/api/radio/stream/sanad"
+  },
+  quran: {
+    id: "quran",
+    name: "إذاعة القرآن الكريم",
+    freq: "LIVE",
+    cat: "بث مباشر",
+    isLive: true,
+    url: "/api/radio/stream/quran"
   }
-} catch (_) {}
+};
 
-function persistStore() {
-  try {
-    fs.writeFileSync(STORE_FILE, JSON.stringify({
-      contacts: store.contacts.slice(-500),
-      messages: store.messages.slice(-2000),
-      calls: store.calls.slice(-500),
-      tickets: store.tickets.slice(-300)
-    }));
-  } catch (_) {}
+const defaultStore = {
+  users: {},
+  contacts: {
+    [SUPPORT_LINE]: {
+      code: SUPPORT_LINE,
+      name: "دعم سند المباشر",
+      role: "support",
+      plan: "VIP Sovereign",
+      planPrice: "Free",
+      savedInPhonebook: true,
+      updatedAt: new Date().toISOString()
+    }
+  },
+  cards: {},
+  messages: [],
+  offlineInbox: {},
+  supportTickets: [],
+  groups: [
+    { id: "grp-8801", name: "مجموعة سند الرئيسية", kind: "group", members: [SUPPORT_LINE] },
+    { id: "chn-8802", name: "قناة إعلانات سند الرسمية", kind: "channel", members: [SUPPORT_LINE] }
+  ],
+  rooms: [
+    { code: "ROOM-8801", name: "غرفة العمليات المغلقة 8801", host: SUPPORT_LINE, members: [SUPPORT_LINE] }
+  ],
+  calls: [],
+  stations: Object.values(RADIO_LIVE_META),
+  otps: {}
+};
+
+function cloneData(obj) {
+  return JSON.parse(JSON.stringify(obj));
 }
 
-const clientsBySanad = new Map(); // sanadId -> Set<ws>
-const pendingSignals = new Map(); // sanadId -> Array<signal>
+function loadStore() {
+  try {
+    if (!fs.existsSync(STORE_FILE)) {
+      const fresh = cloneData(defaultStore);
+      fs.writeFileSync(STORE_FILE, JSON.stringify(fresh, null, 2), "utf8");
+      return fresh;
+    }
+    const parsed = JSON.parse(fs.readFileSync(STORE_FILE, "utf8"));
+    const base = cloneData(defaultStore);
+    const mergedContacts = { ...base.contacts, ...(parsed?.contacts || {}) };
+    if (mergedContacts[LEGACY_SUPPORT_LINE] && !parsed?.contacts?.[SUPPORT_LINE]) {
+      mergedContacts[SUPPORT_LINE] = { ...mergedContacts[LEGACY_SUPPORT_LINE], code: SUPPORT_LINE };
+    }
+    return {
+      ...base,
+      ...(parsed && typeof parsed === "object" ? parsed : {}),
+      users: parsed?.users || {},
+      contacts: mergedContacts,
+      cards: parsed?.cards || {},
+      offlineInbox: parsed?.offlineInbox || {},
+      supportTickets: Array.isArray(parsed?.supportTickets) ? parsed.supportTickets : [],
+      messages: Array.isArray(parsed?.messages) ? parsed.messages : [],
+      groups: Array.isArray(parsed?.groups) && parsed.groups.length ? parsed.groups : base.groups,
+      rooms: Array.isArray(parsed?.rooms) && parsed.rooms.length ? parsed.rooms : base.rooms,
+      stations: Object.values(RADIO_LIVE_META),
+      otps: parsed?.otps || {}
+    };
+  } catch (err) {
+    console.error("Failed to load store, falling back to default:", err?.message || err);
+    return cloneData(defaultStore);
+  }
+}
 
-function pushSignal(to, signal) {
-  const target = String(to || "").trim();
-  if (!target) return false;
-  const sig = { ...signal, id: signal.id || `sig_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, ts: Date.now() };
-  const sockets = clientsBySanad.get(target);
-  let deliveredWs = false;
-  if (sockets && sockets.size) {
-    for (const sock of sockets) {
-      if (sock.readyState === 1) {
-        try { sock.send(JSON.stringify({ type: "call_signal", signal: sig })); deliveredWs = true; } catch (_) {}
+let store = loadStore();
+let saveTimer = null;
+let isPersisting = false;
+let pendingPersist = false;
+
+function writeStoreAtomic() {
+  if (isPersisting) {
+    pendingPersist = true;
+    return;
+  }
+  isPersisting = true;
+  try {
+    const tmp = `${STORE_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(store, null, 2), "utf8");
+    fs.renameSync(tmp, STORE_FILE);
+  } catch (err) {
+    console.error("Persist store error:", err?.message || err);
+  } finally {
+    isPersisting = false;
+    if (pendingPersist) {
+      pendingPersist = false;
+      setImmediate(writeStoreAtomic);
+    }
+  }
+}
+
+function persistStore() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(writeStoreAtomic, 120);
+}
+
+function flushStoreSync() {
+  clearTimeout(saveTimer);
+  pendingPersist = false;
+  writeStoreAtomic();
+}
+
+/* Simple in-memory rate limiter */
+const rateBuckets = new Map();
+function rateLimit({ windowMs = 60_000, max = 30, keyPrefix = "rl" } = {}) {
+  return (req, res, next) => {
+    const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown")
+      .split(",")[0]
+      .trim();
+    const key = `${keyPrefix}:${ip}`;
+    const now = Date.now();
+    let bucket = rateBuckets.get(key);
+    if (!bucket || now > bucket.resetAt) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      rateBuckets.set(key, bucket);
+    }
+    bucket.count++;
+    if (bucket.count > max) {
+      const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+      res.setHeader("Retry-After", String(retryAfter));
+      return res.status(429).json({ ok: false, error: "rate_limited", retryAfter });
+    }
+    next();
+  };
+}
+
+function requireAdminToken(req, res, next) {
+  if (!API_TOKEN) return next();
+  const provided = String(req.headers["x-sanad-token"] || req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
+  if (!provided || provided !== API_TOKEN) {
+    return res.status(401).json({ ok: false, error: "unauthorized" });
+  }
+  next();
+}
+
+function cleanDigits(val) {
+  return String(val || "")
+    .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 1632))
+    .replace(/\D/g, "");
+}
+
+function normalizePeerId(val) {
+  const s = String(val || "").trim();
+  if (!s) return "";
+  if (s.startsWith("grp-") || s.startsWith("chn-") || s.startsWith("ROOM-")) return s.slice(0, 32);
+  const d = cleanDigits(s);
+  if (!d) return "";
+  if (d === SUPPORT_LINE || d === LEGACY_SUPPORT_LINE) return SUPPORT_LINE;
+  if (d.length === 8 && d.startsWith("88")) return d;
+  return d.slice(0, 8);
+}
+
+function normalizePresence(val) {
+  return ["online", "stealth", "invisible"].includes(val) ? val : "online";
+}
+
+function normalizeThemeMode(val) {
+  return ["auto", "dark", "light"].includes(val) ? val : "auto";
+}
+
+function normalizeChatBgPattern(val) {
+  return ["arabesque", "dots", "none"].includes(val) ? val : "arabesque";
+}
+
+function safeFileName(name, fallbackExt = ".bin") {
+  const base = path.basename(String(name || "attachment")).replace(/[^a-zA-Z0-9._\-\u0600-\u06FF]/g, "_");
+  const rawExt = path.extname(base).toLowerCase();
+  const ext = /^[a-z0-9.]{1,10}$/.test(rawExt) ? rawExt : fallbackExt;
+  return `${Date.now()}_${crypto.randomBytes(4).toString("hex")}${ext}`;
+}
+
+function detectMime(fileName, kind, explicitMime) {
+  if (explicitMime && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(explicitMime)) return explicitMime;
+  const ext = path.extname(String(fileName || "")).toLowerCase();
+  const map = {
+    ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif",
+    ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".wav": "audio/wav", ".ogg": "audio/ogg", ".aac": "audio/aac", ".webm": "audio/webm",
+    ".mp4": "video/mp4", ".mov": "video/quicktime",
+    ".pdf": "application/pdf", ".vcf": "text/vcard; charset=utf-8",
+    ".txt": "text/plain; charset=utf-8", ".csv": "text/csv; charset=utf-8",
+    ".zip": "application/zip", ".json": "application/json"
+  };
+  if (map[ext]) return map[ext];
+  if (kind === "image") return "image/jpeg";
+  if (kind === "audio") return "audio/webm";
+  if (kind === "video") return "video/mp4";
+  if (kind === "folder") return "application/zip";
+  return "application/octet-stream";
+}
+
+function pruneExpiredMessages() {
+  const now = Date.now();
+  const before = store.messages.length;
+  store.messages = store.messages.filter(m => !m.expiresAt || Number(m.expiresAt) > now);
+  if (store.messages.length !== before) persistStore();
+
+  let otpChanged = false;
+  for (const [k, v] of Object.entries(store.otps || {})) {
+    if (!v || Number(v.expiresAt || 0) <= now) {
+      delete store.otps[k];
+      otpChanged = true;
+    }
+  }
+  if (otpChanged) persistStore();
+}
+
+function isCodeUsed(code) {
+  if (code === SUPPORT_LINE || code === LEGACY_SUPPORT_LINE) return true;
+  if (store.users[code]) return true;
+  for (const u of Object.values(store.users)) {
+    if (Array.isArray(u.numbers) && u.numbers.some(n => n.code === code)) return true;
+  }
+  for (const c of Object.values(store.cards)) {
+    if (c && c.sanadNumber === code) return true;
+  }
+  return false;
+}
+
+function buildTieredSuffix(planId) {
+  const plan = PLANS.find(p => p.id === planId) || PLANS[4];
+  const prefix2 = String(plan.prefix || "88").slice(0, 2);
+  const need = Math.max(1, (plan.digits || 8) - prefix2.length);
+  if (planId === "vip10") {
+    const vipPool = ["201020", "202026", "100088", "777788", "808088", "909088", "505088"];
+    return { prefix: prefix2, suffix: vipPool[crypto.randomInt(0, vipPool.length)].slice(0, need) };
+  }
+  const max = 10 ** need;
+  const min = 10 ** (need - 1);
+  return { prefix: prefix2, suffix: String(crypto.randomInt(min, max)) };
+}
+
+function generateUniqueNumber(planId) {
+  const plan = PLANS.find(p => p.id === planId) || PLANS[4];
+  let guard = 0;
+  while (guard < 400) {
+    const { prefix, suffix } = buildTieredSuffix(plan.id);
+    const code = `${prefix}${suffix}`.slice(0, 8);
+    if (/^88\d{6}$/.test(code) && !isCodeUsed(code)) return { code, plan };
+    guard++;
+  }
+  const fallback = `88${String(Date.now()).slice(-6)}`;
+  return { code: fallback, plan };
+}
+
+function syncContactEverywhere(rawContact, { attachToGroupId = "", attachToRoomCode = "" } = {}) {
+  const code = normalizePeerId(rawContact.code || rawContact.sanadCode);
+  if (!code) return null;
+
+  const prev = store.contacts[code] || {};
+  const contact = {
+    code,
+    name: String(rawContact.name || prev.name || code).trim().slice(0, 120),
+    email: String(rawContact.email ?? prev.email ?? "").trim().slice(0, 160),
+    phone: String(rawContact.phone ?? prev.phone ?? "").trim().slice(0, 40),
+    plan: String(rawContact.plan ?? prev.plan ?? "Sanad").slice(0, 60),
+    planPrice: String(rawContact.planPrice ?? prev.planPrice ?? "").slice(0, 20),
+    savedInPhonebook: rawContact.savedInPhonebook !== undefined ? Boolean(rawContact.savedInPhonebook) : true,
+    updatedAt: new Date().toISOString()
+  };
+  store.contacts[code] = contact;
+
+  if (attachToGroupId) {
+    const grp = store.groups.find(g => g.id === attachToGroupId);
+    if (grp && !grp.members.includes(code)) grp.members.push(code);
+  }
+  if (attachToRoomCode) {
+    const room = store.rooms.find(r => r.code === attachToRoomCode);
+    if (room) {
+      room.members = Array.isArray(room.members) ? room.members : [];
+      if (!room.members.includes(code)) room.members.push(code);
+    }
+  }
+
+  return contact;
+}
+
+function buildVCard(contact) {
+  const safeName = String(contact.name || contact.code).replace(/[\r\n;]/g, " ");
+  const lines = [
+    "BEGIN:VCARD",
+    "VERSION:3.0",
+    `FN:${safeName}`,
+    "ORG:Sanad Digital Network",
+    `TEL;TYPE=CELL,VOICE:${contact.code}`,
+    contact.email ? `EMAIL;TYPE=INTERNET:${contact.email}` : "",
+    `NOTE:Sanad ID ${contact.code} (${contact.plan || "Sanad"})`,
+    "END:VCARD"
+  ].filter(Boolean);
+  return lines.join("\r\n");
+}
+
+function getLocalRadioTrackPaths() {
+  const dirs = [RADIO_TRACKS_DIR, RADIO_DIR];
+  const seen = new Set();
+  const list = [];
+  for (const dir of dirs) {
+    if (!fs.existsSync(dir)) continue;
+    let files = [];
+    try {
+      files = fs.readdirSync(dir)
+        .filter(f => /\.(mp3|ogg|aac|m4a|wav)$/i.test(f))
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    } catch (_) {
+      continue;
+    }
+    for (const f of files) {
+      const full = path.join(dir, f);
+      if (!seen.has(full)) {
+        seen.add(full);
+        list.push(full);
       }
     }
   }
-  const queue = pendingSignals.get(target) || [];
-  queue.push(sig);
-  pendingSignals.set(target, queue.slice(-40));
-  return deliveredWs;
+  return list;
 }
 
-function broadcastPresence(sanadId, presence) {
-  const payload = JSON.stringify({ type: "presence_update", sanadId, presence });
-  for (const sockets of clientsBySanad.values()) {
-    for (const sock of sockets) {
-      if (sock.readyState === 1) { try { sock.send(payload); } catch (_) {} }
-    }
+function isValidHttpUrl(raw) {
+  try {
+    const u = new URL(String(raw || "").trim());
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch (_) {
+    return false;
   }
 }
 
-function setCors(res) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
+async function trySendEmailBestEffort({ to, subject, text }) {
+  const email = String(to || "").trim();
+  if (!email.includes("@")) return { sent: false, reason: "no_email" };
+  const apiKey = process.env.RESEND_API_KEY;
+  const from = process.env.MAIL_FROM || "Sanad <no-reply@sanad.local>";
+  if (!apiKey || typeof fetch !== "function") {
+    return { sent: false, reason: "mail_provider_not_configured" };
+  }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const resp = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [email], subject, text }),
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    if (!resp.ok) return { sent: false, reason: `provider_status_${resp.status}` };
+    return { sent: true };
+  } catch (_) {
+    return { sent: false, reason: "mail_delivery_skipped" };
+  }
 }
 
-function readJson(req) {
-  return new Promise((resolve) => {
-    let body = "";
-    req.on("data", (chunk) => { body += chunk; if (body.length > 55 * 1024 * 1024) req.destroy(); });
-    req.on("end", () => { try { resolve(JSON.parse(body || "{}")); } catch (_) { resolve({}); } });
-    req.on("error", () => resolve({}));
+function parseMultipartSingleFile(req) {
+  return new Promise((resolve, reject) => {
+    const ct = String(req.headers["content-type"] || "");
+    const m = ct.match(/boundary=(?:"([^"]+)"|([^;]+))/i);
+    if (!m) return reject(new Error("invalid_multipart_boundary"));
+    const boundary = Buffer.from(`--${m[1] || m[2]}`);
+    const chunks = [];
+    let total = 0;
+
+    req.on("data", (chunk) => {
+      total += chunk.length;
+      if (total > MAX_UPLOAD_BYTES + 1024 * 1024) {
+        req.destroy();
+        return reject(new Error("file_too_large"));
+      }
+      chunks.push(chunk);
+    });
+    req.on("error", reject);
+    req.on("end", () => {
+      const buf = Buffer.concat(chunks);
+      const fields = {};
+      let file = null;
+      let pos = buf.indexOf(boundary);
+      while (pos !== -1) {
+        const start = pos + boundary.length;
+        if (buf.slice(start, start + 2).equals(Buffer.from("--"))) break;
+        const headerEnd = buf.indexOf(Buffer.from("\r\n\r\n"), start);
+        if (headerEnd === -1) break;
+        const rawHeaders = buf.slice(start, headerEnd).toString("utf8");
+        const bodyStart = headerEnd + 4;
+        const nextBoundary = buf.indexOf(boundary, bodyStart);
+        if (nextBoundary === -1) break;
+        let partBody = buf.slice(bodyStart, nextBoundary);
+        if (partBody.slice(-2).equals(Buffer.from("\r\n"))) partBody = partBody.slice(0, -2);
+
+        const nameMatch = rawHeaders.match(/name="([^"]+)"/i);
+        const fileMatch = rawHeaders.match(/filename="([^"]*)"/i);
+        const typeMatch = rawHeaders.match(/Content-Type:\s*([^\r\n]+)/i);
+        const fieldName = nameMatch ? nameMatch[1] : "";
+
+        if (fileMatch && fileMatch[1]) {
+          file = {
+            fieldName,
+            fileName: fileMatch[1],
+            mimeType: typeMatch ? typeMatch[1].trim() : "",
+            buffer: partBody
+          };
+        } else if (fieldName) {
+          fields[fieldName] = partBody.toString("utf8");
+        }
+        pos = nextBoundary;
+      }
+      resolve({ fields, file });
+    });
   });
 }
 
-const RADIO_STREAMS = {
-  sanad: [
-    process.env.SANAD_RADIO_URL || "https://stream.zeno.fm/0r0xa792kwzuv",
-    "https://ice1.somafm.com/groovesalad-128-mp3"
-  ],
-  quran: [
-    process.env.QURAN_RADIO_URL || "https://backup.qurankareem.info:8443/stream",
-    "https://n0e.radiojar.com/8s5u5tpdtwzuv"
-  ]
-};
+const app = express();
+app.disable("x-powered-by");
 
-function proxyAudioStream(station, res) {
-  const list = RADIO_STREAMS[station] || RADIO_STREAMS.sanad;
-  let idx = 0;
-  const attempt = () => {
-    if (idx >= list.length) {
-      res.writeHead(503, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ ok: false, error: "radio_unavailable" }));
-      return;
-    }
-    const url = list[idx++];
-    const client = url.startsWith("https") ? require("node:https") : http;
-    const req = client.get(url, (upstream) => {
-      if (upstream.statusCode >= 300 && upstream.statusCode < 400 && upstream.headers.location) {
-        upstream.resume();
-        return attempt();
-      }
-      if (upstream.statusCode !== 200) {
-        upstream.resume();
-        return attempt();
-      }
-      res.writeHead(200, {
-        "Content-Type": upstream.headers["content-type"] || "audio/mpeg",
-        "Cache-Control": "no-cache",
-        "Connection": "keep-alive"
-      });
-      upstream.pipe(res);
-      res.on("close", () => upstream.destroy());
-    });
-    req.on("error", attempt);
-    req.setTimeout(5000, () => { req.destroy(); attempt(); });
-  };
-  attempt();
-}
+const allowedOrigins = String(process.env.ALLOWED_ORIGINS || "")
+  .split(",")
+  .map(s => s.trim())
+  .filter(Boolean);
 
-const server = http.createServer(async (req, res) => {
-  setCors(res);
-  if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
+app.use(cors({
+  origin: allowedOrigins.length
+    ? (origin, cb) => (!origin || allowedOrigins.includes(origin) ? cb(null, true) : cb(new Error("cors_blocked")))
+    : true
+}));
+app.use(express.json({ limit: "35mb" }));
 
-  const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
-  const p = url.pathname;
-
-  if (p === "/health") {
-    res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ ok: true, service: "SANAD", wsClients: clientsBySanad.size, ts: Date.now() }));
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  if (req.path === "/sw.js" || req.path === "/index.html") {
+    res.setHeader("Cache-Control", "no-store, must-revalidate");
   }
-
-  if (p === "/api/radio/stream/sanad") return proxyAudioStream("sanad", res);
-  if (p === "/api/radio/stream/quran") return proxyAudioStream("quran", res);
-
-  if (p === "/api/contacts/directory" && req.method === "GET") {
-    const onlineSet = new Set(clientsBySanad.keys());
-    const contacts = store.contacts.map((c) => ({ ...c, online: onlineSet.has(c.code) || !!c.online }));
-    res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ ok: true, contacts }));
-  }
-
-  if (p === "/api/contacts/upsert" && req.method === "POST") {
-    const body = await readJson(req);
-    const code = String(body.sanadCode || "").trim();
-    if (code) {
-      const idx = store.contacts.findIndex((c) => c.code === code);
-      const entry = { code, name: String(body.name || code).trim(), plan: String(body.plan || "SANAD"), online: clientsBySanad.has(code) };
-      if (idx >= 0) store.contacts[idx] = { ...store.contacts[idx], ...entry };
-      else store.contacts.push(entry);
-      persistStore();
-    }
-    res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ ok: true }));
-  }
-
-  if (p === "/api/messages/sync" && req.method === "GET") {
-    const sanadId = String(url.searchParams.get("sanadId") || "").trim();
-    const since = Number(url.searchParams.get("since") || 0);
-    const messages = store.messages.filter((m) => {
-      if (since && Number(m.ts || 0) <= since) return false;
-      if (!sanadId) return false;
-      return m.from === sanadId || m.to === sanadId || (Array.isArray(m.members) && m.members.includes(sanadId));
-    });
-    res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ ok: true, messages }));
-  }
-
-  if (p === "/api/messages/send" && req.method === "POST") {
-    const msg = await readJson(req);
-    if (msg?.id) {
-      msg.ts = Number(msg.ts || Date.now());
-      const idx = store.messages.findIndex((x) => x.id === msg.id);
-      if (idx >= 0) store.messages[idx] = { ...store.messages[idx], ...msg };
-      else store.messages.push(msg);
-      persistStore();
-
-      const targets = Array.isArray(msg.members) && msg.members.length ? msg.members : [msg.to];
-      let delivered = false;
-      for (const t of targets) {
-        const sockets = clientsBySanad.get(String(t || ""));
-        if (sockets && sockets.size) {
-          for (const s of sockets) {
-            if (s.readyState === 1) { try { s.send(JSON.stringify({ type: "new_message", message: msg })); delivered = true; } catch (_) {} }
-          }
-        }
-      }
-      res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ ok: true, delivered }));
-    }
-    res.writeHead(400, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ ok: false }));
-  }
-
-  if (p === "/api/messages/edit" && req.method === "POST") {
-    const body = await readJson(req);
-    const m = store.messages.find((x) => x.id === body.id);
-    if (m) { m.text = String(body.text || m.text); m.edited = true; persistStore(); }
-    res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ ok: true }));
-  }
-
-  if (p === "/api/messages/delete" && req.method === "POST") {
-    const body = await readJson(req);
-    const m = store.messages.find((x) => x.id === body.id);
-    if (m && body.scope === "both") { m.deletedForBoth = true; persistStore(); }
-    res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ ok: true }));
-  }
-
-  if (p === "/api/calls/signal" && req.method === "POST") {
-    const sig = await readJson(req);
-    const deliveredWs = pushSignal(sig.to, sig);
-    res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ ok: true, deliveredWs }));
-  }
-
-  if (p === "/api/calls/signals" && req.method === "GET") {
-    const sanadId = String(url.searchParams.get("sanadId") || "").trim();
-    const signals = pendingSignals.get(sanadId) || [];
-    pendingSignals.delete(sanadId);
-    res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ ok: true, signals }));
-  }
-
-  if (p === "/api/calls/log" && req.method === "POST") {
-    const body = await readJson(req);
-    store.calls.unshift({ id: "c_" + Date.now(), ...body, ts: Date.now() });
-    persistStore();
-    res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ ok: true }));
-  }
-
-  if (p === "/api/calls" && req.method === "GET") {
-    res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ ok: true, calls: store.calls.slice(0, 100) }));
-  }
-
-  if (p === "/api/uploads" && req.method === "POST") {
-    const body = await readJson(req);
-    const safeName = `${Date.now()}_${String(body.name || "file").replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-    const dataUrl = String(body.dataUrl || "");
-    const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
-    if (match) {
-      fs.writeFileSync(path.join(UPLOAD_DIR, safeName), Buffer.from(match[2], "base64"));
-      res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ ok: true, url: `/uploads/${safeName}` }));
-    }
-    res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ ok: true, url: "" }));
-  }
-
-  if (p.startsWith("/uploads/")) {
-    const filePath = path.join(UPLOAD_DIR, path.basename(p));
-    if (fs.existsSync(filePath)) {
-      res.writeHead(200);
-      return fs.createReadStream(filePath).pipe(res);
-    }
-  }
-
-  if (p === "/api/support/ticket" && req.method === "POST") {
-    const body = await readJson(req);
-    store.tickets.unshift({ ...body, ts: Date.now() });
-    persistStore();
-    res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ ok: true }));
-  }
-
-  if (p === "/api/ai/chat" && req.method === "POST") {
-    const body = await readJson(req);
-    res.writeHead(200, { "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ ok: true, reply: `SANAD AI: تم استلام طلبك (${String(body.prompt || "").slice(0, 120)}).` }));
-  }
-
-  // Serve index.html if present
-  const indexPath = path.join(process.cwd(), "public", "index.html");
-  if (fs.existsSync(indexPath) && (p === "/" || p === "/index.html")) {
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-    return fs.createReadStream(indexPath).pipe(res);
-  }
-
-  res.writeHead(404, { "Content-Type": "application/json" });
-  res.end(JSON.stringify({ ok: false, error: "not_found" }));
+  next();
 });
 
-const wss = new WebSocketServer({ server, path: "/ws" });
+if (fs.existsSync(PUBLIC_DIR)) {
+  app.use(express.static(PUBLIC_DIR, { maxAge: "1h", etag: true }));
+}
 
-wss.on("connection", (ws) => {
-  let registeredId = "";
-  ws.on("message", (raw) => {
-    let msg = null;
-    try { msg = JSON.parse(String(raw || "{}")); } catch (_) { return; }
-    if (!msg || !msg.type) return;
+app.use("/uploads", express.static(UPLOADS_DIR, {
+  maxAge: "7d",
+  etag: true,
+  setHeaders(res, filePath) {
+    const ext = path.extname(filePath).toLowerCase();
+    if (![".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp3", ".m4a", ".wav", ".ogg", ".aac", ".webm", ".mp4", ".pdf", ".vcf"].includes(ext)) {
+      res.setHeader("Content-Disposition", `attachment; filename="${path.basename(filePath)}"`);
+    }
+  }
+}));
 
-    if (msg.type === "ping") {
-      try { ws.send(JSON.stringify({ type: "pong", ts: Date.now() })); } catch (_) {}
-      return;
+const onlineClients = new Map();
+const pendingCallSignals = new Map();
+
+function isPeerOnline(peerId) {
+  const norm = normalizePeerId(peerId);
+  const set = onlineClients.get(norm);
+  return Boolean(set && set.size);
+}
+
+function getClientPresence(sanadId) {
+  const norm = normalizePeerId(sanadId);
+  const set = onlineClients.get(norm);
+  if (!set || !set.size) return "invisible";
+  return normalizePresence(set.values().next().value?.presence);
+}
+
+function broadcast(payload, targetIds = null, { skipInvisible = false } = {}) {
+  const raw = JSON.stringify(payload);
+  const targets = targetIds && targetIds.length
+    ? [...new Set(targetIds.map(id => normalizePeerId(id)).filter(Boolean))]
+    : Array.from(onlineClients.keys());
+
+  let deliveredCount = 0;
+  for (const id of targets) {
+    const set = onlineClients.get(id);
+    if (!set) continue;
+    for (const entry of set) {
+      if (skipInvisible && entry.presence === "invisible") continue;
+      if (entry.ws.readyState === 1) {
+        try { entry.ws.send(raw); deliveredCount++; } catch (_) {}
+      }
+    }
+  }
+  return deliveredCount;
+}
+
+function queueOfflineMessage(targetId, msg) {
+  const norm = normalizePeerId(targetId);
+  if (!norm || norm.startsWith("grp-") || norm.startsWith("chn-") || norm.startsWith("ROOM-")) return;
+  if (!Array.isArray(store.offlineInbox[norm])) store.offlineInbox[norm] = [];
+  if (!store.offlineInbox[norm].some(m => m.id === msg.id)) {
+    store.offlineInbox[norm].push(msg);
+    store.offlineInbox[norm] = store.offlineInbox[norm].slice(-150);
+    persistStore();
+  }
+}
+
+function storeAndDeliverMessage(rawBody, senderWs = null) {
+  pruneExpiredMessages();
+  const body = rawBody || {};
+  const msgId = String(body.id || "m_" + crypto.randomUUID());
+  const existing = store.messages.find(m => m.id === msgId);
+  if (existing) return { message: existing, deduped: true, delivered: true };
+
+  const from = normalizePeerId(body.from || body.senderId || "");
+  const to = normalizePeerId(body.to || body.toNumber || body.threadId || "");
+  const threadId = normalizePeerId(body.threadId || to || from);
+  const ttlSec = Math.max(0, Math.min(Number(body.ttlSec || 0), 90 * 24 * 3600));
+  const ts = Number(body.ts || Date.now());
+
+  const senderContact = store.contacts[from];
+  const msg = {
+    id: msgId,
+    threadId,
+    from,
+    fromName: senderContact?.name || from,
+    to,
+    kind: String(body.kind || (body.audioUrl ? "audio" : body.mediaUrl ? "media" : "text")),
+    text: String(body.text || "").slice(0, 8000),
+    enc: body.enc && typeof body.enc === "object" ? body.enc : null,
+    encrypted: Boolean(body.encrypted || body.enc),
+    edited: Boolean(body.edited),
+    reactions: body.reactions && typeof body.reactions === "object" ? body.reactions : {},
+    replyTo: body.replyTo && typeof body.replyTo === "object" ? {
+      id: String(body.replyTo.id || ""),
+      text: String(body.replyTo.text || "").slice(0, 300),
+      from: normalizePeerId(body.replyTo.from || "")
+    } : null,
+    audioUrl: String(body.audioUrl || ""),
+    audioDur: String(body.audioDur || ""),
+    mediaName: String(body.mediaName || "").slice(0, 260),
+    mediaUrl: String(body.mediaUrl || ""),
+    mediaType: String(body.mediaType || ""),
+    mediaSize: Number(body.mediaSize || 0),
+    folderEntries: Array.isArray(body.folderEntries) ? body.folderEntries.slice(0, 200) : [],
+    viewOnce: Boolean(body.viewOnce),
+    openedOnce: Boolean(body.openedOnce),
+    silent: Boolean(body.silent),
+    status: String(body.status || "✓"),
+    ttlSec,
+    expiresAt: ttlSec > 0 ? Number(body.expiresAt || ts + ttlSec * 1000) : 0,
+    ts,
+    time: body.time || new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  };
+
+  store.messages.push(msg);
+  if (store.messages.length > 3000) store.messages = store.messages.slice(-3000);
+
+  const targets = [to];
+  const grp = store.groups.find(g => g.id === to);
+  if (grp && Array.isArray(grp.members)) targets.push(...grp.members);
+
+  const delivered = broadcast({ type: "new_message", message: msg }, targets) > 0;
+  if (!delivered && to && !to.startsWith("grp-") && !to.startsWith("chn-") && !to.startsWith("ROOM-")) {
+    queueOfflineMessage(to, msg);
+  }
+  persistStore();
+
+  if (senderWs && senderWs.readyState === 1) {
+    try { senderWs.send(JSON.stringify({ type: "message_ack", id: msg.id, to, delivered })); } catch (_) {}
+  }
+
+  return { message: msg, deduped: false, delivered };
+}
+
+/* Health & Config */
+app.get("/health", (_req, res) => {
+  pruneExpiredMessages();
+  res.json({
+    ok: true,
+    service: "SANAD Unified Server",
+    supportLine: SUPPORT_LINE,
+    onlineUsers: onlineClients.size,
+    contacts: Object.keys(store.contacts).length,
+    messages: store.messages.length,
+    cards: Object.keys(store.cards).length,
+    calls: store.calls.length,
+    tickets: store.supportTickets.length,
+    profiles: Object.keys(store.users).length,
+    tabs: TABS_CONFIG,
+    settingsIndex: SETTINGS_INDEX,
+    layout: LAYOUT_SAFE_CONFIG
+  });
+});
+
+app.get("/api/tabs/config", (_req, res) => {
+  res.json({
+    ok: true,
+    supportLine: SUPPORT_LINE,
+    tabs: TABS_CONFIG,
+    settingsIndex: SETTINGS_INDEX,
+    layout: LAYOUT_SAFE_CONFIG,
+    plans: PLANS,
+    maxNumbers: MAX_NUMBERS,
+    maxUploadBytes: MAX_UPLOAD_BYTES
+  });
+});
+
+/* Share Link & Contact vCard */
+app.get("/api/share/link", (req, res) => {
+  const code = normalizePeerId(req.query?.code || SUPPORT_LINE) || SUPPORT_LINE;
+  const contact = store.contacts[code] || { code, name: `Sanad ${code}` };
+  const origin = `${req.protocol}://${req.get("host")}`;
+  const shareUrl = `${origin}/?sanad=${encodeURIComponent(code)}`;
+  const shareText = `تواصل معي عبر منظومة سند (${contact.name}) على الرقم ${code}: ${shareUrl}`;
+  res.json({
+    ok: true,
+    code,
+    name: contact.name,
+    shareUrl,
+    shareText,
+    vcardUrl: `/api/contacts/${encodeURIComponent(code)}/vcard`
+  });
+});
+
+app.get("/api/contacts/:code/vcard", (req, res) => {
+  const code = normalizePeerId(req.params.code);
+  const contact = store.contacts[code] || { code, name: `Sanad ${code}` };
+  const vcf = buildVCard(contact);
+  res.setHeader("Content-Type", "text/vcard; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="sanad-${code}.vcf"`);
+  res.send(vcf);
+});
+
+/* Support Tickets */
+app.get("/api/support/tickets", requireAdminToken, (_req, res) => {
+  res.json({ ok: true, tickets: store.supportTickets.slice(-100) });
+});
+
+app.post("/api/support/ticket", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "ticket" }), (req, res) => {
+  const body = req.body || {};
+  const message = String(body.message || "").trim().slice(0, 4000);
+  if (!message) return res.status(400).json({ ok: false, error: "message_required" });
+
+  const from = normalizePeerId(body.from || body.sanadCode || "") || String(body.from || "guest").slice(0, 64);
+  const ticket = {
+    id: "tkt_" + Date.now().toString(36) + "_" + crypto.randomBytes(2).toString("hex"),
+    from,
+    message,
+    status: "open",
+    createdAt: new Date().toISOString()
+  };
+
+  store.supportTickets.unshift(ticket);
+  store.supportTickets = store.supportTickets.slice(-500);
+  persistStore();
+  res.json({ ok: true, ticket });
+});
+
+/* Uploads */
+app.post("/api/uploads", rateLimit({ windowMs: 60_000, max: 25, keyPrefix: "upload" }), async (req, res) => {
+  try {
+    const ct = String(req.headers["content-type"] || "");
+    let kind = "file";
+    let originalName = "attachment.bin";
+    let explicitMime = "";
+    let buffer = null;
+    let folderEntries = [];
+
+    if (ct.includes("multipart/form-data")) {
+      const parsed = await parseMultipartSingleFile(req);
+      if (!parsed.file || !parsed.file.buffer?.length) {
+        return res.status(400).json({ ok: false, error: "empty_file" });
+      }
+      kind = String(parsed.fields.kind || "file").toLowerCase();
+      originalName = parsed.file.fileName || originalName;
+      explicitMime = parsed.file.mimeType || "";
+      buffer = parsed.file.buffer;
+    } else {
+      const body = req.body || {};
+      kind = String(body.kind || "file").toLowerCase();
+      originalName = String(body.name || (kind === "audio" ? "voice.webm" : kind === "folder" ? "folder.zip" : "attachment.bin"));
+      const rawData = String(body.dataUrl || body.base64 || "");
+      if (!rawData) return res.status(400).json({ ok: false, error: "file_data_required" });
+      const match = rawData.match(/^data:([^;]+);base64,(.+)$/);
+      explicitMime = match ? match[1] : String(body.mimeType || "");
+      buffer = Buffer.from(match ? match[2] : rawData, "base64");
+      folderEntries = Array.isArray(body.folderEntries) ? body.folderEntries.slice(0, 200) : [];
     }
 
-    if (msg.type === "register_sanad") {
-      registeredId = String(msg.sanadId || "").trim();
-      if (registeredId) {
-        if (!clientsBySanad.has(registeredId)) clientsBySanad.set(registeredId, new Set());
-        clientsBySanad.get(registeredId).add(ws);
-        broadcastPresence(registeredId, msg.presence || "online");
-        const queued = pendingSignals.get(registeredId) || [];
-        if (queued.length) {
-          for (const sig of queued) { try { ws.send(JSON.stringify({ type: "call_signal", signal: sig })); } catch (_) {} }
-          pendingSignals.delete(registeredId);
+    if (!buffer || !buffer.length) return res.status(400).json({ ok: false, error: "empty_file" });
+    if (buffer.length > MAX_UPLOAD_BYTES) {
+      return res.status(413).json({ ok: false, error: "file_too_large", maxBytes: MAX_UPLOAD_BYTES });
+    }
+
+    const fallbackExt = kind === "audio" ? ".webm" : kind === "image" ? ".jpg" : kind === "video" ? ".mp4" : kind === "folder" ? ".zip" : ".bin";
+    const storedName = safeFileName(originalName, fallbackExt);
+    const destPath = path.resolve(UPLOADS_DIR, storedName);
+    if (!destPath.startsWith(path.resolve(UPLOADS_DIR) + path.sep)) {
+      return res.status(400).json({ ok: false, error: "invalid_path" });
+    }
+    fs.writeFileSync(destPath, buffer);
+
+    res.json({
+      ok: true,
+      kind,
+      name: originalName,
+      storedName,
+      url: `/uploads/${encodeURIComponent(storedName)}`,
+      mimeType: detectMime(originalName, kind, explicitMime),
+      size: buffer.length,
+      folderEntries
+    });
+  } catch (err) {
+    const code = err?.message === "file_too_large" ? 413 : 400;
+    res.status(code).json({ ok: false, error: err?.message || "upload_failed" });
+  }
+});
+
+/* OTP */
+async function handleOtp(req, res) {
+  const channel = String(req.body?.channel || "email").toLowerCase();
+  const target = String(req.body?.target || req.body?.phone || req.body?.email || req.body?.socialHandle || "").trim();
+  if (!target) return res.status(400).json({ ok: false, error: "target_required" });
+
+  const code = String(crypto.randomInt(100000, 1000000));
+  store.otps[target.toLowerCase()] = { code, channel, expiresAt: Date.now() + 10 * 60 * 1000 };
+  persistStore();
+
+  const mailResult = channel === "email"
+    ? await trySendEmailBestEffort({ to: target, subject: "كود تفعيل سَنَد | Sanad OTP", text: `كود التفعيل الخاص بك: ${code}` })
+    : { sent: false, reason: "channel_local" };
+
+  res.json({
+    ok: true,
+    channel,
+    devOtp: process.env.NODE_ENV === "production" ? undefined : code,
+    autoFillCode: process.env.NODE_ENV === "production" ? undefined : code,
+    mailDelivered: mailResult.sent,
+    delivery: mailResult.sent ? `تم الإرسال إلى ${target}` : "تم توليد الكود"
+  });
+}
+app.post("/api/auth/otp", rateLimit({ windowMs: 60_000, max: 10, keyPrefix: "otp" }), handleOtp);
+app.post("/api/auth/request-otp", rateLimit({ windowMs: 60_000, max: 10, keyPrefix: "otp" }), handleOtp);
+
+app.post("/api/auth/verify-otp", rateLimit({ windowMs: 60_000, max: 20, keyPrefix: "otp_verify" }), (req, res) => {
+  const target = String(req.body?.target || req.body?.email || req.body?.phone || req.body?.socialHandle || "").trim().toLowerCase();
+  const code = String(req.body?.code || "").trim();
+  const rec = store.otps[target];
+  if (!rec || Date.now() > rec.expiresAt) return res.status(400).json({ ok: false, error: "expired_or_missing" });
+  if (rec.code !== code) return res.status(400).json({ ok: false, error: "invalid_code" });
+  delete store.otps[target];
+  persistStore();
+  res.json({ ok: true, verified: true });
+});
+
+/* Cards & Numbers */
+app.get("/api/cards", requireAdminToken, (_req, res) => {
+  res.json({ ok: true, cards: Object.values(store.cards).slice(-100) });
+});
+
+app.post("/api/cards/issue", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "cards_issue" }), async (req, res) => {
+  const body = req.body || {};
+  const ownerCode = normalizePeerId(body.ownerCode || body.sanadCode || "account");
+  const planId = String(body.planId || "vip10");
+  const fullName = String(body.fullName || "").trim();
+  const country = String(body.country || "").trim();
+  const contact = String(body.contact || body.email || body.phone || "").trim();
+
+  if (!fullName || !country || !contact) {
+    return res.status(400).json({ ok: false, error: "holder_details_required" });
+  }
+
+  const { code, plan } = generateUniqueNumber(planId);
+  let voucherCode = `SND-${plan.prefix.slice(0, 2)}-${crypto.randomInt(1000, 9999)}`;
+  while (store.cards[voucherCode]) voucherCode = `SND-${plan.prefix.slice(0, 2)}-${crypto.randomInt(1000, 9999)}`;
+
+  const card = {
+    voucherCode,
+    sanadNumber: code,
+    planId: plan.id,
+    planTitle: plan.title,
+    price: plan.price,
+    holderName: fullName,
+    country,
+    contact,
+    ownerCode,
+    issuedAt: new Date().toISOString(),
+    redeemed: false
+  };
+  store.cards[voucherCode] = card;
+
+  store.users[code] = {
+    sanadCode: code,
+    activeCode: code,
+    fullName,
+    country,
+    email: contact.includes("@") ? contact : "",
+    phone: contact.includes("@") ? "" : contact,
+    plan: plan.title,
+    numbers: [{ code, planId: plan.id, label: plan.title, price: plan.price, voucherCode }]
+  };
+
+  syncContactEverywhere({
+    code,
+    name: fullName,
+    email: contact.includes("@") ? contact : "",
+    phone: contact.includes("@") ? "" : contact,
+    plan: plan.title,
+    planPrice: plan.price
+  });
+
+  const owner = store.users[ownerCode] || { sanadCode: ownerCode, numbers: [] };
+  owner.numbers = Array.isArray(owner.numbers) ? owner.numbers : [];
+  if (owner.numbers.length < MAX_NUMBERS) {
+    owner.numbers.unshift({ code, planId: plan.id, label: plan.title, price: plan.price, voucherCode, holderName: fullName });
+  }
+  store.users[ownerCode] = owner;
+  persistStore();
+
+  const mailResult = await trySendEmailBestEffort({
+    to: contact,
+    subject: "بطاقة رقم سَنَد | Sanad Card",
+    text: `الرقم: ${code}\nكود التفعيل: ${voucherCode}`
+  });
+
+  res.json({
+    ok: true,
+    card,
+    autoFillCode: voucherCode,
+    activeNumber: code,
+    mailDelivered: mailResult.sent,
+    numbers: owner.numbers
+  });
+});
+
+app.post("/api/cards/redeem", (req, res) => {
+  const voucherCode = String(req.body?.voucherCode || "").trim().toUpperCase();
+  const ownerCode = normalizePeerId(req.body?.ownerCode || req.body?.sanadCode || "account");
+  const card = store.cards[voucherCode];
+  if (!card) return res.status(404).json({ ok: false, error: "card_not_found" });
+  if (card.redeemed && card.redeemedBy && card.redeemedBy !== ownerCode) {
+    return res.status(409).json({ ok: false, error: "card_already_redeemed" });
+  }
+
+  card.redeemed = true;
+  card.redeemedBy = ownerCode;
+  card.redeemedAt = new Date().toISOString();
+
+  const user = store.users[ownerCode] || { sanadCode: ownerCode, numbers: [] };
+  user.numbers = Array.isArray(user.numbers) ? user.numbers : [];
+  if (!user.numbers.some(n => n.code === card.sanadNumber) && user.numbers.length < MAX_NUMBERS) {
+    user.numbers.unshift({
+      code: card.sanadNumber,
+      planId: card.planId,
+      label: card.planTitle,
+      price: card.price,
+      voucherCode,
+      holderName: card.holderName || ""
+    });
+  }
+  user.activeCode = card.sanadNumber;
+  store.users[ownerCode] = user;
+  persistStore();
+
+  res.json({ ok: true, card, activeCode: card.sanadNumber, numbers: user.numbers });
+});
+
+/* Profile & Contacts (Unified Directory) */
+app.get("/api/profile/:code", (req, res) => {
+  const code = normalizePeerId(req.params.code) || "pending";
+  const profile = store.users[code];
+  if (!profile) return res.status(404).json({ ok: false, error: "not_found" });
+  res.json({ ok: true, profile, presence: getClientPresence(code), online: isPeerOnline(code) });
+});
+
+app.post("/api/profile/upsert", (req, res) => {
+  const code = normalizePeerId(req.body?.sanadCode) || "pending";
+  const prev = store.users[code] || {};
+  const numbers = Array.isArray(req.body?.numbers) ? req.body.numbers.slice(0, MAX_NUMBERS) : (prev.numbers || []);
+  store.users[code] = {
+    ...prev,
+    sanadCode: code,
+    activeCode: normalizePeerId(req.body?.activeCode || code) || code,
+    fullName: String(req.body?.fullName ?? prev.fullName ?? "").trim().slice(0, 120),
+    country: String(req.body?.country ?? prev.country ?? "").trim().slice(0, 80),
+    email: String(req.body?.email ?? prev.email ?? "").trim().slice(0, 160),
+    phone: String(req.body?.phone ?? prev.phone ?? "").trim().slice(0, 40),
+    socialHandle: String(req.body?.socialHandle ?? prev.socialHandle ?? "").trim().slice(0, 80),
+    plan: String(req.body?.plan ?? prev.plan ?? "VIP Sovereign").slice(0, 60),
+    securityMode: String(req.body?.securityMode ?? prev.securityMode ?? "general").slice(0, 40),
+    presence: normalizePresence(req.body?.presence ?? prev.presence ?? "online"),
+    themeMode: normalizeThemeMode(req.body?.themeMode ?? prev.themeMode ?? "auto"),
+    chatBgPattern: normalizeChatBgPattern(req.body?.chatBgPattern ?? prev.chatBgPattern ?? "arabesque"),
+    language: String(req.body?.language ?? prev.language ?? "ar").trim().slice(0, 10) || "ar",
+    numbers,
+    updatedAt: new Date().toISOString()
+  };
+  if (code && store.users[code].fullName) {
+    syncContactEverywhere({
+      code,
+      name: store.users[code].fullName,
+      email: store.users[code].email,
+      phone: store.users[code].phone,
+      plan: store.users[code].plan
+    });
+  }
+  persistStore();
+  res.json({ ok: true, profile: store.users[code] });
+});
+
+app.get("/api/contacts", (_req, res) => res.json({ ok: true, contacts: Object.values(store.contacts) }));
+
+app.get("/api/contacts/directory", (_req, res) => {
+  const contacts = Object.values(store.contacts).map(c => ({
+    ...c,
+    online: isPeerOnline(c.code),
+    presence: getClientPresence(c.code),
+    vcardUrl: `/api/contacts/${encodeURIComponent(c.code)}/vcard`
+  }));
+  res.json({
+    ok: true,
+    contacts,
+    groups: store.groups,
+    rooms: store.rooms
+  });
+});
+
+app.post("/api/contacts/upsert", (req, res) => {
+  const code = normalizePeerId(req.body?.sanadCode || req.body?.code);
+  if (!code) return res.status(400).json({ ok: false, error: "sanadCode required" });
+  const contact = syncContactEverywhere(
+    {
+      code,
+      name: String(req.body?.name || code),
+      email: String(req.body?.email || ""),
+      phone: String(req.body?.phone || ""),
+      plan: String(req.body?.plan || "Sanad"),
+      planPrice: String(req.body?.planPrice || "")
+    },
+    {
+      attachToGroupId: String(req.body?.groupId || ""),
+      attachToRoomCode: String(req.body?.roomCode || "")
+    }
+  );
+  persistStore();
+  broadcast({ type: "contact_synced", contact });
+  res.json({ ok: true, contact, vcardUrl: `/api/contacts/${encodeURIComponent(code)}/vcard` });
+});
+
+/* Messages */
+app.get("/api/messages", (req, res) => {
+  pruneExpiredMessages();
+  const threadId = normalizePeerId(req.query?.threadId || "");
+  const list = threadId
+    ? store.messages.filter(m => m.threadId === threadId || m.to === threadId || m.from === threadId)
+    : store.messages.slice(-200);
+  res.json({ ok: true, messages: list });
+});
+
+app.get("/api/messages/sync", (req, res) => {
+  pruneExpiredMessages();
+  const sanadId = normalizePeerId(req.query?.sanadId || "");
+  const since = Number(req.query?.since || 0);
+  const list = store.messages.filter(m => {
+    if (since && Number(m.ts || 0) <= since) return false;
+    if (!sanadId) return true;
+    return (
+      m.from === sanadId ||
+      m.to === sanadId ||
+      m.threadId === sanadId ||
+      String(m.to || "").startsWith("grp-") ||
+      String(m.to || "").startsWith("chn-") ||
+      String(m.to || "").startsWith("ROOM-")
+    );
+  }).slice(-300);
+  res.json({ ok: true, messages: list });
+});
+
+app.post("/api/messages/send", rateLimit({ windowMs: 60_000, max: 120, keyPrefix: "msg_send" }), (req, res) => {
+  const result = storeAndDeliverMessage(req.body || {}, null);
+  res.json({ ok: true, ...result });
+});
+
+app.post("/api/messages/edit", (req, res) => {
+  const id = String(req.body?.id || "").trim();
+  const text = String(req.body?.text || "").trim().slice(0, 8000);
+  if (!id || !text) return res.status(400).json({ ok: false, error: "invalid_edit" });
+  const msg = store.messages.find(m => m.id === id);
+  if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
+  msg.text = text;
+  msg.edited = true;
+  persistStore();
+  broadcast({ type: "message_edited", id, text, edited: true });
+  res.json({ ok: true, message: msg });
+});
+
+/* Groups & Rooms */
+app.get("/api/groups", (_req, res) => res.json({ ok: true, groups: store.groups, rooms: store.rooms }));
+
+app.post("/api/groups/create", (req, res) => {
+  const name = String(req.body?.name || "").trim().slice(0, 120);
+  if (!name) return res.status(400).json({ ok: false, error: "name required" });
+  const members = Array.isArray(req.body?.members)
+    ? [...new Set(req.body.members.map(normalizePeerId).filter(Boolean))]
+    : Object.keys(store.contacts);
+  const grp = {
+    id: "grp-" + Date.now().toString().slice(-6),
+    name,
+    kind: req.body?.kind === "channel" ? "channel" : "group",
+    members
+  };
+  store.groups.unshift(grp);
+  persistStore();
+  res.json({ ok: true, group: grp });
+});
+
+/* Calls */
+app.get("/api/calls", (_req, res) => res.json({ ok: true, calls: store.calls.slice(-100) }));
+app.post("/api/calls/log", (req, res) => {
+  const peer = normalizePeerId(req.body?.peer || req.body?.to || "");
+  const contact = store.contacts[peer];
+  const entry = {
+    id: "c_" + Date.now(),
+    direction: String(req.body?.direction || "outgoing").slice(0, 20),
+    kind: String(req.body?.kind || "audio").slice(0, 20),
+    durationSec: Math.max(0, Number(req.body?.durationSec || 0)),
+    peer,
+    peerName: contact?.name || peer,
+    at: new Date().toISOString()
+  };
+  store.calls.unshift(entry);
+  store.calls = store.calls.slice(-300);
+  persistStore();
+  res.json({ ok: true, call: entry });
+});
+
+/* Radio — Live Broadcast Engine with Redirects & Fallback */
+app.get("/api/radio/stations", (_req, res) => {
+  const localTracks = getLocalRadioTrackPaths();
+  res.json({
+    ok: true,
+    mode: "LIVE_BROADCAST",
+    status: "on_air",
+    localTracksCount: localTracks.length,
+    stations: Object.values(RADIO_LIVE_META)
+  });
+});
+
+app.get("/api/radio/status", (_req, res) => {
+  const localTracks = getLocalRadioTrackPaths();
+  res.json({
+    ok: true,
+    mode: "LIVE_BROADCAST",
+    localTracksCount: localTracks.length,
+    hasQuranUpstream: isValidHttpUrl(process.env.RADIO_QURAN_URL),
+    hasSanadUpstream: isValidHttpUrl(process.env.RADIO_UPSTREAM_URL)
+  });
+});
+
+function pipeUpstreamWithRedirects(rawUrl, res, cleanupRef, redirectsLeft = 4) {
+  if (!isValidHttpUrl(rawUrl) || redirectsLeft <= 0) {
+    if (!res.headersSent) res.status(503).end();
+    else if (!res.writableEnded) res.end();
+    return;
+  }
+  const client = rawUrl.startsWith("https:") ? https : http;
+  const req = client.get(rawUrl, {
+    headers: { "User-Agent": "SanadRadio/1.0", "Icy-MetaData": "0" }
+  }, (upRes) => {
+    cleanupRef.active = upRes;
+    if ([301, 302, 303, 307, 308].includes(upRes.statusCode) && upRes.headers.location) {
+      upRes.destroy();
+      const nextUrl = new URL(upRes.headers.location, rawUrl).toString();
+      return pipeUpstreamWithRedirects(nextUrl, res, cleanupRef, redirectsLeft - 1);
+    }
+    if (upRes.statusCode && upRes.statusCode >= 400) {
+      upRes.destroy();
+      if (!res.headersSent) res.status(503).end();
+      else if (!res.writableEnded) res.end();
+      return;
+    }
+    upRes.pipe(res);
+    upRes.on("error", () => { if (!res.writableEnded) res.end(); });
+  });
+  req.setTimeout(10000, () => {
+    try { req.destroy(); } catch (_) {}
+    if (!res.headersSent) res.status(504).end();
+    else if (!res.writableEnded) res.end();
+  });
+  cleanupRef.active = req;
+  req.on("error", () => {
+    if (!res.headersSent) res.status(503).end();
+    else if (!res.writableEnded) res.end();
+  });
+}
+
+function handleRadioStream(stationKey, req, res) {
+  const key = stationKey === "quran" ? "quran" : "sanad";
+  const meta = RADIO_LIVE_META[key];
+
+  try { req.socket?.setNoDelay?.(true); } catch (_) {}
+
+  res.setHeader("Content-Type", "audio/mpeg");
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("Accept-Ranges", "none");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("icy-name", meta.name);
+  res.setHeader("icy-genre", "Live Broadcast");
+  res.setHeader("icy-pub", "1");
+
+  const broadcastSources = getLocalRadioTrackPaths();
+  const cleanupRef = { active: null };
+  let closed = false;
+  let idx = broadcastSources.length
+    ? Math.floor(Date.now() / 60000) % broadcastSources.length
+    : 0;
+
+  const cleanup = () => {
+    closed = true;
+    if (cleanupRef.active) {
+      try {
+        if (typeof cleanupRef.active.destroy === "function") cleanupRef.active.destroy();
+        if (typeof cleanupRef.active.abort === "function") cleanupRef.active.abort();
+      } catch (_) {}
+    }
+  };
+  req.on("close", cleanup);
+  req.on("aborted", cleanup);
+
+  if (key === "sanad" && broadcastSources.length) {
+    const pumpLive = () => {
+      if (closed || res.writableEnded) return;
+      const sourcePath = broadcastSources[idx % broadcastSources.length];
+      idx++;
+      const rs = fs.createReadStream(sourcePath, { highWaterMark: 32 * 1024 });
+      cleanupRef.active = rs;
+      rs.pipe(res, { end: false });
+      rs.on("end", () => { if (!closed && !res.writableEnded) setImmediate(pumpLive); });
+      rs.on("error", () => { if (!closed && !res.writableEnded) setTimeout(pumpLive, 300); });
+    };
+    pumpLive();
+    return;
+  }
+
+  const candidateUpstream = key === "quran"
+    ? (process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || "https://ice1.somafm.com/groovesalad-128-mp3")
+    : (process.env.RADIO_UPSTREAM_URL || "https://ice1.somafm.com/groovesalad-128-mp3");
+
+  pipeUpstreamWithRedirects(candidateUpstream, res, cleanupRef);
+}
+
+app.get("/api/radio/stream", (req, res) => handleRadioStream("sanad", req, res));
+app.get("/api/radio/stream/:station", (req, res) => handleRadioStream(String(req.params.station || "sanad"), req, res));
+app.get(["/radio/live.m3u8", "/radio/stream.mp3", "/radio/broadcast.mp4"], (req, res) => handleRadioStream("sanad", req, res));
+
+/* AI Assist (Structured Cards Payload) */
+async function handleAi(req, res) {
+  const prompt = String(req.body?.prompt || "").trim();
+  const mode = String(req.body?.mode || "general");
+  if (!prompt) {
+    return res.json({
+      ok: true,
+      reply: "مساعد سند جاهز.",
+      cards: [{ title: "سند AI", body: "اكتب سؤالك أو اطلب تلخيصاً أو صياغة رسالة." }]
+    });
+  }
+  const prefix = mode === "sovereign" ? "إفادة سيادية" : mode === "family_safe" ? "إرشاد آمن" : "مساعد سند";
+
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (geminiKey && typeof fetch === "function") {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      const r = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: `أنت مساعد منظومة سند. أسلوبك: ${prefix}. أجب بوضوح ودقة.` }] },
+            contents: [{ parts: [{ text: prompt }] }]
+          }),
+          signal: controller.signal
+        }
+      );
+      clearTimeout(timer);
+      if (r.ok) {
+        const data = await r.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) {
+          return res.json({
+            ok: true,
+            reply: text.trim(),
+            cards: [{ title: prefix, body: text.trim() }],
+            provider: "gemini"
+          });
         }
       }
-      return;
-    }
+    } catch (_) {}
+  }
 
-    if (msg.type === "presence_update" && msg.sanadId) {
-      broadcastPresence(String(msg.sanadId), String(msg.presence || "online"));
-      return;
-    }
+  const fallbackReply = `${prefix}:\n• ${prompt}`;
+  res.json({
+    ok: true,
+    reply: fallbackReply,
+    cards: [{ title: prefix, body: prompt }],
+    provider: "local-assist"
+  });
+}
+app.post("/api/ai/chat", rateLimit({ windowMs: 60_000, max: 30, keyPrefix: "ai" }), handleAi);
+app.post("/api/ai/assist", rateLimit({ windowMs: 60_000, max: 30, keyPrefix: "ai" }), handleAi);
 
-    if (msg.type === "call_signal" && msg.signal) {
-      pushSignal(msg.signal.to, msg.signal);
-      return;
-    }
+/* SPA Fallback */
+app.get("*", (req, res, next) => {
+  if (req.path.startsWith("/api/") || req.path.startsWith("/uploads/") || req.path === "/health") return next();
+  if (path.extname(req.path)) return res.status(404).end();
+  const indexHtml = path.join(PUBLIC_DIR, "index.html");
+  if (fs.existsSync(indexHtml)) return res.sendFile(indexHtml);
+  return next();
+});
 
-    if (msg.type === "new_message" && msg.message?.id) {
-      const m = { ...msg.message, ts: Number(msg.message.ts || Date.now()) };
-      store.messages.push(m);
-      persistStore();
-      const targets = Array.isArray(m.members) && m.members.length ? m.members : [m.to];
-      for (const t of targets) {
-        const sockets = clientsBySanad.get(String(t || ""));
-        if (sockets) for (const s of sockets) if (s !== ws && s.readyState === 1) { try { s.send(JSON.stringify({ type: "new_message", message: m })); } catch (_) {} }
+const server = http.createServer(app);
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
+
+const wss = new WebSocketServer({ server, path: "/ws", maxPayload: MAX_WS_BYTES });
+
+wss.on("connection", (ws) => {
+  let boundId = "";
+  let clientEntry = null;
+  ws.isAlive = true;
+  ws.on("pong", () => { ws.isAlive = true; });
+
+  ws.on("message", (raw) => {
+    let data = null;
+    try { data = JSON.parse(String(raw)); } catch (_) { return; }
+    if (!data || !data.type) return;
+
+    if (data.type === "register_sanad") {
+      if (boundId && onlineClients.has(boundId) && clientEntry) onlineClients.get(boundId).delete(clientEntry);
+      boundId = normalizePeerId(data.sanadId);
+      const presence = normalizePresence(data.presence);
+      clientEntry = { ws, presence };
+
+      if (boundId) {
+        if (!onlineClients.has(boundId)) onlineClients.set(boundId, new Set());
+        onlineClients.get(boundId).add(clientEntry);
+        if (store.users[boundId]) { store.users[boundId].presence = presence; persistStore(); }
+        const pending = store.offlineInbox[boundId];
+        if (Array.isArray(pending) && pending.length) {
+          for (const msg of pending) { try { ws.send(JSON.stringify({ type: "new_message", message: msg })); } catch (_) {} }
+          delete store.offlineInbox[boundId];
+          persistStore();
+        }
+        const queuedSig = pendingCallSignals.get(boundId);
+        if (Array.isArray(queuedSig) && queuedSig.length) {
+          for (const sig of queuedSig) { try { ws.send(JSON.stringify({ type: "call_signal", signal: sig })); } catch (_) {} }
+          pendingCallSignals.delete(boundId);
+        }
       }
+      ws.send(JSON.stringify({ type: "registered", sanadId: boundId, presence, online: presence === "online" }));
       return;
     }
 
-    if ((msg.type === "typing" || msg.type === "read_receipt" || msg.type === "key_exchange" || msg.type === "delete_message") && msg.to) {
-      const sockets = clientsBySanad.get(String(msg.to));
-      if (sockets) for (const s of sockets) if (s.readyState === 1) { try { s.send(JSON.stringify(msg)); } catch (_) {} }
+    if (data.type === "presence_update") {
+      const presence = normalizePresence(data.presence);
+      if (clientEntry) clientEntry.presence = presence;
+      if (boundId && store.users[boundId]) { store.users[boundId].presence = presence; persistStore(); }
+      if (boundId && presence !== "invisible") broadcast({ type: "presence_update", sanadId: boundId, presence }, null, { skipInvisible: true });
+      return;
+    }
+
+    if (data.type === "key_exchange") {
+      const to = normalizePeerId(data.to);
+      if (to && data.pubKey) broadcast({ type: "key_exchange", from: boundId || normalizePeerId(data.from), to, pubKey: data.pubKey }, [to]);
+      return;
+    }
+
+    if (data.type === "typing") {
+      const to = normalizePeerId(data.to);
+      if (to && clientEntry?.presence === "online") broadcast({ type: "typing", from: boundId || normalizePeerId(data.from), to, active: Boolean(data.active) }, [to]);
+      return;
+    }
+
+    if (data.type === "read_receipt") {
+      const to = normalizePeerId(data.to);
+      const msgId = String(data.id || data.messageId || "");
+      if (msgId) {
+        const storedMsg = store.messages.find(m => m.id === msgId);
+        if (storedMsg) { storedMsg.status = "👁"; persistStore(); }
+      }
+      if (to) broadcast({ type: "read_receipt", from: boundId || normalizePeerId(data.from), to, id: msgId, messageId: msgId }, [to]);
+      return;
+    }
+
+    if (data.type === "new_message" && data.message) {
+      storeAndDeliverMessage({ ...data.message, from: boundId || data.message.from }, ws);
+      return;
+    }
+
+    if (data.type === "group_call_signal" && data.signal) {
+      const members = Array.isArray(data.signal.members) ? data.signal.members.map(normalizePeerId).filter(Boolean) : [];
+      broadcast({ type: "group_call_signal", signal: { ...data.signal, from: boundId || normalizePeerId(data.signal.from) } }, members.length ? members : null);
+      return;
+    }
+
+    if (data.type === "call_signal" && data.signal) {
+      const to = normalizePeerId(data.signal.to);
+      const from = normalizePeerId(boundId || data.signal.from);
+      const sig = { ...data.signal, from, to };
+      if (!to) return;
+
+      if (sig.action === "accept" || sig.action === "reject" || sig.action === "end") {
+        pendingCallSignals.delete(from);
+        pendingCallSignals.delete(to);
+      }
+
+      if (!isPeerOnline(to) && sig.action === "offer") {
+        const list = pendingCallSignals.get(to) || [];
+        list.push(sig);
+        pendingCallSignals.set(to, list.slice(-5));
+        setTimeout(() => {
+          const cur = pendingCallSignals.get(to) || [];
+          pendingCallSignals.set(to, cur.filter(x => x !== sig));
+        }, 25000);
+        try { ws.send(JSON.stringify({ type: "call_signal", signal: { action: "peer_offline", from: to, to } })); } catch (_) {}
+        return;
+      }
+      broadcast({ type: "call_signal", signal: sig }, [to]);
     }
   });
 
   ws.on("close", () => {
-    if (registeredId && clientsBySanad.has(registeredId)) {
-      const set = clientsBySanad.get(registeredId);
-      set.delete(ws);
-      if (set.size === 0) {
-        clientsBySanad.delete(registeredId);
-        broadcastPresence(registeredId, "offline");
-      }
+    if (boundId && onlineClients.has(boundId) && clientEntry) {
+      onlineClients.get(boundId).delete(clientEntry);
+      if (!onlineClients.get(boundId).size) onlineClients.delete(boundId);
     }
   });
 });
 
+const wsHeartbeat = setInterval(() => {
+  wss.clients.forEach((client) => {
+    if (client.isAlive === false) return client.terminate();
+    client.isAlive = false;
+    try { client.ping(); } catch (_) {}
+  });
+}, 30000);
+wsHeartbeat.unref?.();
+
+const pruneTimer = setInterval(pruneExpiredMessages, 60000);
+pruneTimer.unref?.();
+
+process.on("unhandledRejection", (err) => {
+  console.error("Unhandled Rejection:", err);
+});
+process.on("uncaughtException", (err) => {
+  console.error("Uncaught Exception:", err);
+});
+
+function shutdown(signal) {
+  console.log(`Received ${signal}, shutting down gracefully...`);
+  clearInterval(wsHeartbeat);
+  clearInterval(pruneTimer);
+  flushStoreSync();
+  wss.close(() => {});
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 5000).unref?.();
+}
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
+
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`SANAD server listening on :${PORT}`);
+  console.log(`SANAD Unified Server listening on port ${PORT}`);
+  console.log(`Support line: ${SUPPORT_LINE}`);
+  console.log(`Public dir: ${PUBLIC_DIR}`);
+  console.log(`Uploads dir: ${UPLOADS_DIR}`);
+  console.log(`Radio dir: ${RADIO_DIR}`);
+  console.log(`Radio tracks dir: ${RADIO_TRACKS_DIR}`);
+  console.log(`Data file: ${STORE_FILE}`);
 });

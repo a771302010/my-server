@@ -1,11 +1,13 @@
 'use strict';
 
-const CACHE_VERSION = 'v26.0.0';
+const CACHE_VERSION = 'v26.1.0';
 const CACHE_NAME = `sanad-ai-${CACHE_VERSION}-bg`;
 const FONT_CACHE_NAME = `sanad-fonts-${CACHE_VERSION}`;
 const NETWORK_TIMEOUT_MS = 4500;
 
-const CORE_ASSETS = [
+const RTL_LANG_RE = /^(ar|fa|ur|he|ps|sd|ug|yi)(-|$)/i;
+
+const CORE_ASSETS = Array.from(new Set([
   './',
   './index.html',
   './onboarding.html',
@@ -27,14 +29,34 @@ const CORE_ASSETS = [
   './sanad-radio-playlist.js',
   './sanad-sync.js',
   './sanad-audio-media.js',
+  './sanad-hotfix.js',
   './global-services-ui.js'
-];
+]));
 
 const MEDIA_OR_STREAM_EXT_RE = /\.(mp3|m4a|mp4|aac|ogg|wav|webm|m3u|m3u8|ts)$/i;
 const MANIFEST_OR_ICON_RE = /(manifest[^/]*\.json|manifest\.webmanifest|icon\.svg|icons\/.+\.(svg|png))$/i;
 const STATIC_ASSET_EXT_RE = /\.(js|css|svg|png|jpg|jpeg|webp|gif|ico|json|webmanifest)$/i;
 
 let lastAnnouncedVersion = '';
+let preferredDir = 'rtl';
+
+function normalizeTextDir(dir, lang = '') {
+  const d = String(dir || '').trim().toLowerCase();
+  if (d === 'ltr' || d === 'rtl') return d;
+  const l = String(lang || '').trim();
+  if (l) return RTL_LANG_RE.test(l) ? 'rtl' : 'ltr';
+  return 'rtl';
+}
+
+function resolveDirection(payload = {}) {
+  if (payload && (payload.dir === 'rtl' || payload.dir === 'ltr')) {
+    return payload.dir;
+  }
+  if (payload && payload.lang) {
+    return normalizeTextDir('', payload.lang);
+  }
+  return preferredDir || 'rtl';
+}
 
 function sanitizeNotificationUrl(rawUrl) {
   if (typeof rawUrl !== 'string') return './';
@@ -99,9 +121,8 @@ async function cachePutSafe(requestOrUrl, res, cacheName = CACHE_NAME) {
 }
 
 async function precacheCoreAssets(cache) {
-  const uniqueAssets = Array.from(new Set(CORE_ASSETS));
   await Promise.all(
-    uniqueAssets.map(async (asset) => {
+    CORE_ASSETS.map(async (asset) => {
       try {
         const res = await fetchWithTimeout(asset, NETWORK_TIMEOUT_MS);
         if (isCacheableResponse(res)) {
@@ -127,7 +148,7 @@ async function notifyClients(payload) {
     const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of clientList) {
       if (client && typeof client.postMessage === 'function') {
-        client.postMessage(Object.assign({ ts: Date.now() }, payload));
+        client.postMessage(Object.assign({ ts: Date.now(), dir: preferredDir }, payload));
       }
     }
   } catch (_) {}
@@ -141,6 +162,7 @@ async function notifyUpdateOnce() {
     type: 'SANAD_SW_UPDATED',
     version: CACHE_VERSION,
     cacheName: CACHE_NAME,
+    dir: preferredDir,
     preserveClientData: true,
     fontStack: 'Cairo, IBM Plex Sans Arabic, Noto Sans Arabic'
   });
@@ -152,6 +174,8 @@ function buildNotificationOptions(payload = {}) {
   const callKindLabel = payload.callKind === 'video' ? 'مكالمة فيديو' : 'مكالمة صوتية';
   const senderLabel = payload.fromName || payload.from || 'منظومة سند';
   const peer = resolvePeerFromPayload(payload);
+  const dir = resolveDirection(payload);
+  const lang = String(payload.lang || (dir === 'rtl' ? 'ar' : 'en'));
 
   const title = String(
     payload.title ||
@@ -175,8 +199,8 @@ function buildNotificationOptions(payload = {}) {
     body,
     icon: './icons/icon-192.png',
     badge: './icons/icon-192.png',
-    dir: 'rtl',
-    lang: 'ar',
+    dir,
+    lang,
     tag: String(
       payload.tag ||
         (isCall ? `sanad-call-${payload.from || peer || 'peer'}` : `sanad-msg-${peer || 'general'}`)
@@ -197,7 +221,9 @@ function buildNotificationOptions(payload = {}) {
       callId: payload.callId || '',
       from: payload.from || '',
       peer,
-      threadId: payload.threadId || peer
+      threadId: payload.threadId || peer,
+      dir,
+      lang
     }
   };
 
@@ -233,6 +259,12 @@ self.addEventListener('message', (event) => {
   const data = event && event.data;
   const type = data && data.type;
 
+  if (type === 'SET_DIR' || type === 'SANAD_SET_DIR') {
+    preferredDir = normalizeTextDir(data.dir, data.lang);
+    event.waitUntil(notifyClients({ type: 'SANAD_DIR_SYNC', dir: preferredDir }));
+    return;
+  }
+
   if (type === 'SKIP_WAITING') {
     self.skipWaiting();
     return;
@@ -249,6 +281,7 @@ self.addEventListener('message', (event) => {
       version: CACHE_VERSION,
       cacheName: CACHE_NAME,
       fontCacheName: FONT_CACHE_NAME,
+      dir: preferredDir,
       preserveClientData: true,
       assetsCount: CORE_ASSETS.length
     });
@@ -322,9 +355,12 @@ async function matchFallbackPage(pathname) {
 }
 
 function offlineFallbackResponse(isNavigation) {
+  const dir = preferredDir === 'ltr' ? 'ltr' : 'rtl';
+  const lang = dir === 'rtl' ? 'ar' : 'en';
+
   if (isNavigation) {
     return new Response(
-      `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>منظومة سند • وضع عدم الاتصال</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f141a;color:#ece7df;font-family:"Cairo","IBM Plex Sans Arabic","Noto Sans Arabic",system-ui,-apple-system,"SF Pro Arabic",sans-serif;padding:20px;text-align:center;-webkit-font-smoothing:antialiased}.box{max-width:420px;background:#161d26;border:1px solid rgba(214,174,122,.28);border-radius:18px;padding:24px}h1{margin:0 0 10px;font-size:19px;font-weight:800;color:#d6ae7a}p{margin:0 0 16px;font-size:14.5px;color:#98a4b3;line-height:1.75}button{padding:10px 18px;border-radius:12px;border:0;background:linear-gradient(145deg,#e5c69b,#b68349);color:#16130e;font-family:inherit;font-weight:800;cursor:pointer}</style></head><body><div class="box"><h1>منظومة سند</h1><p>أنت حالياً في وضع عدم الاتصال بالشبكة، والبيانات المحفوظة على جهازك محفوظة ولم تتأثر. تحقق من الاتصال أو أعد المحاولة.</p><button onclick="location.reload()">إعادة المحاولة</button></div></body></html>`,
+      `<!doctype html><html lang="${lang}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>منظومة سند • وضع عدم الاتصال</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f141a;color:#ece7df;font-family:"Cairo","IBM Plex Sans Arabic","Noto Sans Arabic",system-ui,-apple-system,"SF Pro Arabic",sans-serif;padding:20px;text-align:center;-webkit-font-smoothing:antialiased}.box{max-width:420px;background:#161d26;border:1px solid rgba(214,174,122,.28);border-radius:18px;padding:24px}.back-row{display:flex;justify-content:flex-start;margin-bottom:12px}.back-btn{width:40px;height:40px;border-radius:50%;border:1px solid rgba(214,174,122,.35);background:#f7f5f0;color:#111;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.back-btn svg{width:18px;height:18px;stroke:currentColor;stroke-width:2.6;fill:none;transform:${dir === 'rtl' ? 'none' : 'scaleX(-1)'}}h1{margin:0 0 10px;font-size:19px;font-weight:800;color:#d6ae7a}p{margin:0 0 16px;font-size:14.5px;color:#98a4b3;line-height:1.75}.reload{padding:10px 18px;border-radius:12px;border:0;background:linear-gradient(145deg,#e5c69b,#b68349);color:#16130e;font-family:inherit;font-weight:800;cursor:pointer}</style></head><body><div class="box"><div class="back-row"><button class="back-btn" aria-label="رجوع" onclick="history.length>1?history.back():location.replace('./')"><svg viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg></button></div><h1>منظومة سند</h1><p>أنت حالياً في وضع عدم الاتصال بالشبكة، والبيانات المحفوظة على جهازك محفوظة ولم تتأثر. تحقق من الاتصال أو أعد المحاولة.</p><button class="reload" onclick="location.reload()">إعادة المحاولة</button></div></body></html>`,
       {
         status: 503,
         statusText: 'Service Unavailable',
@@ -442,7 +478,8 @@ self.addEventListener('push', (event) => {
   let payload = {
     title: 'منظومة سند',
     body: 'وصلك تحديث جديد في منظومة سند',
-    url: './'
+    url: './',
+    dir: preferredDir
   };
 
   try {
@@ -473,6 +510,7 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
   const peer = resolvePeerFromPayload(notifData);
+  const dir = resolveDirection(notifData);
   const safeUrl = sanitizeNotificationUrl(
     notifData.url || (peer ? `./?peer=${encodeURIComponent(peer)}` : './')
   );
@@ -486,12 +524,14 @@ self.addEventListener('notificationclick', (event) => {
           callId: notifData.callId || '',
           from: notifData.from || '',
           peer,
-          callKind: notifData.callKind || 'audio'
+          callKind: notifData.callKind || 'audio',
+          dir
         });
       } else if (peer) {
         await notifyClients({
           type: 'OPEN_PEER',
-          peer
+          peer,
+          dir
         });
       }
 

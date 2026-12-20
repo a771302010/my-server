@@ -1,10 +1,17 @@
-/* Service Worker — SANAD / سَنَد */
-const CACHE_VERSION = 'sanad-sw-v5';
+/* Service Worker — SANAD / سَنَد (public/) */
+const CACHE_VERSION = 'sanad-sw-v6';
 const CACHE_NAME = CACHE_VERSION;
 
 const CORE_ASSETS = [
   '/',
-  '/index.html'
+  '/index.html',
+  '/manifest-client.json',
+  '/manifest-owner.json',
+  '/sanad-rtc-fix.js',
+  '/sanad-runtime-fix.js',
+  '/sanad-server-bridge.js',
+  '/sanad-sync-api.js',
+  '/sanad-tabs.css'
 ];
 
 const BYPASS_PREFIXES = [
@@ -17,18 +24,27 @@ const BYPASS_PREFIXES = [
   '/live'
 ];
 
+const MEDIA_EXT_RE = /\.(mp4|webm|m3u8|mpd|aac|ogg|opus|mp3)(\?|$)/i;
+
 function shouldBypassRequest(url, request) {
   if (!url || url.origin !== self.location.origin) return true;
   if (request.headers.get('range')) return true;
   if (request.cache === 'no-store') return true;
   if (request.destination === 'audio' || request.destination === 'video') return true;
   if (BYPASS_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) return true;
-  if (/\.(mp4|webm|m3u8|mpd|aac|ogg|opus|mp3)(\?|$)/i.test(url.pathname + url.search)) {
-    return true;
-  }
+  if (MEDIA_EXT_RE.test(url.pathname + url.search)) return true;
   return false;
 }
 
+async function cachePutSafe(cacheName, requestOrUrl, response) {
+  if (!response || !response.ok || response.type !== 'basic') return;
+  try {
+    const cache = await caches.open(cacheName);
+    await cache.put(requestOrUrl, response.clone());
+  } catch (_) {}
+}
+
+/* 1. التثبيت */
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
@@ -42,6 +58,7 @@ self.addEventListener('install', (event) => {
   );
 });
 
+/* 2. التفعيل وتنظيف النسخ القديمة */
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
@@ -57,13 +74,17 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+/* 3. رسائل التحكم من التطبيق */
 self.addEventListener('message', (event) => {
   const data = event.data;
   if (!data || typeof data !== 'object') return;
 
   if (data.type === 'SKIP_WAITING') {
     self.skipWaiting();
-  } else if (data.type === 'CLEAR_SANAD_CACHE') {
+    return;
+  }
+
+  if (data.type === 'CLEAR_SANAD_CACHE') {
     event.waitUntil(
       caches.keys().then((keys) =>
         Promise.all(
@@ -73,11 +94,15 @@ self.addEventListener('message', (event) => {
         )
       )
     );
-  } else if (data.type === 'GET_SW_VERSION' && event.ports && event.ports[0]) {
+    return;
+  }
+
+  if (data.type === 'GET_SW_VERSION' && event.ports && event.ports[0]) {
     event.ports[0].postMessage({ version: CACHE_VERSION });
   }
 });
 
+/* 4. اعتراض الطلبات */
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -85,55 +110,51 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (shouldBypassRequest(url, request)) return;
 
-  // للصفحات والتنقل: شبكة أولاً مع الرجوع للكاش عند انقطاع الاتصال
+  // التنقل والصفحات: شبكة أولاً مع الرجوع للكاش
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response && response.ok && response.type === 'basic') {
-            const copy = response.clone();
-            caches
-              .open(CACHE_NAME)
-              .then((cache) => cache.put('/index.html', copy))
-              .catch(() => null);
-          }
+          cachePutSafe(CACHE_NAME, '/index.html', response);
           return response;
         })
         .catch(async () => {
-          const cachedPage = await caches.match(request);
+          const cachedPage =
+            (await caches.match(request)) ||
+            (await caches.match('/index.html'));
           return (
             cachedPage ||
-            (await caches.match('/index.html')) ||
-            new Response('SANAD Offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
+            new Response('SANAD Offline', {
+              status: 503,
+              headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+            })
           );
         })
     );
     return;
   }
 
-  // للملفات الثابتة: كاش أولاً مع تحديث خلفي آمن من الشبكة
+  // الملفات الثابتة داخل public: كاش أولاً مع تحديث خلفي
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)
         .then((response) => {
-          if (response && response.status === 200 && response.type === 'basic') {
-            const copy = response.clone();
-            caches
-              .open(CACHE_NAME)
-              .then((cache) => cache.put(request, copy))
-              .catch(() => null);
+          if (response && response.status === 200) {
+            cachePutSafe(CACHE_NAME, request, response);
           }
           return response;
         })
-        .catch(() => cached || Response.error());
+        .catch(() => cached || new Response('', { status: 504 }));
 
       return cached || networkFetch;
     })
   );
 });
 
+/* 5. الإشعارات الفورية */
 self.addEventListener('push', (event) => {
   if (!event.data) return;
+
   let payload = {};
   try {
     payload = event.data.json();
@@ -143,20 +164,19 @@ self.addEventListener('push', (event) => {
 
   const peer = String(payload.peer || payload.from || '').trim();
   const kind = payload.kind || 'message';
-  const data = {
-    url: payload.url || (peer ? `/?peer=${encodeURIComponent(peer)}` : '/'),
-    peer,
-    msgId: payload.msgId || '',
-    kind
-  };
 
   const options = {
     body: payload.body || 'لديك إشعار جديد',
-    icon: payload.icon || '/index.html',
+    icon: payload.icon || '/manifest-client.json',
     badge: payload.badge || '/index.html',
     tag: payload.tag || (peer ? `sanad-${peer}` : 'sanad-alert'),
     renotify: true,
-    data
+    data: {
+      url: payload.url || (peer ? `/?peer=${encodeURIComponent(peer)}` : '/'),
+      peer,
+      msgId: payload.msgId || '',
+      kind
+    }
   };
 
   if (kind === 'call') {
@@ -167,11 +187,15 @@ self.addEventListener('push', (event) => {
     ];
   }
 
-  event.waitUntil(self.registration.showNotification(payload.title || 'SANAD | سَنَد', options));
+  event.waitUntil(
+    self.registration.showNotification(payload.title || 'SANAD | سَنَد', options)
+  );
 });
 
+/* 6. النقر على الإشعار */
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+
   const notifData = event.notification.data || {};
   const action = event.action || '';
   const targetUrl = new URL(notifData.url || '/', self.location.origin).href;
@@ -195,6 +219,7 @@ self.addEventListener('notificationclick', (event) => {
           return client;
         }
       }
+
       if (action !== 'reject-call' && self.clients.openWindow) {
         return self.clients.openWindow(targetUrl);
       }

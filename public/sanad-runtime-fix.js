@@ -2,6 +2,8 @@
 (() => {
   "use strict";
 
+  let lastRingToneAt = 0;
+
   const fixViewport = () => {
     const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     document.documentElement.style.setProperty("--sanad-app-height", `${Math.round(h)}px`);
@@ -10,6 +12,9 @@
       : 0;
     document.documentElement.style.setProperty("--sanad-kb-offset", `${Math.round(kb)}px`);
     document.body.classList.toggle("sanad-keyboard-open", kb > 120);
+    if (kb <= 20 && window.SanadRtcDiag?.unlockAndroidViewport) {
+      window.SanadRtcDiag.unlockAndroidViewport();
+    }
   };
 
   fixViewport();
@@ -35,10 +40,14 @@
 
   let ringCtx = null;
   function playRingTone() {
+    const now = Date.now();
+    if (now - lastRingToneAt < 1800) return;
+    lastRingToneAt = now;
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       ringCtx = ringCtx || new AC();
+      if (ringCtx.state === "suspended") ringCtx.resume?.().catch(() => {});
       const osc = ringCtx.createOscillator();
       const gain = ringCtx.createGain();
       osc.type = "sine";
@@ -51,12 +60,23 @@
     } catch (_) {}
   }
 
-  function showIncomingCallUI(from, kind) {
-    if (document.getElementById("sanadRingBanner")) return;
+  function removeRingBanner() {
+    document.getElementById("sanadRingBanner")?.remove();
+  }
+
+  function showIncomingCallUI(sig) {
+    const from = sig?.from || "";
+    const kind = sig?.callKind || sig?.kind || "audio";
+    const existing = document.getElementById("sanadRingBanner");
+    if (existing) {
+      playRingTone();
+      return;
+    }
     playRingTone();
     const el = document.createElement("div");
     el.id = "sanadRingBanner";
     el.className = "sanad-ring-banner";
+    el.dataset.callId = String(sig?.callId || "");
     el.innerHTML = `
       <div><strong>مكالمة ${kind === "video" ? "فيديو" : "صوتية"} واردة</strong><div style="font-size:12px;color:#94a3b8;">${from || "رقم سند"}</div></div>
       <div style="display:flex;gap:8px;">
@@ -65,32 +85,76 @@
       </div>
     `;
     document.body.appendChild(el);
+
     el.querySelector("#sanadRejectCall")?.addEventListener("click", () => {
-      if (typeof window.endCall === "function") window.endCall(true);
-      el.remove();
+      if (typeof window.rejectCall === "function") {
+        window.rejectCall(sig);
+      } else if (typeof window.endCall === "function") {
+        window.endCall(true);
+      } else if (window.SanadRtcDiag?.sendSignalSafe && from) {
+        window.SanadRtcDiag.sendSignalSafe(window.__SANAD_WS__ || null, {
+          action: "reject",
+          callId: sig?.callId,
+          from: window.S?.myNum || "",
+          to: from
+        });
+      }
+      removeRingBanner();
     });
+
     el.querySelector("#sanadAcceptCall")?.addEventListener("click", () => {
-      el.remove();
+      if (typeof window.acceptIncomingCall === "function") {
+        window.acceptIncomingCall(sig);
+      } else if (typeof window.answerCall === "function") {
+        window.answerCall(sig);
+      } else if (typeof window.acceptCall === "function") {
+        window.acceptCall(sig);
+      }
+      removeRingBanner();
     });
   }
 
-  const origHandle = window.handleCallSignal;
-  if (typeof origHandle === "function") {
-    window.handleCallSignal = async function (sig) {
-      if (sig && (sig.action === "offer" || sig.action === "ring" || sig.action === "start")) {
-        showIncomingCallUI(sig.from, sig.callKind || sig.kind || "audio");
-      }
-      if (sig && (sig.action === "end" || sig.action === "reject" || sig.action === "timeout")) {
-        document.getElementById("sanadRingBanner")?.remove();
-      }
-      return origHandle.apply(this, arguments);
-    };
+  function wrapCallSignalHandler() {
+    const origHandle = window.handleCallSignal;
+    if (typeof origHandle === "function" && !origHandle.__sanadRuntimeWrapped) {
+      const wrapped = async function (sig) {
+        if (sig && (sig.action === "offer" || sig.action === "ring" || sig.action === "start")) {
+          showIncomingCallUI(sig);
+          if (sig.from && window.SanadRtcDiag?.sendSignalSafe) {
+            window.SanadRtcDiag.sendSignalSafe(window.__SANAD_WS__ || null, {
+              action: "ringing_ack",
+              callId: sig.callId,
+              from: window.S?.myNum || "",
+              to: sig.from
+            });
+          }
+        }
+        if (sig && (sig.action === "end" || sig.action === "reject" || sig.action === "timeout" || sig.action === "answer" || sig.action === "accept")) {
+          removeRingBanner();
+        }
+        return origHandle.apply(this, arguments);
+      };
+      wrapped.__sanadRuntimeWrapped = true;
+      window.handleCallSignal = wrapped;
+    }
   }
 
-  setInterval(() => {
+  wrapCallSignalHandler();
+  setTimeout(wrapCallSignalHandler, 1200);
+
+  setInterval(async () => {
     try {
-      if (typeof window.sendWs === "function" && window.S?.myNum) {
-        window.sendWs({ type: "register_sanad", sanadId: window.S.myNum, presence: "online", ts: Date.now() });
+      const myNum = window.S?.myNum || localStorage.getItem("sanad_active_code") || "";
+      if (typeof window.sendWs === "function" && myNum) {
+        const presence = window.S?.presence || "online";
+        window.sendWs({ type: "register_sanad", sanadId: myNum, presence, ts: Date.now() });
+      }
+      if (myNum && window.SanadRtcDiag?.pollPendingCallSignals && typeof window.handleCallSignal === "function") {
+        wrapCallSignalHandler();
+        const signals = await window.SanadRtcDiag.pollPendingCallSignals(myNum);
+        for (const sig of signals) {
+          await window.handleCallSignal(sig);
+        }
       }
     } catch (_) {}
   }, 25000);

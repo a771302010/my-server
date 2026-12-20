@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_VERSION = 'v26.1.0';
+const CACHE_VERSION = 'v26.1.0-sanad-v113';
 const CACHE_NAME = `sanad-ai-${CACHE_VERSION}-bg`;
 const FONT_CACHE_NAME = `sanad-fonts-${CACHE_VERSION}`;
 const NETWORK_TIMEOUT_MS = 4500;
@@ -33,7 +33,7 @@ const CORE_ASSETS = Array.from(new Set([
   './global-services-ui.js'
 ]));
 
-const MEDIA_OR_STREAM_EXT_RE = /\.(mp3|m4a|mp4|aac|ogg|wav|webm|m3u|m3u8|ts)$/i;
+const MEDIA_OR_STREAM_EXT_RE = /\.(mp3|m4a|mp4|aac|ogg|wav|webm|m3u|m3u8|ts)(\?|$)/i;
 const MANIFEST_OR_ICON_RE = /(manifest[^/]*\.json|manifest\.webmanifest|icon\.svg|icons\/.+\.(svg|png))$/i;
 const STATIC_ASSET_EXT_RE = /\.(js|css|svg|png|jpg|jpeg|webp|gif|ico|json|webmanifest)$/i;
 
@@ -49,12 +49,8 @@ function normalizeTextDir(dir, lang = '') {
 }
 
 function resolveDirection(payload = {}) {
-  if (payload && (payload.dir === 'rtl' || payload.dir === 'ltr')) {
-    return payload.dir;
-  }
-  if (payload && payload.lang) {
-    return normalizeTextDir('', payload.lang);
-  }
+  if (payload && (payload.dir === 'rtl' || payload.dir === 'ltr')) return payload.dir;
+  if (payload && payload.lang) return normalizeTextDir('', payload.lang);
   return preferredDir || 'rtl';
 }
 
@@ -74,15 +70,11 @@ function resolvePeerFromPayload(payload = {}) {
 }
 
 function fetchWithTimeout(request, timeoutMs = NETWORK_TIMEOUT_MS) {
-  if (typeof AbortController === 'undefined') {
-    return fetch(request);
-  }
+  if (typeof AbortController === 'undefined') return fetch(request);
 
   const controller = new AbortController();
   const timer = setTimeout(() => {
-    try {
-      controller.abort();
-    } catch (_) {}
+    try { controller.abort(); } catch (_) {}
   }, timeoutMs);
 
   const target = typeof request === 'string' ? request : request.url;
@@ -100,9 +92,7 @@ function fetchWithTimeout(request, timeoutMs = NETWORK_TIMEOUT_MS) {
           signal: controller.signal
         };
 
-  return fetch(target, fetchInit).finally(() => {
-    clearTimeout(timer);
-  });
+  return fetch(target, fetchInit).finally(() => clearTimeout(timer));
 }
 
 function isCacheableResponse(res) {
@@ -125,9 +115,7 @@ async function precacheCoreAssets(cache) {
     CORE_ASSETS.map(async (asset) => {
       try {
         const res = await fetchWithTimeout(asset, NETWORK_TIMEOUT_MS);
-        if (isCacheableResponse(res)) {
-          await cache.put(asset, res);
-        }
+        if (isCacheableResponse(res)) await cache.put(asset, res);
       } catch (_) {}
     })
   );
@@ -137,9 +125,7 @@ async function cleanupOldCaches() {
   const keepSet = new Set([CACHE_NAME, FONT_CACHE_NAME]);
   const keys = await caches.keys();
   await Promise.all(
-    keys
-      .filter((key) => !keepSet.has(key))
-      .map((key) => caches.delete(key))
+    keys.filter((key) => !keepSet.has(key)).map((key) => caches.delete(key))
   );
 }
 
@@ -191,9 +177,7 @@ function buildNotificationOptions(payload = {}) {
         : 'وصلك تحديث جديد في منظومة سند')
   );
 
-  const defaultUrl = peer
-    ? `./?peer=${encodeURIComponent(peer)}`
-    : './';
+  const defaultUrl = peer ? `./?peer=${encodeURIComponent(peer)}` : './';
 
   const options = {
     body,
@@ -239,8 +223,7 @@ function buildNotificationOptions(payload = {}) {
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_NAME)
+    caches.open(CACHE_NAME)
       .then((cache) => precacheCoreAssets(cache))
       .catch(() => null)
       .then(() => self.skipWaiting())
@@ -323,35 +306,15 @@ async function matchFallbackPage(pathname) {
   const pathStr = String(pathname || '').toLowerCase();
 
   if (pathStr.includes('/admin')) {
-    return (
-      (await caches.match('./admin.html')) ||
-      (await caches.match('./client.html')) ||
-      (await caches.match('./index.html'))
-    );
+    return (await caches.match('./admin.html')) || (await caches.match('./client.html')) || (await caches.match('./index.html'));
   }
-
   if (pathStr.includes('/client') || pathStr.includes('/workspace')) {
-    return (
-      (await caches.match('./client.html')) ||
-      (await caches.match('./index.html')) ||
-      (await caches.match('./'))
-    );
+    return (await caches.match('./client.html')) || (await caches.match('./index.html')) || (await caches.match('./'));
   }
-
   if (pathStr.includes('/onboarding')) {
-    return (
-      (await caches.match('./onboarding.html')) ||
-      (await caches.match('./index.html')) ||
-      (await caches.match('./'))
-    );
+    return (await caches.match('./onboarding.html')) || (await caches.match('./index.html')) || (await caches.match('./'));
   }
-
-  return (
-    (await caches.match('./index.html')) ||
-    (await caches.match('./onboarding.html')) ||
-    (await caches.match('./client.html')) ||
-    (await caches.match('./'))
-  );
+  return (await caches.match('./index.html')) || (await caches.match('./onboarding.html')) || (await caches.match('./client.html')) || (await caches.match('./'));
 }
 
 function offlineFallbackResponse(isNavigation) {
@@ -361,11 +324,7 @@ function offlineFallbackResponse(isNavigation) {
   if (isNavigation) {
     return new Response(
       `<!doctype html><html lang="${lang}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>منظومة سند • وضع عدم الاتصال</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f141a;color:#ece7df;font-family:"Cairo","IBM Plex Sans Arabic","Noto Sans Arabic",system-ui,-apple-system,"SF Pro Arabic",sans-serif;padding:20px;text-align:center;-webkit-font-smoothing:antialiased}.box{max-width:420px;background:#161d26;border:1px solid rgba(214,174,122,.28);border-radius:18px;padding:24px}.back-row{display:flex;justify-content:flex-start;margin-bottom:12px}.back-btn{width:40px;height:40px;border-radius:50%;border:1px solid rgba(214,174,122,.35);background:#f7f5f0;color:#111;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.back-btn svg{width:18px;height:18px;stroke:currentColor;stroke-width:2.6;fill:none;transform:${dir === 'rtl' ? 'none' : 'scaleX(-1)'}}h1{margin:0 0 10px;font-size:19px;font-weight:800;color:#d6ae7a}p{margin:0 0 16px;font-size:14.5px;color:#98a4b3;line-height:1.75}.reload{padding:10px 18px;border-radius:12px;border:0;background:linear-gradient(145deg,#e5c69b,#b68349);color:#16130e;font-family:inherit;font-weight:800;cursor:pointer}</style></head><body><div class="box"><div class="back-row"><button class="back-btn" aria-label="رجوع" onclick="history.length>1?history.back():location.replace('./')"><svg viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 6l6 6-6 6"/></svg></button></div><h1>منظومة سند</h1><p>أنت حالياً في وضع عدم الاتصال بالشبكة، والبيانات المحفوظة على جهازك محفوظة ولم تتأثر. تحقق من الاتصال أو أعد المحاولة.</p><button class="reload" onclick="location.reload()">إعادة المحاولة</button></div></body></html>`,
-      {
-        status: 503,
-        statusText: 'Service Unavailable',
-        headers: { 'Content-Type': 'text/html; charset=utf-8' }
-      }
+      { status: 503, statusText: 'Service Unavailable', headers: { 'Content-Type': 'text/html; charset=utf-8' } }
     );
   }
 
@@ -389,11 +348,7 @@ self.addEventListener('fetch', (event) => {
   if (!req || req.method !== 'GET') return;
 
   let url;
-  try {
-    url = new URL(req.url);
-  } catch (_) {
-    return;
-  }
+  try { url = new URL(req.url); } catch (_) { return; }
 
   if (isFontRequest(url)) {
     event.respondWith(
@@ -425,9 +380,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (req.headers.get('range') || MEDIA_OR_STREAM_EXT_RE.test(url.pathname)) {
-    return;
-  }
+  if (req.headers.get('range') || MEDIA_OR_STREAM_EXT_RE.test(url.pathname)) return;
 
   const isNavigation = req.mode === 'navigate';
   const isManifestOrIcon = MANIFEST_OR_ICON_RE.test(url.pathname);
@@ -447,7 +400,6 @@ self.addEventListener('fetch', (event) => {
           event.waitUntil(networkRefresh);
           return cached;
         }
-
         return networkRefresh.then((res) => res || offlineFallbackResponse(false));
       })
     );
@@ -463,31 +415,21 @@ self.addEventListener('fetch', (event) => {
       .catch(async () => {
         const cached = await matchCachedAsset(req, url);
         if (cached) return cached;
-
         if (isNavigation) {
           const fallbackPage = await matchFallbackPage(url.pathname);
           if (fallbackPage) return fallbackPage;
         }
-
         return offlineFallbackResponse(isNavigation);
       })
   );
 });
 
 self.addEventListener('push', (event) => {
-  let payload = {
-    title: 'منظومة سند',
-    body: 'وصلك تحديث جديد في منظومة سند',
-    url: './',
-    dir: preferredDir
-  };
-
+  let payload = { title: 'منظومة سند', body: 'وصلك تحديث جديد في منظومة سند', url: './', dir: preferredDir };
   try {
     if (event.data) {
       const parsed = event.data.json();
-      if (parsed && typeof parsed === 'object') {
-        payload = Object.assign({}, payload, parsed);
-      }
+      if (parsed && typeof parsed === 'object') payload = Object.assign({}, payload, parsed);
     }
   } catch (_) {
     try {
@@ -528,11 +470,7 @@ self.addEventListener('notificationclick', (event) => {
           dir
         });
       } else if (peer) {
-        await notifyClients({
-          type: 'OPEN_PEER',
-          peer,
-          dir
-        });
+        await notifyClients({ type: 'OPEN_PEER', peer, dir });
       }
 
       const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -549,9 +487,7 @@ self.addEventListener('notificationclick', (event) => {
           return client;
         }
       }
-      if (self.clients.openWindow) {
-        return self.clients.openWindow(safeUrl);
-      }
+      if (self.clients.openWindow) return self.clients.openWindow(safeUrl);
       return null;
     })()
   );

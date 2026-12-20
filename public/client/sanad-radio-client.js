@@ -5,8 +5,7 @@
     { url: '/radio/track-01.mp3', title: 'مقطع 01' },
     { url: '/radio/track-02.mp3', title: 'مقطع 02' },
     { url: '/radio/track-03.mp3', title: 'مقطع 03' },
-    { url: '/radio/track-04.mp3', title: 'مقطع 04' },
-    { url: '/radio/track-05.mp3', title: 'مقطع 05' }
+    { url: '/radio/track-04.mp3', title: 'مقطع 04' }
   ];
 
   const CHANNEL_TITLE = 'راديو سند -- البث الدولي الذكي عبر الأقمار الصناعية';
@@ -41,6 +40,21 @@
   function setStatus(text) {
     const el = document.getElementById('sanadRadioStatusEl');
     if (el) el.textContent = text;
+  }
+
+  function emitParentState() {
+    try {
+      if (window.parent && window.parent !== window) {
+        const items = collectFeedItems();
+        const cur = items[feedIndex] || {};
+        window.parent.postMessage({
+          type: 'SANAD_RADIO_STATE',
+          playing: isPlaying,
+          index: feedIndex,
+          title: cur.title || CHANNEL_TITLE
+        }, window.location.origin);
+      }
+    } catch (_) {}
   }
 
   function ensureMediaElements() {
@@ -112,7 +126,7 @@
     const clean = String(rawUrl || '').trim();
     if (!clean) return '';
     if (/^(https?:)?\/\//i.test(clean) || clean.startsWith('/')) return clean;
-    return `/radio/${clean.replace(/^\/+/, '')}`;
+    return `/radio/${clean.replace(/^(?:\.\/)?(?:radio\/)?/i, '')}`;
   }
 
   function collectFeedItems() {
@@ -240,10 +254,10 @@
           feedIndex = 0;
           retryTimer = setTimeout(() => {
             if (isActiveToken(token)) playContinuousFeed(token, 0);
-          }, 1500);
+          }, 1800);
           return;
         }
-        const delayMs = Math.min(2500, 350 * nextFails);
+        const delayMs = Math.min(2500, 400 * nextFails);
         retryTimer = setTimeout(() => {
           if (isActiveToken(token)) playContinuousFeed(token, nextFails);
         }, delayMs);
@@ -267,12 +281,14 @@
           .then(() => {
             if (!isActiveToken(token)) return;
             setStatus(LIVE_LABEL);
+            emitParentState();
           })
           .catch(() => {
             stepForward(true);
           });
       } else {
         setStatus(LIVE_LABEL);
+        emitParentState();
       }
     } catch (_) {
       stepForward(true);
@@ -300,6 +316,7 @@
     ensureStopButton();
     renderSanadChannel();
     setStatus(LIVE_LABEL);
+    emitParentState();
     playContinuousFeed(token, 0);
     if (syncServer) notifyServerRadioState(true);
   }
@@ -312,7 +329,22 @@
     ensureStopButton();
     renderSanadChannel();
     setStatus(STOPPED_LABEL);
+    emitParentState();
     if (syncServer) notifyServerRadioState(false);
+  }
+
+  function nextTrack(opts = {}) {
+    const { syncServer = true } = opts || {};
+    const items = collectFeedItems();
+    if (!items.length) return;
+    feedIndex = (feedIndex + 1) % items.length;
+    if (isPlaying) {
+      playContinuousFeed(nextToken(), 0);
+      if (syncServer) notifyServerRadioState(true);
+    } else {
+      renderSanadChannel();
+      emitParentState();
+    }
   }
 
   function pushIncomingBroadcast(entry) {
@@ -442,8 +474,23 @@
     } catch (_) {}
   }
 
+  function cleanupSocket() {
+    if (wsReconnectTimer) {
+      clearTimeout(wsReconnectTimer);
+      wsReconnectTimer = null;
+    }
+    if (wsSocket) {
+      try {
+        wsSocket.onclose = null;
+        wsSocket.close();
+      } catch (_) {}
+      wsSocket = null;
+    }
+  }
+
   function connectRadioSocket() {
-    if (typeof WebSocket === 'undefined' || !window.location?.host) return;
+    if (document.hidden || typeof WebSocket === 'undefined' || !window.location?.host) return;
+    cleanupSocket();
     try {
       const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const socketUrl = `${proto}//${window.location.host}`;
@@ -470,8 +517,9 @@
       };
 
       wsSocket.onclose = () => {
-        if (wsReconnectTimer) clearTimeout(wsReconnectTimer);
-        wsReconnectTimer = setTimeout(connectRadioSocket, 4000);
+        if (!document.hidden) {
+          wsReconnectTimer = setTimeout(connectRadioSocket, 4000);
+        }
       };
     } catch (_) {}
   }
@@ -480,6 +528,7 @@
     renderUI: renderSanadChannel,
     startSyncedRadio: () => startRadio({ syncServer: true }),
     playChannel: () => startRadio({ syncServer: true }),
+    nextTrack: () => nextTrack({ syncServer: true }),
     setShowAllChannels: renderSanadChannel,
     appendBroadcast: pushIncomingBroadcast,
     stopRadio: () => stopRadio({ syncServer: true })
@@ -495,17 +544,19 @@
     if (data.type === 'SANAD_RADIO_CONTROL') {
       if (data.action === 'play') startRadio({ syncServer: true });
       else if (data.action === 'stop') stopRadio({ syncServer: true });
-      else if (data.action === 'next') {
-        const items = collectFeedItems();
-        if (items.length) {
-          feedIndex = (feedIndex + 1) % items.length;
-          if (isPlaying) playContinuousFeed(nextToken(), 0);
-        }
-      }
+      else if (data.action === 'next') nextTrack({ syncServer: true });
     }
   });
 
-  window.addEventListener('pagehide', () => stopRadio({ syncServer: false }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) cleanupSocket();
+    else connectRadioSocket();
+  });
+
+  window.addEventListener('pagehide', () => {
+    cleanupSocket();
+    stopRadio({ syncServer: false });
+  });
 
   document.addEventListener('DOMContentLoaded', () => {
     ensureMediaElements();

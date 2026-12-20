@@ -4,15 +4,15 @@ const path = require('path');
 const { state, saveState } = require('../core/store');
 const sessionService = require('../services/sessionService');
 
-const MODULE_VERSION = '19.9.2';
+const MODULE_VERSION = '19.9.3';
 const DEFAULT_CALLS_LIMIT = 50;
 const MAX_CALLS_LIMIT = 200;
 const CARD_NUMBER_REGEX = /^88\d{6}$/;
 
 function toAsciiDigits(value) {
   return String(value === undefined || value === null ? '' : value)
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+    .replace(/[٠-٩]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1776));
 }
 
 function loadVoiceCallService() {
@@ -58,6 +58,16 @@ function pickParam(source, key) {
     return String(source.get(key) || '').trim();
   }
   return String(source[key] || '').trim();
+}
+
+function extractToken(source, headers) {
+  const direct = pickParam(source, 'token');
+  if (direct) return direct;
+  const auth = headers && (headers.authorization || headers.Authorization);
+  if (typeof auth === 'string' && auth.toLowerCase().startsWith('bearer ')) {
+    return auth.slice(7).trim();
+  }
+  return '';
 }
 
 function normalizeCard(card) {
@@ -145,6 +155,7 @@ async function handleVoiceCallsApi({
   method,
   query,
   body,
+  headers,
   sendJson,
   safeSessionHelper: injectedHelper
 }) {
@@ -154,7 +165,7 @@ async function handleVoiceCallsApi({
 
   try {
     if (pathname === '/api/client/calls' && method === 'GET') {
-      const token = pickParam(query, 'token');
+      const token = extractToken(query, headers);
       const cardNumber = pickParam(query, 'cardNumber');
       const limit = parseLimit(pickParam(query, 'limit'));
       const session = await resolveSession({ token, cardNumber, injectedHelper });
@@ -196,7 +207,7 @@ async function handleVoiceCallsApi({
         });
       }
 
-      const token = pickParam(body, 'token');
+      const token = extractToken(body, headers);
       const cardNumber = pickParam(body, 'cardNumber');
       const session = await resolveSession({ token, cardNumber, injectedHelper });
 
@@ -221,14 +232,31 @@ async function handleVoiceCallsApi({
 
       const rawCalleeCard = normalizeCard(body && body.calleeCard);
       const calleeCard = isValidSanadCard(rawCalleeCard) ? rawCalleeCard : '';
+      const calleeTarget = String((body && body.calleeTarget) || '').trim();
+      const channel = String((body && body.channel) || '').trim();
+
+      if (calleeCard && calleeCard === callerCard) {
+        return sendJson(400, {
+          ok: false,
+          message: 'لا يمكن بدء مكالمة مع نفس بطاقة المتصل.'
+        });
+      }
+
+      if (!calleeCard && !calleeTarget && !channel) {
+        return sendJson(400, {
+          ok: false,
+          message: 'يجب تحديد رقم بطاقة المستلم أو هدف المكالمة.'
+        });
+      }
+
       const callType = normalizeCallType(body && (body.callType || body.mediaType || body.mode));
 
       const result = await voiceCallService.startVoiceCall(state, {
         callerCard,
         callerName: session.subscriberName || '',
         calleeCard,
-        calleeTarget: body && body.calleeTarget,
-        channel: body && body.channel,
+        calleeTarget,
+        channel,
         callType
       });
 
@@ -249,7 +277,7 @@ async function handleVoiceCallsApi({
     }
 
     if (pathname === '/api/client/calls/status' && method === 'POST') {
-      const token = pickParam(body, 'token');
+      const token = extractToken(body, headers);
       const cardNumber = pickParam(body, 'cardNumber');
       const session = await resolveSession({ token, cardNumber, injectedHelper });
 

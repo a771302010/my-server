@@ -3,9 +3,16 @@
 
 (function () {
   const MAX_PEAKS = 36;
+  const DB_NAME = "sanad_audio_vault_v1";
+  const STORE_NAME = "clips";
   const pendingOutbox = new Map();
+  const memoryVault = new Map();
+  const audioListeners = new Set();
+
   let activeAudioEl = null;
   let activeAudioUrl = "";
+  let activeMsgId = "";
+  let dbPromise = null;
 
   function normalizePeer(v) {
     const s = String(v || "").trim();
@@ -39,6 +46,61 @@
       if (sanadId) headers["x-sanad-id"] = sanadId;
     } catch (_) {}
     return headers;
+  }
+
+  function openVaultDb() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve) => {
+      try {
+        if (typeof indexedDB === "undefined") return resolve(null);
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: "key" });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (_) {
+        resolve(null);
+      }
+    });
+    return dbPromise;
+  }
+
+  async function saveClipToVault(key, blob, mimeType) {
+    if (!key || !(blob instanceof Blob)) return;
+    const rec = { key: String(key), blob, mimeType: mimeType || blob.type || "audio/webm", ts: Date.now() };
+    memoryVault.set(rec.key, rec);
+    const db = await openVaultDb();
+    if (!db) return;
+    try {
+      await new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).put(rec);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    } catch (_) {}
+  }
+
+  async function getClipFromVault(key) {
+    if (!key) return null;
+    const k = String(key);
+    if (memoryVault.has(k)) return memoryVault.get(k).blob;
+    const db = await openVaultDb();
+    if (!db) return null;
+    try {
+      return await new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const req = tx.objectStore(STORE_NAME).get(k);
+        req.onsuccess = () => resolve(req.result ? req.result.blob : null);
+        req.onerror = () => resolve(null);
+      });
+    } catch (_) {
+      return null;
+    }
   }
 
   function resolveMediaUrl(rawUrl) {
@@ -120,24 +182,36 @@
     });
   }
 
-  async function uploadMediaFile(fileOrBlob, kind, fileName) {
+  async function uploadMediaFile(fileOrBlob, kind, fileName, retries = 2) {
     const isAudio = kind === "audio";
     const endpoint = isAudio ? "/api/upload/audio" : "/api/uploads";
     const defaultName = isAudio ? "voice.webm" : "image.jpg";
-    const fd = new FormData();
-    fd.append("kind", isAudio ? "audio" : kind || "file");
-    fd.append("file", fileOrBlob, fileName || defaultName);
+    let lastErr = null;
 
-    const resp = await fetch(endpoint, {
-      method: "POST",
-      headers: getAuthHeaders(),
-      body: fd
-    });
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok || !data.ok || !data.url) {
-      throw new Error(data.error || `upload_failed_${resp.status}`);
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        const fd = new FormData();
+        fd.append("kind", isAudio ? "audio" : kind || "file");
+        fd.append("file", fileOrBlob, fileName || defaultName);
+
+        const resp = await fetch(endpoint, {
+          method: "POST",
+          headers: getAuthHeaders(),
+          body: fd
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.ok || !data.url) {
+          throw new Error(data.error || `upload_failed_${resp.status}`);
+        }
+        return data;
+      } catch (err) {
+        lastErr = err;
+        if (attempt < retries) {
+          await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+        }
+      }
     }
-    return data;
+    throw lastErr || new Error("upload_failed");
   }
 
   function mergeMessagesKeepLocal(serverList = [], localList = []) {
@@ -197,7 +271,10 @@
     let peaks = [];
     if (fileOrBlob instanceof Blob) {
       localPreviewUrl = URL.createObjectURL(fileOrBlob);
-      if (kind === "audio") peaks = await computeAudioPeaks(fileOrBlob);
+      if (kind === "audio") {
+        await saveClipToVault(id, fileOrBlob, fileOrBlob.type || "audio/webm");
+        peaks = await computeAudioPeaks(fileOrBlob);
+      }
     }
 
     const optimisticMsg = {
@@ -229,6 +306,9 @@
           kind === "audio" ? "audio" : (kind || "file"),
           fileName
         );
+        if (kind === "audio" && uploaded?.url) {
+          await saveClipToVault(uploaded.url, fileOrBlob, uploaded.mimeType || fileOrBlob.type);
+        }
       }
 
       const payload = {
@@ -264,7 +344,7 @@
       };
       pendingOutbox.delete(id);
       if (localPreviewUrl) {
-        setTimeout(() => { try { URL.revokeObjectURL(localPreviewUrl); } catch (_) {} }, 25000);
+        setTimeout(() => { try { URL.revokeObjectURL(localPreviewUrl); } catch (_) {} }, 60000);
       }
       if (typeof onSettled === "function") onSettled(null, finalMsg);
       return finalMsg;
@@ -276,55 +356,123 @@
     }
   }
 
+  async function retryFailedMessage(msgId, callbacks = {}) {
+    const item = pendingOutbox.get(msgId);
+    if (!item) return null;
+    const m = item.message;
+    return sendStableMessage({
+      from: m.from,
+      to: m.to,
+      threadId: m.threadId,
+      scope: m.scope,
+      kind: m.kind,
+      fileOrBlob: item.fileOrBlob,
+      fileName: m.mediaName,
+      text: m.text,
+      durationSec: parseInt(m.audioDur, 10) || 0,
+      onOptimistic: callbacks.onOptimistic,
+      onSettled: callbacks.onSettled
+    });
+  }
+
+  function emitAudioState(state, msgId = "") {
+    for (const fn of audioListeners) {
+      try { fn({ state, msgId: msgId || activeMsgId }); } catch (_) {}
+    }
+  }
+
   function stopActiveAudio() {
+    const prevId = activeMsgId;
     if (activeAudioEl) {
       try { activeAudioEl.pause(); activeAudioEl.currentTime = 0; } catch (_) {}
       activeAudioEl = null;
       activeAudioUrl = "";
+      activeMsgId = "";
     }
+    if (prevId) emitAudioState("stopped", prevId);
+  }
+
+  async function tryPlaySrc(src, msgId) {
+    const audio = new Audio(src);
+    audio.preload = "auto";
+    audio.playsInline = true;
+    activeAudioEl = audio;
+    activeAudioUrl = src;
+    activeMsgId = msgId || "";
+
+    audio.addEventListener("ended", () => {
+      if (activeAudioEl === audio) {
+        const endedId = activeMsgId;
+        activeAudioEl = null;
+        activeAudioUrl = "";
+        activeMsgId = "";
+        emitAudioState("ended", endedId);
+      }
+    });
+    audio.addEventListener("error", () => {
+      emitAudioState("error", msgId);
+    });
+
+    await audio.play();
+    emitAudioState("playing", msgId);
+    return true;
   }
 
   async function playVoiceMessage(msg, onToast) {
+    const msgId = String((msg && msg.id) || "");
     const rawSrc = (msg && (msg.audioUrl || msg.audioDataUrl || msg.mediaUrl)) || "";
-    if (!isPlayableAudioSrc(rawSrc)) {
-      if (typeof onToast === "function") onToast("المقطع الصوتي غير متوفر (لا يوجد رابط صالح)");
-      return false;
-    }
+    const resolved = isPlayableAudioSrc(rawSrc) ? (resolveMediaUrl(rawSrc) || rawSrc) : "";
 
-    const src = resolveMediaUrl(rawSrc) || rawSrc;
-    if (activeAudioEl && activeAudioUrl === src && !activeAudioEl.paused) {
+    if (activeAudioEl && activeMsgId === msgId && !activeAudioEl.paused) {
       stopActiveAudio();
       return true;
     }
     stopActiveAudio();
 
-    try {
-      const audio = new Audio(src);
-      audio.preload = "auto";
-      audio.playsInline = true;
-      activeAudioEl = audio;
-      activeAudioUrl = src;
+    // 1) محاولة التشغيل المباشر من الرابط
+    if (resolved) {
+      try {
+        return await tryPlaySrc(resolved, msgId);
+      } catch (_) {}
 
-      audio.addEventListener("ended", () => {
-        if (activeAudioEl === audio) { activeAudioEl = null; activeAudioUrl = ""; }
-      });
-
-      await audio.play();
-      return true;
-    } catch (err) {
-      activeAudioEl = null;
-      activeAudioUrl = "";
-      if (typeof onToast === "function") {
-        const msgErr = String(err?.name || err?.message || "");
-        if (msgErr.includes("NotAllowed")) onToast("اضغط مرة أخرى لتفعيل التشغيل الصوتي");
-        else if (msgErr.includes("NotSupported") || msgErr.includes("MEDIA_ERR_SRC_NOT_SUPPORTED")) {
-          onToast("صيغة المقطع الصوتي غير مدعومة على هذا الجهاز");
-        } else {
-          onToast("تعذر تحميل المقطع الصوتي من الخادم");
+      // 2) محاولة التحميل عبر fetch مع الترويسات (مفيد عند وجود حماية أو Range)
+      try {
+        const resp = await fetch(resolved, { headers: getAuthHeaders() });
+        if (resp.ok) {
+          const blob = await resp.blob();
+          if (blob && blob.size > 0) {
+            await saveClipToVault(rawSrc, blob, blob.type);
+            const blobUrl = URL.createObjectURL(blob);
+            return await tryPlaySrc(blobUrl, msgId);
+          }
         }
-      }
-      return false;
+      } catch (_) {}
     }
+
+    // 3) استرجاع من الخزينة المحلية (IndexedDB / Memory) إذا اختفى الملف من السيرفر
+    const vaultedBlob = (await getClipFromVault(rawSrc)) || (await getClipFromVault(msgId));
+    if (vaultedBlob && vaultedBlob.size > 0) {
+      try {
+        const blobUrl = URL.createObjectURL(vaultedBlob);
+        return await tryPlaySrc(blobUrl, msgId);
+      } catch (_) {}
+    }
+
+    if (typeof onToast === "function") {
+      onToast("المقطع الصوتي غير متوفر على الخادم أو الجهاز");
+    }
+    emitAudioState("unavailable", msgId);
+    return false;
+  }
+
+  async function getRtcConfig(networkProfile = "auto") {
+    try {
+      const resp = await fetch(`/api/rtc/config?network=${encodeURIComponent(networkProfile)}`, {
+        headers: getAuthHeaders()
+      });
+      if (resp.ok) return await resp.json();
+    } catch (_) {}
+    return { ok: false, iceServers: [{ urls: "stun:stun.l.google.com:19302" }], turnConfigured: false };
   }
 
   window.SanadChatAudioFix = {
@@ -333,9 +481,15 @@
     renderWaveformInto,
     mergeMessagesKeepLocal,
     sendStableMessage,
+    retryFailedMessage,
     playVoiceMessage,
     stopActiveAudio,
     isPlayableAudioSrc,
-    resolveMediaUrl
+    resolveMediaUrl,
+    getRtcConfig,
+    onAudioStateChange(fn) {
+      if (typeof fn === "function") audioListeners.add(fn);
+      return () => audioListeners.delete(fn);
+    }
   };
 })();

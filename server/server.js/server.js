@@ -33,7 +33,7 @@ const ADMIN_ACCESS_KEY = String(
 ).trim();
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
 const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
-const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.8.0-sanad");
+const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.8.1-sanad");
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -237,7 +237,7 @@ function normalizeNetworkProfile(raw = "") {
 }
 
 function detectNetworkProfile(req) {
-  const headerVal = req?.headers?.["x-sanad-network"] || req?.headers?.["save-data"] === "on" ? "1x" : "";
+  const headerVal = req?.headers?.["x-sanad-network"] || (req?.headers?.["save-data"] === "on" ? "1x" : "");
   const queryVal = req?.query?.network || req?.query?.profile || "";
   const profile = normalizeNetworkProfile(queryVal || headerVal);
   const profiles = {
@@ -668,7 +668,7 @@ function flushIceCandidates(callId, peerId, targetIds) {
   const list = pendingIceByCall.get(key);
   if (!list || !list.length) return;
   pendingIceByCall.delete(key);
-  const targets = Array.isArray(targetIds) ? targetIds.filter(Boolean) : [];
+  const targets = Array.isArray(targetIds) ? targetIds.map(normalizePeerId).filter(Boolean) : [];
   if (!targets.length) return;
   for (const candidate of list) {
     broadcast({ type: "call_signal", signal: { action: "candidate", callId, from: peerId, to: targets[0], candidate } }, targets);
@@ -787,8 +787,17 @@ function syncContactEverywhere(rawContact, { attachToGroupId = "", attachToRoomC
   store.contacts[code] = contact;
   if (contact.email) registerIdentityForAccount({ accountKey: contact.email, sanadCode: code, setActive: false });
   if (contact.phone) registerIdentityForAccount({ accountKey: contact.phone, sanadCode: code, setActive: false });
-  if (attachToGroupId) { const grp = store.groups.find((g) => g.id === attachToGroupId); if (grp && !grp.members.includes(code)) grp.members.push(code); }
-  if (attachToRoomCode) { const room = store.rooms.find((r) => r.code === attachToRoomCode); if (room) { room.members = Array.isArray(room.members) ? room.members : []; if (!room.members.includes(code)) room.members.push(code); } }
+  if (attachToGroupId) {
+    const grp = store.groups.find((g) => g.id === attachToGroupId);
+    if (grp && !grp.members.includes(code)) grp.members.push(code);
+  }
+  if (attachToRoomCode) {
+    const room = store.rooms.find((r) => r.code === attachToRoomCode);
+    if (room) {
+      room.members = Array.isArray(room.members) ? room.members : [];
+      if (!room.members.includes(code)) room.members.push(code);
+    }
+  }
   return contact;
 }
 
@@ -814,7 +823,16 @@ function isSavedInContacts(peerId, ownerCode = "") {
 
 function buildVCard(contact) {
   const safeName = String(contact.name || contact.code).replace(/[\r\n;]/g, " ");
-  return ["BEGIN:VCARD", "VERSION:3.0", `FN:${safeName}`, "ORG:Sanad Digital Network", `TEL;TYPE=CELL,VOICE:${contact.code}`, contact.email ? `EMAIL;TYPE=INTERNET:${contact.email}` : "", `NOTE:Sanad ID ${contact.code} (${contact.plan || "Sanad"})`, "END:VCARD"].filter(Boolean).join("\r\n");
+  return [
+    "BEGIN:VCARD",
+    "VERSION:3.0",
+    `FN:${safeName}`,
+    "ORG:Sanad Digital Network",
+    `TEL;TYPE=CELL,VOICE:${contact.code}`,
+    contact.email ? `EMAIL;TYPE=INTERNET:${contact.email}` : "",
+    `NOTE:Sanad ID ${contact.code} (${contact.plan || "Sanad"})`,
+    "END:VCARD"
+  ].filter(Boolean).join("\r\n");
 }
 
 function getLocalRadioTrackPaths() {
@@ -867,7 +885,12 @@ function isValidHttpUrl(raw) {
     const u = new URL(String(raw || "").trim());
     if (u.protocol !== "http:" && u.protocol !== "https:") return false;
     const host = u.hostname.toLowerCase();
-    if (["localhost", "127.0.0.1", "::1", "0.0.0.0"].includes(host) || host.endsWith(".local") || host.endsWith(".internal") || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(host)) return false;
+    if (
+      ["localhost", "127.0.0.1", "::1", "0.0.0.0"].includes(host) ||
+      host.endsWith(".local") ||
+      host.endsWith(".internal") ||
+      /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(host)
+    ) return false;
     return true;
   } catch (_) { return false; }
 }
@@ -882,7 +905,12 @@ async function trySendEmailBestEffort({ to, subject, text }) {
     const resp = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: process.env.RESEND_FROM_EMAIL || process.env.MAIL_FROM || "Sanad <no-reply@sanad.local>", to: [email], subject, text }),
+      body: JSON.stringify({
+        from: process.env.RESEND_FROM_EMAIL || process.env.MAIL_FROM || "Sanad <no-reply@sanad.local>",
+        to: [email],
+        subject,
+        text
+      }),
       signal: controller.signal
     });
     clearTimeout(timer);
@@ -932,9 +960,15 @@ async function sendWebPushToPeer(targetId, notif) {
   const alive = []; let sent = 0, pruned = 0;
   if (pushEnabled && subs.length) {
     const payload = JSON.stringify({
-      title: notif.title || "منظومة سند", body: notif.body || "وصلك تحديث جديد", kind: notif.kind || "message",
-      callKind: notif.callKind || "", callId: notif.callId || "", ring: Boolean(notif.ring),
-      from: notif.from || "", fromName: notif.fromName || "", peer: notif.threadId || notif.from || "",
+      title: notif.title || "منظومة سند",
+      body: notif.body || "وصلك تحديث جديد",
+      kind: notif.kind || "message",
+      callKind: notif.callKind || "",
+      callId: notif.callId || "",
+      ring: Boolean(notif.ring),
+      from: notif.from || "",
+      fromName: notif.fromName || "",
+      peer: notif.threadId || notif.from || "",
       threadId: notif.threadId || notif.from || "",
       url: (notif.threadId || notif.from) ? `./?peer=${encodeURIComponent(notif.threadId || notif.from)}` : "./",
       tag: notif.kind === "call" ? `sanad-call-${notif.from || norm}` : `sanad-msg-${notif.threadId || notif.from || "general"}`,
@@ -942,14 +976,26 @@ async function sendWebPushToPeer(targetId, notif) {
     });
     for (const sub of subs) {
       if (!sub?.endpoint) continue;
-      try { await webpush.sendNotification(sub, payload, { TTL: notif.kind === "call" ? 35 : 300, urgency: notif.kind === "call" ? "high" : "normal" }); alive.push(sub); sent++; }
-      catch (err) { if ([404, 410].includes(Number(err?.statusCode || 0))) pruned++; else alive.push(sub); }
+      try {
+        await webpush.sendNotification(sub, payload, { TTL: notif.kind === "call" ? 35 : 300, urgency: notif.kind === "call" ? "high" : "normal" });
+        alive.push(sub);
+        sent++;
+      } catch (err) {
+        if ([404, 410].includes(Number(err?.statusCode || 0))) pruned++;
+        else alive.push(sub);
+      }
     }
-    if (alive.length) store.pushSubscriptions[norm] = alive.slice(-10); else delete store.pushSubscriptions[norm];
+    if (alive.length) store.pushSubscriptions[norm] = alive.slice(-10);
+    else delete store.pushSubscriptions[norm];
     if (pruned > 0) persistStore();
   }
   if (sent === 0) {
-    await dispatchMobilePushNotification({ toSanadId: norm, title: notif.title, body: notif.body, data: { kind: notif.kind, callId: notif.callId || "", from: notif.from || "" } });
+    await dispatchMobilePushNotification({
+      toSanadId: norm,
+      title: notif.title,
+      body: notif.body,
+      data: { kind: notif.kind, callId: notif.callId || "", from: notif.from || "" }
+    });
   }
   return { sent, pruned };
 }
@@ -960,17 +1006,28 @@ function parseMultipartSingleFile(req) {
     const m = ct.match(/boundary=(?:"([^"]+)"|([^;]+))/i);
     if (!m) return reject(new Error("invalid_multipart_boundary"));
     const boundary = Buffer.from(`--${m[1] || m[2]}`);
-    const chunks = []; let total = 0, aborted = false;
+    const chunks = [];
+    let total = 0, settled = false;
+
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      try { req.destroy(); } catch (_) {}
+      reject(err);
+    };
+
     req.on("data", (chunk) => {
-      if (aborted) return;
+      if (settled) return;
       total += chunk.length;
-      if (total > MAX_UPLOAD_BYTES + 1024 * 1024) { aborted = true; req.destroy(); return reject(new Error("file_too_large")); }
+      if (total > MAX_UPLOAD_BYTES + 1024 * 1024) return fail(new Error("file_too_large"));
       chunks.push(chunk);
     });
-    req.on("error", (e) => { if (!aborted) reject(e); });
+    req.on("error", (e) => fail(e));
     req.on("end", () => {
-      if (aborted) return;
-      const buf = Buffer.concat(chunks), fields = {}; let file = null, pos = buf.indexOf(boundary);
+      if (settled) return;
+      settled = true;
+      const buf = Buffer.concat(chunks), fields = {};
+      let file = null, pos = buf.indexOf(boundary);
       while (pos !== -1) {
         const start = pos + boundary.length;
         if (buf.slice(start, start + 2).equals(Buffer.from("--"))) break;
@@ -981,10 +1038,15 @@ function parseMultipartSingleFile(req) {
         if (nextBoundary === -1) break;
         let partBody = buf.slice(bodyStart, nextBoundary);
         if (partBody.slice(-2).equals(Buffer.from("\r\n"))) partBody = partBody.slice(0, -2);
-        const nameMatch = rawHeaders.match(/name="([^"]+)"/i), fileMatch = rawHeaders.match(/filename="([^"]*)"/i), typeMatch = rawHeaders.match(/Content-Type:\s*([^\r\n]+)/i);
+        const nameMatch = rawHeaders.match(/name="([^"]+)"/i);
+        const fileMatch = rawHeaders.match(/filename="([^"]*)"/i);
+        const typeMatch = rawHeaders.match(/Content-Type:\s*([^\r\n]+)/i);
         const fieldName = nameMatch ? nameMatch[1] : "";
-        if (fileMatch && fileMatch[1]) file = { fieldName, fileName: fileMatch[1], mimeType: typeMatch ? typeMatch[1].trim() : "", buffer: partBody };
-        else if (fieldName) fields[fieldName] = partBody.toString("utf8");
+        if (fileMatch && fileMatch[1]) {
+          file = { fieldName, fileName: fileMatch[1], mimeType: typeMatch ? typeMatch[1].trim() : "", buffer: partBody };
+        } else if (fieldName) {
+          fields[fieldName] = partBody.toString("utf8");
+        }
         pos = nextBoundary;
       }
       resolve({ fields, file });
@@ -1045,7 +1107,9 @@ function serveIconRoute(req, res) {
   if (!iconInfo) return false;
   res.setHeader("Cache-Control", "public, max-age=60, must-revalidate");
   res.type(iconInfo.mime);
-  fs.createReadStream(iconInfo.filePath).pipe(res);
+  const stream = fs.createReadStream(iconInfo.filePath);
+  stream.on("error", () => { if (!res.headersSent) res.status(500).end(); });
+  stream.pipe(res);
   return true;
 }
 
@@ -1061,8 +1125,16 @@ function handleManifest(_req, res) {
   if (fs.existsSync(webManifest)) return res.type("application/manifest+json").sendFile(webManifest);
   if (fs.existsSync(customManifest)) return res.type("application/manifest+json").sendFile(customManifest);
   res.type("application/manifest+json").json({
-    name: "Sanad — منظومة الاتصال الرقمية", short_name: "Sanad", start_url: "/sanad-client-shell.html", scope: "/",
-    display: "standalone", orientation: "portrait", background_color: "#071118", theme_color: "#0b1b26", lang: "ar", dir: "rtl",
+    name: "Sanad — منظومة الاتصال الرقمية",
+    short_name: "Sanad",
+    start_url: "/sanad-client-shell.html",
+    scope: "/",
+    display: "standalone",
+    orientation: "portrait",
+    background_color: "#071118",
+    theme_color: "#0b1b26",
+    lang: "ar",
+    dir: "rtl",
     icons: [
       { src: "/icon-192.png?v=20261221", sizes: "192x192", type: "image/png", purpose: "any maskable" },
       { src: "/icon-512.png?v=20261221", sizes: "512x512", type: "image/png", purpose: "any maskable" },
@@ -1081,6 +1153,7 @@ app.get("/share", (req, res) => {
   res.type("html").send(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>دعوة سَنَد — ${code}</title></head><body style="font-family:sans-serif;background:#071118;color:#f8fafc;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;"><div style="max-width:420px;width:100%;background:#112031;border:1px solid #38bdf8;border-radius:18px;padding:24px;text-align:center;"><h2>منظومة سَنَد</h2><p>رقم الاتصال: <strong>${code}</strong></p><a href="${inviteUrl}" style="display:inline-block;margin-top:12px;background:#22c55e;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px;font-weight:700;">فتح المحادثة في سَنَد</a></div></body></html>`);
 });
 
+/* External Route Modules */
 app.use(async (req, res, next) => {
   const sendJson = (status, payload) => res.status(status).json(payload);
   try {
@@ -1092,7 +1165,9 @@ app.use(async (req, res, next) => {
       const handled = await handleClientApi({ req, pathname: req.path, method: req.method, query: req.query, body: req.body, sendJson });
       if (handled !== false) return;
     }
-  } catch (_) {}
+  } catch (err) {
+    console.error("External route module error:", err?.message || err);
+  }
   next();
 });
 
@@ -1300,11 +1375,17 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   setPeerPresenceRecord({ sanadId: from, mode: "online", platform: "mobile", ts: Date.now() });
   if (isSpamBurst(from, to)) return { ok: false, error: "anti_spam_throttled" };
 
-  const hasContent = Boolean(String(body.text || "").trim() || String(body.audioUrl || body.audioDataUrl || "").trim() || String(body.mediaUrl || body.attachmentDataUrl || "").trim() || (body.enc && typeof body.enc === "object"));
+  const hasContent = Boolean(
+    String(body.text || "").trim() ||
+    String(body.audioUrl || body.audioDataUrl || "").trim() ||
+    String(body.mediaUrl || body.attachmentDataUrl || "").trim() ||
+    (body.enc && typeof body.enc === "object")
+  );
   if (!hasContent) return { ok: false, error: "empty_message" };
 
   const isGroup = isGroupOrRoomId(to);
   const scope = classifyThreadScope(to, body.scope);
+  let membershipChanged = false;
   if (isGroup) {
     const ch = store.groups.find((g) => g.id === to);
     if (ch && ch.kind === "channel") {
@@ -1314,8 +1395,11 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
     const members = getGroupOrRoomMembers(to);
     if (!members.includes(from) && from !== SUPPORT_LINE) {
       const grp = store.groups.find((g) => g.id === to);
-      if (grp) grp.members.push(from);
-      else { const room = store.rooms.find((r) => r.code === to); if (room) { room.members = room.members || []; room.members.push(from); } }
+      if (grp) { grp.members.push(from); membershipChanged = true; }
+      else {
+        const room = store.rooms.find((r) => r.code === to);
+        if (room) { room.members = room.members || []; room.members.push(from); membershipChanged = true; }
+      }
     }
   }
 
@@ -1374,7 +1458,9 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
     msg.deliveryStatus = "delivered";
     broadcast({ type: "message_ack", id: msg.id, to, scope, delivered: true, status: "✓✓", deliveryStatus: "delivered" }, [from]);
   }
-  persistStore();
+  if (membershipChanged || !delivered) persistStore();
+  else persistStore();
+
   if (senderWs && senderWs.readyState === 1) {
     try { senderWs.send(JSON.stringify({ type: "message_ack", id: msg.id, to, scope, delivered, status: msg.status, deliveryStatus: msg.deliveryStatus })); } catch (_) {}
   }
@@ -1460,7 +1546,7 @@ app.post("/api/calls/signal", rateLimit({ windowMs: 60_000, max: 180, keyPrefix:
   const sig = req.body && typeof req.body === "object" ? req.body : null;
   if (!sig?.action || !sig?.from || !sig?.to) return res.status(400).json({ ok: false, error: "invalid_signal" });
   const from = normalizePeerId(sig.from), to = normalizePeerId(sig.to);
-  if (!from || !to) return res.status(400).json({ ok: false, error: "invalid_parties" });
+  if (!from || !to || isGroupOrRoomId(to)) return res.status(400).json({ ok: false, error: "invalid_parties" });
   markPeerActivity(from);
   setPeerPresenceRecord({ sanadId: from, mode: "online", platform: "mobile", ts: Date.now() });
   const callKind = (sig.callKind || sig.kind) === "video" ? "video" : "audio";
@@ -1864,8 +1950,11 @@ function pipeUpstreamWithRedirects(rawUrl, res, cleanupRef, fallbackPump, redire
       return pipeUpstreamWithRedirects(new URL(upRes.headers.location, rawUrl).toString(), res, cleanupRef, fallbackPump, redirectsLeft - 1);
     }
     if (upRes.statusCode && upRes.statusCode >= 400) { upRes.destroy(); return fallbackPump ? fallbackPump() : res.status(503).end(); }
+    if (!res.headersSent && upRes.headers["content-type"]) {
+      res.setHeader("Content-Type", String(upRes.headers["content-type"]));
+    }
     upRes.pipe(res);
-    upRes.on("error", () => (fallbackPump ? fallbackPump() : res.end()));
+    upRes.on("error", () => { try { upRes.destroy(); } catch (_) {} if (fallbackPump) fallbackPump(); else if (!res.writableEnded) res.end(); });
   });
   req.setTimeout(5000, () => { try { req.destroy(); } catch (_) {} if (fallbackPump) fallbackPump(); });
   cleanupRef.active = req;
@@ -2021,7 +2110,11 @@ wss.on("connection", (ws, req) => {
     try { data = JSON.parse(String(raw)); } catch (_) { return; }
     if (!data?.type) return;
 
-    if (data.type === "ping") { if (boundId) markPeerActivity(boundId); try { ws.send(JSON.stringify({ type: "pong", ts: Date.now(), network: connNet.profile })); } catch (_) {} return; }
+    if (data.type === "ping") {
+      if (boundId) markPeerActivity(boundId);
+      try { ws.send(JSON.stringify({ type: "pong", ts: Date.now(), network: connNet.profile })); } catch (_) {}
+      return;
+    }
 
     if (data.type === "register_sanad" || data.type === "register") {
       if (boundId && onlineClients.has(boundId) && clientEntry) onlineClients.get(boundId).delete(clientEntry);
@@ -2057,6 +2150,7 @@ wss.on("connection", (ws, req) => {
 
     if (data.type === "presence_update" || data.type === "presence_ping") {
       const targetId = normalizePeerId(data.sanadId || data.from || boundId);
+      if (boundId && targetId && targetId !== boundId) return;
       const presence = normalizePresence(data.presence || data.mode);
       if (boundId && targetId === boundId && clientEntry) {
         clientEntry.presence = presence;

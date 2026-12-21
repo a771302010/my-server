@@ -41,7 +41,7 @@ const ADMIN_ACCESS_KEY = String(
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
 const STRICT_VERIFICATION = String(process.env.SANAD_STRICT_VERIFICATION || "true").toLowerCase() !== "false";
 const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
-const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.10.0-sanad");
+const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.11.0-sanad");
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -217,7 +217,7 @@ const RADIO_LIVE_META = {
     freq: "90.0 FM",
     cat: "بث فضائي مباشر",
     isLive: true,
-    streamMode: "broadcast",
+    streamMode: "live_auto",
     url: "/api/radio/stream/quran",
     defaultUpstream: "https://stream.radiojar.com/0er9f8vqueueuv"
   },
@@ -227,7 +227,7 @@ const RADIO_LIVE_META = {
     freq: "88.5 FM",
     cat: "بث مباشر",
     isLive: true,
-    streamMode: "broadcast",
+    streamMode: "playlist_loop",
     url: "/api/radio/stream/sanad",
     defaultUpstream: "https://stream.radiojar.com/0er9f8vqueueuv"
   }
@@ -356,7 +356,7 @@ const defaultStore = {
   waDeliveryStatuses: {},
   waMessageIdByLocalId: {},
   localIdByWaMessageId: {},
-  radioState: { live: true, activeStation: "quran", activeIndex: 0, updatedAt: null },
+  radioState: { live: true, activeStation: "quran", activeIndex: 0, sanadCursor: 0, updatedAt: null },
   preferences: {
     language: "ar",
     preferredTab: "subscription",
@@ -372,14 +372,15 @@ const defaultStore = {
     { code: "ROOM-8801", name: "غرفة العمليات المغلقة 8801", host: SUPPORT_LINE, members: [SUPPORT_LINE] }
   ],
   calls: [],
+  callSignals: {},
   stations: Object.values(RADIO_LIVE_META),
   otps: {}
 };
 
 const cloneData = (obj) => JSON.parse(JSON.stringify(obj));
 const cleanDigits = (val) => String(val || "")
-  .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
-  .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+  .replace(/[٠-٩]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1632))
+  .replace(/[۰-۹]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1776))
   .replace(/\D/g, "");
 const isGroupOrRoomId = (val) => /^(grp-|chn-|ROOM-)[A-Za-z0-9_-]{1,28}$/.test(String(val || "").trim());
 
@@ -566,6 +567,7 @@ function scrubStoreData(candidate) {
     groups: Array.isArray(src.groups) && src.groups.length ? src.groups : base.groups,
     rooms: Array.isArray(src.rooms) && src.rooms.length ? src.rooms : base.rooms,
     calls: Array.isArray(src.calls) ? src.calls.slice(-400) : [],
+    callSignals: src.callSignals && typeof src.callSignals === "object" ? src.callSignals : {},
     stations: Object.values(RADIO_LIVE_META),
     otps: src.otps && typeof src.otps === "object" ? src.otps : {}
   };
@@ -803,7 +805,6 @@ function detectMime(fileName, kind, explicitMime, buf = null) {
   return map[ext] || (kind === "image" ? "image/jpeg" : kind === "audio" ? "audio/webm" : kind === "video" ? "video/mp4" : kind === "folder" ? "application/zip" : "application/octet-stream");
 }
 
-/* Audio Helpers (VN Upload + Base64 + iOS Range Streaming) */
 function mimeFromAudioExt(filePath) {
   const ext = path.extname(String(filePath || "")).toLowerCase();
   return AUDIO_EXT_MIME[ext] || "application/octet-stream";
@@ -1123,7 +1124,7 @@ function readRadioCatalog() {
     freq: ch.freq,
     cat: ch.cat,
     isLive: true,
-    streamMode: "broadcast",
+    streamMode: ch.streamMode,
     url: ch.url
   }));
   const activeStation = store.radioState?.activeStation === "sanad" ? "sanad" : "quran";
@@ -1407,7 +1408,6 @@ function handleManifest(_req, res) {
 app.get("/manifest.json", handleManifest);
 app.get("/manifest.webmanifest", handleManifest);
 
-/* Share / Invite Link Endpoint */
 app.get("/share", (req, res) => {
   const code = normalizePeerId(req.query?.code || req.query?.peer || SUPPORT_LINE);
   const baseUrl = `${req.protocol}://${req.get("host")}`;
@@ -1435,7 +1435,6 @@ app.use(async (req, res, next) => {
 
 if (fs.existsSync(PUBLIC_DIR)) app.use(express.static(PUBLIC_DIR, { maxAge: "1h", etag: true }));
 
-// خدمة الملفات الصوتية المخصصة مع دعم Range (iOS Safari)
 app.get(["/api/uploads/audio/:fileName", "/uploads/audio/:fileName"], (req, res) => {
   const cleanName = path.basename(String(req.params.fileName || ""));
   const fullPath = path.join(AUDIO_UPLOAD_DIR, cleanName);
@@ -2380,7 +2379,7 @@ async function handleAi(req, res) {
 app.post("/api/ai/chat", rateLimit({ windowMs: 60_000, max: 30, keyPrefix: "ai" }), handleAi);
 app.post("/api/ai/assist", rateLimit({ windowMs: 60_000, max: 30, keyPrefix: "ai" }), handleAi);
 
-/* Radio Streaming & State */
+/* Radio Streaming & State (Quran = Auto Live | Sanad = Sequential Track Loop as Live) */
 function pipeUpstreamWithRedirects(rawUrl, res, cleanupRef, fallbackPump, redirectsLeft = 4) {
   if (!isValidHttpUrl(rawUrl) || redirectsLeft <= 0) return fallbackPump ? fallbackPump() : res.status(503).end();
   const client = rawUrl.startsWith("https:") ? https : http;
@@ -2406,9 +2405,8 @@ function handleRadioStream(stationKey, req, res) {
   const key = stationKey === "sanad" ? "sanad" : "quran";
   const meta = RADIO_LIVE_META[key] || RADIO_LIVE_META.quran;
   const preferLive = String(process.env.RADIO_PREFER_LIVE || "true").toLowerCase() !== "false";
-  const upstream = key === "quran"
-    ? (process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || meta.defaultUpstream || "")
-    : (process.env.RADIO_SANAD_URL || process.env.RADIO_UPSTREAM_URL || meta.defaultUpstream || "");
+  const quranUpstream = process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || RADIO_LIVE_META.quran.defaultUpstream || "";
+  const sanadUpstream = process.env.RADIO_SANAD_URL || "";
   const net = detectNetworkProfile(req);
 
   res.setHeader("Content-Type", "audio/mpeg");
@@ -2416,34 +2414,47 @@ function handleRadioStream(stationKey, req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Accept-Ranges", "bytes");
   res.setHeader("X-Radio-Station", meta.name);
-  res.setHeader("X-Radio-Mode", "broadcast");
+  res.setHeader("X-Radio-Mode", key === "sanad" ? "playlist_loop_live" : "live_auto");
   if (req.method === "HEAD") return res.status(200).end();
 
   const tracks = getLocalRadioTrackPaths();
   const cleanupRef = { active: null };
   let closed = false;
-  let idx = tracks.length ? Math.floor(Date.now() / 60000) % tracks.length : 0;
+  let cursor = Number(store.radioState?.sanadCursor || 0);
+  if (!Number.isFinite(cursor) || cursor < 0) cursor = 0;
 
   const cleanup = () => { closed = true; try { cleanupRef.active?.destroy?.(); } catch (_) {} };
   req.on("close", cleanup); req.on("aborted", cleanup); res.on("close", cleanup);
 
-  const pumpLocal = () => {
+  const pumpLocalSequential = () => {
     if (closed || res.writableEnded || res.destroyed) return;
     if (!tracks.length) { if (!res.headersSent) res.status(503).end(); return; }
-    const filePath = tracks[idx++ % tracks.length];
+    const filePath = tracks[cursor % tracks.length];
+    cursor = (cursor + 1) % tracks.length;
+    store.radioState.sanadCursor = cursor;
+    persistStore();
+
     const rs = fs.createReadStream(filePath, { highWaterMark: Math.max(16 * 1024, net.chunkSizeKb * 1024) });
     cleanupRef.active = rs;
     rs.on("data", (chunk) => {
       if (closed || res.writableEnded || res.destroyed) { rs.destroy(); return; }
       if (!res.write(chunk)) { rs.pause(); res.once("drain", () => { if (!closed && !rs.destroyed) rs.resume(); }); }
     });
-    rs.on("end", () => { if (!closed && !res.writableEnded && !res.destroyed) setImmediate(pumpLocal); });
-    rs.on("error", () => { if (!closed && !res.writableEnded && !res.destroyed) setTimeout(pumpLocal, 400); });
+    rs.on("end", () => { if (!closed && !res.writableEnded && !res.destroyed) setImmediate(pumpLocalSequential); });
+    rs.on("error", () => { if (!closed && !res.writableEnded && !res.destroyed) setTimeout(pumpLocalSequential, 400); });
   };
 
-  if (preferLive && upstream && isValidHttpUrl(upstream)) pipeUpstreamWithRedirects(upstream, res, cleanupRef, pumpLocal);
-  else if (tracks.length) pumpLocal();
-  else if (upstream && isValidHttpUrl(upstream)) pipeUpstreamWithRedirects(upstream, res, cleanupRef, null);
+  if (key === "sanad") {
+    // راديو سند: مقاطع صوتية مقطع بعد مقطع بحلقة مستمرة على أنه بث مباشر
+    if (tracks.length) return pumpLocalSequential();
+    if (sanadUpstream && isValidHttpUrl(sanadUpstream)) return pipeUpstreamWithRedirects(sanadUpstream, res, cleanupRef, null);
+    return res.status(503).end();
+  }
+
+  // إذاعة القرآن الكريم — مكة المكرمة: بث مباشر آلي مع رجوع احتياطي للمقاطع المحلية
+  if (preferLive && quranUpstream && isValidHttpUrl(quranUpstream)) pipeUpstreamWithRedirects(quranUpstream, res, cleanupRef, pumpLocalSequential);
+  else if (tracks.length) pumpLocalSequential();
+  else if (quranUpstream && isValidHttpUrl(quranUpstream)) pipeUpstreamWithRedirects(quranUpstream, res, cleanupRef, null);
   else res.status(503).end();
 }
 

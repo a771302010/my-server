@@ -3,9 +3,11 @@
 
 const path = require("path");
 
-const MODULE_VERSION = "20.1.0-sanad";
+const MODULE_VERSION = "20.2.0-sanad";
 const DEFAULT_CALLS_LIMIT = 50;
 const MAX_CALLS_LIMIT = 200;
+const SIGNAL_TTL_MS = 180_000;
+const MAX_SIGNALS_PER_KEY = 100;
 const CARD_NUMBER_REGEX = /^88\d{6}$/;
 const ROOM_OR_GROUP_REGEX = /^(grp-|chn-|ROOM-)[A-Za-z0-9_-]{1,28}$/;
 const ALLOWED_CALL_STATUSES = new Set([
@@ -115,6 +117,13 @@ function normalizeCard(card) {
   return toAsciiDigits(card).replace(/\D/g, "").trim().slice(0, 8);
 }
 
+function normalizeSignalKey(rawTarget) {
+  const trimmed = String(rawTarget || "").trim();
+  if (!trimmed) return "";
+  if (ROOM_OR_GROUP_REGEX.test(trimmed)) return trimmed;
+  return normalizeCard(trimmed) || trimmed;
+}
+
 function isValidSanadCard(cardNumber) {
   return CARD_NUMBER_REGEX.test(normalizeCard(cardNumber));
 }
@@ -163,6 +172,17 @@ function normalizeCallStatus(rawStatus, fallback = "ended") {
   return fallback;
 }
 
+function normalizeSignalAction(rawAction) {
+  const a = String(rawAction || "candidate").trim().toLowerCase();
+  if (a === "ice") return "candidate";
+  return a || "candidate";
+}
+
+function pruneExpiredSignals(list, now = Date.now()) {
+  if (!Array.isArray(list)) return [];
+  return list.filter((item) => item && now - Number(item.ts || 0) <= SIGNAL_TTL_MS);
+}
+
 async function resolveSession({ token, cardNumber, injectedHelper }) {
   const cleanToken = String(token || "").trim();
   const cleanCard = normalizeCard(cardNumber);
@@ -186,12 +206,16 @@ async function resolveSession({ token, cardNumber, injectedHelper }) {
   }
 
   if (sessionService && typeof sessionService.resolveSession === "function") {
-    const resolved = await sessionService.resolveSession(lookupObj);
-    if (resolved) return resolved;
+    try {
+      const resolved = await sessionService.resolveSession(lookupObj);
+      if (resolved) return resolved;
+    } catch (_) {}
   }
 
   if (sessionService && typeof sessionService.findSession === "function") {
-    return await sessionService.findSession(lookupObj);
+    try {
+      return await sessionService.findSession(lookupObj);
+    } catch (_) {}
   }
 
   return null;
@@ -219,18 +243,34 @@ async function authorizeCallRequest({ source, headers, injectedHelper, unactivat
 }
 
 function enqueueCallSignal(targetCard, signal) {
-  const key = normalizeCard(targetCard) || String(targetCard || "").trim();
+  const key = normalizeSignalKey(targetCard);
   if (!key) return;
-  if (!Array.isArray(state.callSignals[key])) {
-    state.callSignals[key] = [];
-  }
-  state.callSignals[key].push({
+  const now = Date.now();
+  const existing = pruneExpiredSignals(state.callSignals[key], now);
+  existing.push({
     ...signal,
-    ts: Date.now()
+    ts: now
   });
-  if (state.callSignals[key].length > 100) {
-    state.callSignals[key] = state.callSignals[key].slice(-100);
-  }
+  state.callSignals[key] = existing.slice(-MAX_SIGNALS_PER_KEY);
+}
+
+function buildTurnCapabilitySummary() {
+  const rawUrls = String(process.env.SANAD_TURN_URLS || "").trim();
+  const urls = rawUrls
+    ? rawUrls
+        .split(",")
+        .map((u) => u.trim())
+        .filter(Boolean)
+    : [];
+  const hasTurn = urls.some((u) => /^turns?:/i.test(u));
+  const hasCreds = Boolean(
+    String(process.env.SANAD_TURN_USERNAME || "").trim() &&
+      String(process.env.SANAD_TURN_CREDENTIAL || "").trim()
+  );
+  return {
+    turnConfigured: hasTurn && hasCreds,
+    urlsCount: urls.length
+  };
 }
 
 async function handleVoiceCallsApi({
@@ -254,6 +294,22 @@ async function handleVoiceCallsApi({
   };
 
   try {
+    if (pathname === "/api/client/calls/ice-config" && method === "GET") {
+      const auth = await authorizeCallRequest({
+        source: query,
+        headers,
+        injectedHelper,
+        unactivatedMessage: "الحساب غير مفعّل بعد."
+      });
+      if (!auth.ok) return reply(auth.status, auth.payload);
+      const summary = buildTurnCapabilitySummary();
+      return reply(200, {
+        ok: true,
+        version: MODULE_VERSION,
+        ...summary
+      });
+    }
+
     if (pathname === "/api/client/calls/signal" && method === "POST") {
       const auth = await authorizeCallRequest({
         source: body,
@@ -263,20 +319,28 @@ async function handleVoiceCallsApi({
       });
       if (!auth.ok) return reply(auth.status, auth.payload);
 
-      const target = normalizeCard(body && (body.to || body.calleeCard)) || String((body && body.to) || "").trim();
+      const rawTarget =
+        (body && (body.to || body.calleeCard || body.peerId || body.target)) || "";
+      const target = normalizeSignalKey(rawTarget);
       if (!target) {
         return reply(400, { ok: false, message: "هدف الإشارة مطلوب." });
       }
+
+      const action = normalizeSignalAction(body && body.action);
       enqueueCallSignal(target, {
         callId: String((body && body.callId) || ""),
         from: auth.actorCard,
         to: target,
-        action: String((body && body.action) || "candidate"),
+        action,
         sdp: (body && body.sdp) || null,
         candidate: (body && (body.candidate || body.ice)) || null
       });
-      persistStateSafe();
-      return reply(200, { ok: true, queued: true, version: MODULE_VERSION });
+
+      if (action === "offer" || action === "answer" || action === "accept" || action === "end" || action === "reject") {
+        persistStateSafe();
+      }
+
+      return reply(200, { ok: true, queued: true, action, version: MODULE_VERSION });
     }
 
     if (pathname === "/api/client/calls/signals" && method === "GET") {
@@ -289,9 +353,9 @@ async function handleVoiceCallsApi({
       if (!auth.ok) return reply(auth.status, auth.payload);
 
       const key = auth.actorCard;
-      const signals = Array.isArray(state.callSignals[key]) ? state.callSignals[key].splice(0, 100) : [];
-      if (signals.length) persistStateSafe();
-      return reply(200, { ok: true, signals, version: MODULE_VERSION });
+      const current = pruneExpiredSignals(state.callSignals[key]);
+      state.callSignals[key] = [];
+      return reply(200, { ok: true, signals: current, version: MODULE_VERSION });
     }
 
     if (!voiceCallService) {

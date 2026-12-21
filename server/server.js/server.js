@@ -32,8 +32,9 @@ const ADMIN_ACCESS_KEY = String(
   process.env.SANAD_ADMIN_KEY || process.env.SANAD_ADMIN_RESET_KEY || API_TOKEN || ""
 ).trim();
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
+const STRICT_VERIFICATION = String(process.env.SANAD_STRICT_VERIFICATION || "true").toLowerCase() !== "false";
 const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
-const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.9.0-sanad");
+const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.10.0-sanad");
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -317,6 +318,8 @@ const defaultStore = {
     [SUPPORT_LINE]: {
       code: SUPPORT_LINE, name: "دعم سند المباشر", role: "support",
       plan: "VIP Sovereign", planPrice: "Free", savedInPhonebook: true,
+      status: "active",
+      verification: { verified: true, level: "kyc_admin", method: "system", verifiedAt: new Date().toISOString(), needsReverification: false },
       updatedAt: new Date().toISOString()
     }
   },
@@ -390,6 +393,65 @@ function timingSafeEqualStr(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+function normalizeVerification(raw = {}, fallbackVerified = false) {
+  const verified = Boolean(raw?.verified ?? fallbackVerified);
+  const level = ["none", "otp", "card", "kyc_admin"].includes(raw?.level)
+    ? raw.level
+    : (verified ? "otp" : "none");
+  return {
+    verified,
+    level,
+    method: String(raw?.method || (verified ? "legacy" : "none")),
+    verifiedAt: raw?.verifiedAt || null,
+    needsReverification: !verified
+  };
+}
+
+function resolveSessionSigningSecret() {
+  if (ADMIN_ACCESS_KEY || API_TOKEN) return ADMIN_ACCESS_KEY || API_TOKEN;
+  const secretFile = path.join(DATA_DIR, ".session-secret");
+  try {
+    if (fs.existsSync(secretFile)) {
+      const existing = fs.readFileSync(secretFile, "utf8").trim();
+      if (existing.length >= 16) return existing;
+    }
+    const generated = crypto.randomBytes(32).toString("hex");
+    fs.writeFileSync(secretFile, generated, { mode: 0o600 });
+    return generated;
+  } catch (_) {
+    return crypto.createHash("sha256").update(`${DATA_DIR}:${APP_BUILD_VERSION}`).digest("hex");
+  }
+}
+
+const SESSION_SIGNING_SECRET = resolveSessionSigningSecret();
+
+function issueSessionToken(sanadCode, level = "otp") {
+  const sub = normalizePeerId(sanadCode);
+  const lvl = ["none", "otp", "card", "kyc_admin"].includes(level) ? level : "otp";
+  const payload = Buffer.from(JSON.stringify({
+    sub,
+    lvl,
+    iat: Date.now(),
+    exp: Date.now() + 7 * 24 * 3600 * 1000
+  })).toString("base64url");
+  const sig = crypto.createHmac("sha256", SESSION_SIGNING_SECRET).update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+}
+
+function verifySessionToken(token) {
+  if (!token || typeof token !== "string" || !token.includes(".")) return null;
+  const [payload, sig] = token.split(".");
+  const expected = crypto.createHmac("sha256", SESSION_SIGNING_SECRET).update(payload).digest("base64url");
+  if (!timingSafeEqualStr(sig, expected)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    if (!data?.sub || !data?.exp || Date.now() > Number(data.exp)) return null;
+    return data;
+  } catch (_) {
+    return null;
+  }
+}
+
 function scrubContactsMap(rawContacts, fallbackBase) {
   const out = { ...(fallbackBase || {}) };
   if (!rawContacts || typeof rawContacts !== "object") return out;
@@ -398,9 +460,16 @@ function scrubContactsMap(rawContacts, fallbackBase) {
     const normCode = normalizePeerId(v.code || v.sanadCode || k);
     if (!normCode || isGroupOrRoomId(normCode)) continue;
     const prev = out[normCode] || {};
+    const isSupport = normCode === SUPPORT_LINE;
     out[normCode] = {
-      ...prev, ...v, code: normCode,
-      name: normCode === SUPPORT_LINE ? "دعم سند المباشر" : String(v.name || prev.name || normCode).trim().slice(0, 120),
+      ...prev,
+      ...v,
+      code: normCode,
+      name: isSupport ? "دعم سند المباشر" : String(v.name || prev.name || normCode).trim().slice(0, 120),
+      status: v.status === "suspended" ? "suspended" : "active",
+      verification: isSupport
+        ? { verified: true, level: "kyc_admin", method: "system", verifiedAt: prev.verification?.verifiedAt || new Date().toISOString(), needsReverification: false }
+        : normalizeVerification(v.verification ?? prev.verification, false),
       savedInPhonebook: v.savedInPhonebook !== undefined ? Boolean(v.savedInPhonebook) : true
     };
   }
@@ -613,8 +682,56 @@ function requireAdminToken(req, res, next) {
 }
 
 const requireCardAuthIfEnabled = (req, res, next) => (!REQUIRE_CARD_AUTH || !(ADMIN_ACCESS_KEY || API_TOKEN) ? next() : requireAdminToken(req, res, next));
-const getVerifiedWsSender = (boundId, rawFrom) => normalizePeerId(boundId) || normalizePeerId(rawFrom);
+const getVerifiedWsSender = (boundId, rawFrom) => normalizePeerId(boundId) || (STRICT_VERIFICATION ? "" : normalizePeerId(rawFrom));
 const normalizePresence = (val) => (["online", "stealth", "invisible", "offline"].includes(val) ? val : "online");
+
+function requireVerifiedClient({ minLevel = "otp", allowSupportBypass = true } = {}) {
+  const rank = { none: 0, otp: 1, card: 2, kyc_admin: 3 };
+  return (req, res, next) => {
+    const authHeader = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
+    const tokenData = verifySessionToken(authHeader);
+    const claimedId = normalizePeerId(
+      req.headers["x-sanad-id"] || req.body?.from || req.body?.senderId || req.body?.ownerCode || req.query?.sanadId || ""
+    );
+    const actorId = normalizePeerId(tokenData?.sub || claimedId);
+
+    if (allowSupportBypass && actorId === SUPPORT_LINE && tokenData?.sub === SUPPORT_LINE) {
+      req.verifiedActor = { id: SUPPORT_LINE, level: "kyc_admin" };
+      return next();
+    }
+
+    if (!actorId) {
+      return res.status(401).json({ ok: false, error: "identity_required" });
+    }
+
+    const contact = store.contacts[actorId];
+    if (contact?.status === "suspended") {
+      return res.status(403).json({ ok: false, error: "account_suspended" });
+    }
+
+    if (!STRICT_VERIFICATION) {
+      req.verifiedActor = { id: actorId, level: "otp" };
+      return next();
+    }
+
+    const ver = normalizeVerification(contact?.verification);
+    const effectiveLevel = tokenData && tokenData.sub === actorId
+      ? (rank[tokenData.lvl] > rank[ver.level] ? tokenData.lvl : ver.level)
+      : "none";
+
+    if (!tokenData || tokenData.sub !== actorId || !ver.verified || rank[effectiveLevel] < rank[minLevel]) {
+      return res.status(403).json({
+        ok: false,
+        error: "mandatory_verification_required",
+        requiredLevel: minLevel,
+        needsReverification: true
+      });
+    }
+
+    req.verifiedActor = { id: actorId, level: effectiveLevel };
+    next();
+  };
+}
 
 function logAdminAction(action, details = {}) {
   store.adminAuditLogs.unshift({ id: `adm-${Date.now()}-${crypto.randomInt(100, 999)}`, action, details, at: new Date().toISOString() });
@@ -793,15 +910,19 @@ function syncContactEverywhere(rawContact, { attachToGroupId = "", attachToRoomC
   const code = normalizePeerId(rawContact.code || rawContact.sanadCode);
   if (!code || isGroupOrRoomId(code)) return null;
   const prev = store.contacts[code] || {};
+  const isSupport = code === SUPPORT_LINE;
   const contact = {
     code,
     sanadCode: code,
-    name: code === SUPPORT_LINE ? "دعم سند المباشر" : String(rawContact.name || prev.name || code).trim().slice(0, 120),
+    name: isSupport ? "دعم سند المباشر" : String(rawContact.name || prev.name || code).trim().slice(0, 120),
     email: String(rawContact.email ?? prev.email ?? "").trim().slice(0, 160),
     phone: String(rawContact.phone ?? prev.phone ?? "").trim().slice(0, 40),
     tier: String(rawContact.tier ?? prev.tier ?? "TIER_1").slice(0, 32),
     countryCode: String(rawContact.countryCode ?? prev.countryCode ?? "YE").slice(0, 8),
     status: rawContact.status === "suspended" ? "suspended" : "active",
+    verification: isSupport
+      ? { verified: true, level: "kyc_admin", method: "system", verifiedAt: prev.verification?.verifiedAt || new Date().toISOString(), needsReverification: false }
+      : normalizeVerification(rawContact.verification ?? prev.verification, false),
     plan: String(rawContact.plan ?? prev.plan ?? "Sanad").slice(0, 60),
     planPrice: String(rawContact.planPrice ?? prev.planPrice ?? "").slice(0, 20),
     savedInPhonebook: rawContact.savedInPhonebook !== undefined ? Boolean(rawContact.savedInPhonebook) : true,
@@ -1514,17 +1635,19 @@ function buildAdminAnalytics() {
     });
   }
   const byTier = {}, byCountry = {};
-  let activeAccounts = 0, suspendedAccounts = 0;
+  let activeAccounts = 0, suspendedAccounts = 0, verifiedAccounts = 0;
   for (const c of contactsArr) {
     byTier[c.tier || "TIER_1"] = (byTier[c.tier || "TIER_1"] || 0) + 1;
     byCountry[c.countryCode || "YE"] = (byCountry[c.countryCode || "YE"] || 0) + 1;
     if (c.status === "suspended") suspendedAccounts++; else activeAccounts++;
+    if (c.verification?.verified) verifiedAccounts++;
   }
   const iconInfo = resolveIconFile();
   return {
     generatedAt: new Date().toISOString(),
     summary: {
       totalClients: contactsArr.length, activeClients: activeAccounts, suspendedClients: suspendedAccounts,
+      verifiedClients: verifiedAccounts, unverifiedClients: contactsArr.length - verifiedAccounts,
       onlineNowCount: onlineList.length, totalMessages: store.messages.length,
       activeCallsCount: activeCalls.size, webhookEventsCount: store.webhookEvents.length
     },
@@ -1543,9 +1666,12 @@ function buildAdminAnalytics() {
 }
 
 function buildCsvReport(analytics) {
-  const rows = [["code", "name", "phone", "email", "tier", "countryCode", "status", "updatedAt"]];
+  const rows = [["code", "name", "phone", "email", "tier", "countryCode", "status", "verified", "verificationLevel", "updatedAt"]];
   for (const c of analytics.clients || []) {
-    rows.push([c.code || "", c.name || "", c.phone || "", c.email || "", c.tier || "", c.countryCode || "", c.status || "active", c.updatedAt || ""]);
+    rows.push([
+      c.code || "", c.name || "", c.phone || "", c.email || "", c.tier || "", c.countryCode || "",
+      c.status || "active", c.verification?.verified ? "true" : "false", c.verification?.level || "none", c.updatedAt || ""
+    ]);
   }
   return rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
 }
@@ -1582,10 +1708,11 @@ app.get("/api/calls/signals", (req, res) => {
   res.json({ ok: true, signals: list });
 });
 
-app.post("/api/calls/signal", rateLimit({ windowMs: 60_000, max: 180, keyPrefix: "call_sig" }), (req, res) => {
+app.post("/api/calls/signal", requireVerifiedClient({ minLevel: "otp" }), rateLimit({ windowMs: 60_000, max: 180, keyPrefix: "call_sig" }), (req, res) => {
   const sig = req.body && typeof req.body === "object" ? req.body : null;
   if (!sig?.action || !sig?.from || !sig?.to) return res.status(400).json({ ok: false, error: "invalid_signal" });
-  const from = normalizePeerId(sig.from), rawTo = String(sig.to || "").trim();
+  const from = req.verifiedActor?.id || normalizePeerId(sig.from);
+  const rawTo = String(sig.to || "").trim();
   if (!from || !rawTo) return res.status(400).json({ ok: false, error: "invalid_parties" });
   markPeerActivity(from);
   setPeerPresenceRecord({ sanadId: from, mode: "online", platform: "mobile", ts: Date.now() });
@@ -1733,7 +1860,11 @@ app.post("/api/admin/clients/create", requireAdminToken, (req, res) => {
   const tier = TIER_CODES[req.body?.tier] ? req.body.tier : "TIER_1";
   const countryCode = String(req.body?.countryCode || "YE").toUpperCase();
   const code = normalizePeerId(req.body?.sanadCode) || buildSanadProtocolCode(tier, countryCode);
-  const client = syncContactEverywhere({ code, name: req.body?.name || code, phone: req.body?.phone || "", email: req.body?.email || "", tier, countryCode, status: "active" });
+  const client = syncContactEverywhere({
+    code, name: req.body?.name || code, phone: req.body?.phone || "", email: req.body?.email || "",
+    tier, countryCode, status: "active",
+    verification: { verified: true, level: "kyc_admin", method: "admin", verifiedAt: new Date().toISOString(), needsReverification: false }
+  });
   logAdminAction("admin_create_client", { code, tier });
   persistStore();
   broadcast({ type: "contact_updated", contact: client });
@@ -1825,10 +1956,10 @@ async function handleUploadRequest(req, res, forcedKind = "") {
     res.status(err?.message === "file_too_large" ? 413 : 400).json({ ok: false, error: err?.message || "upload_failed" });
   }
 }
-app.post("/api/uploads", rateLimit({ windowMs: 60_000, max: 35, keyPrefix: "upload" }), (req, res) => handleUploadRequest(req, res, ""));
-app.post("/api/upload/audio", rateLimit({ windowMs: 60_000, max: 45, keyPrefix: "upload_audio" }), (req, res) => handleUploadRequest(req, res, "audio"));
+app.post("/api/uploads", requireVerifiedClient({ minLevel: "otp" }), rateLimit({ windowMs: 60_000, max: 35, keyPrefix: "upload" }), (req, res) => handleUploadRequest(req, res, ""));
+app.post("/api/upload/audio", requireVerifiedClient({ minLevel: "otp" }), rateLimit({ windowMs: 60_000, max: 45, keyPrefix: "upload_audio" }), (req, res) => handleUploadRequest(req, res, "audio"));
 
-/* Auth & Card Verification */
+/* Auth & Card Verification (Unified OTP + Verify OTP + Verify Card) */
 async function handleOtp(req, res) {
   const channel = String(req.body?.channel || "email").toLowerCase();
   const email = String(req.body?.email || "").trim();
@@ -1837,15 +1968,72 @@ async function handleOtp(req, res) {
   if (!target) return res.status(400).json({ ok: false, error: "target_required" });
   const code = String(crypto.randomInt(100000, 1000000));
   const protocolCode = buildSanadProtocolCode(req.body?.tier || "TIER_1", req.body?.countryCode || "YE");
-  const rec = { code, channel, target, email, phone, tier: req.body?.tier || "TIER_1", countryCode: String(req.body?.countryCode || "YE").toUpperCase(), protocolCode, subscriberName: String(req.body?.subscriberName || "سَنَد").trim(), expiresAt: Date.now() + 900_000 };
-  for (const k of [target.toLowerCase(), email.toLowerCase(), phone].filter(Boolean)) store.otps[k] = rec;
+  const rec = {
+    code,
+    channel,
+    target,
+    email,
+    phone,
+    tier: req.body?.tier || "TIER_1",
+    countryCode: String(req.body?.countryCode || "YE").toUpperCase(),
+    protocolCode,
+    subscriberName: String(req.body?.subscriberName || req.body?.fullName || "سَنَد").trim(),
+    expiresAt: Date.now() + 900_000
+  };
+  for (const k of [target.toLowerCase(), email.toLowerCase(), phone].filter(Boolean)) {
+    store.otps[k] = rec;
+  }
   persistStore();
-  const mailResult = (channel === "email" || email.includes("@")) ? await trySendEmailBestEffort({ to: email || target, subject: "كود تفعيل سَنَد", text: `كود التفعيل: ${code}` }) : { sent: false };
+  const mailResult = (channel === "email" || email.includes("@"))
+    ? await trySendEmailBestEffort({ to: email || target, subject: "رمز التحقق — منظومة سَنَد", text: `رمز التحقق الخاص بك: ${code}` })
+    : { sent: false };
   const exposeDevOtp = NODE_ENV !== "production";
-  res.json({ ok: true, channel, otpDigits: OTP_LENGTH, protocolCode, devOtp: exposeDevOtp ? code : undefined, autoFillCode: exposeDevOtp ? code : undefined, mailDelivered: mailResult.sent, gatewayDelivered: mailResult.sent, expiresInSec: 900 });
+  res.json({
+    ok: true,
+    channel,
+    otpDigits: OTP_LENGTH,
+    protocolCode,
+    devOtp: exposeDevOtp ? code : undefined,
+    autoFillCode: exposeDevOtp ? code : undefined,
+    mailDelivered: mailResult.sent,
+    gatewayDelivered: mailResult.sent,
+    expiresInSec: 900
+  });
 }
-app.post("/api/auth/otp", rateLimit({ windowMs: 60_000, max: 10, keyPrefix: "otp" }), handleOtp);
-app.post("/api/auth/request-otp", rateLimit({ windowMs: 60_000, max: 10, keyPrefix: "otp" }), handleOtp);
+app.post("/api/otp", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "otp" }), handleOtp);
+app.post("/api/auth/otp", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "otp" }), handleOtp);
+app.post("/api/auth/request-otp", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "otp_req" }), handleOtp);
+
+app.post("/api/auth/verify-otp", rateLimit({ windowMs: 60_000, max: 20, keyPrefix: "verify_otp" }), (req, res) => {
+  const keys = [req.body?.target, req.body?.email, cleanDigits(req.body?.phone || "")]
+    .map((x) => String(x || "").trim().toLowerCase())
+    .filter(Boolean);
+  const key = keys[0] || "";
+  const code = cleanDigits(req.body?.code || req.body?.otp || "");
+  const rec = keys.map((k) => store.otps[k]).find(Boolean);
+  if (!rec || Date.now() > Number(rec.expiresAt || 0)) return res.status(400).json({ ok: false, error: "otp_expired" });
+  if (!/^\d{6}$/.test(code) || code !== rec.code) return res.status(400).json({ ok: false, error: "invalid_otp" });
+  for (const k of new Set([...keys, String(rec.target || "").toLowerCase(), String(rec.email || "").toLowerCase(), rec.phone].filter(Boolean))) {
+    delete store.otps[k];
+  }
+  const issued = generateUniqueNumber(req.body?.planId || "vip10");
+  const verification = { verified: true, level: "otp", method: rec.channel || "otp", verifiedAt: new Date().toISOString(), needsReverification: false };
+  const contact = syncContactEverywhere({
+    code: issued.code,
+    name: req.body?.fullName || req.body?.subscriberName || rec.subscriberName || issued.code,
+    email: rec.email || "",
+    phone: rec.phone || "",
+    tier: rec.tier || "TIER_1",
+    countryCode: rec.countryCode || "YE",
+    plan: issued.plan.title,
+    planPrice: issued.plan.price,
+    verification
+  }, { attachToGroupId: "grp-8801", attachToRoomCode: "ROOM-8801" });
+  if (key) registerIdentityForAccount({ accountKey: key, sanadCode: issued.code, setActive: true });
+  const sessionToken = issueSessionToken(issued.code, "otp");
+  persistStore();
+  res.json({ ok: true, sanadCode: issued.code, protocolCode: rec.protocolCode, sessionToken, verification, contact });
+});
 
 app.post("/api/auth/verify-card", rateLimit({ windowMs: 60_000, max: 20, keyPrefix: "verify_card" }), (req, res) => {
   const enteredCode = cleanDigits(req.body?.code || "");
@@ -1856,13 +2044,19 @@ app.post("/api/auth/verify-card", rateLimit({ windowMs: 60_000, max: 20, keyPref
   }
   for (const k of keys) delete store.otps[k];
   const protocolCode = pending.protocolCode || buildSanadProtocolCode(pending.tier, pending.countryCode);
-  const contact = syncContactEverywhere({ code: protocolCode, name: req.body?.subscriberName || pending.subscriberName, phone: pending.phone, email: pending.email, tier: pending.tier, countryCode: pending.countryCode });
+  const verification = { verified: true, level: "card", method: "card", verifiedAt: new Date().toISOString(), needsReverification: false };
+  const contact = syncContactEverywhere({
+    code: protocolCode, name: req.body?.subscriberName || pending.subscriberName,
+    phone: pending.phone, email: pending.email, tier: pending.tier, countryCode: pending.countryCode,
+    verification
+  });
+  const sessionToken = issueSessionToken(protocolCode, "card");
   persistStore();
-  res.json({ ok: true, protocolCode, cardNumber: protocolCode, tier: pending.tier, contact });
+  res.json({ ok: true, protocolCode, cardNumber: protocolCode, tier: pending.tier, sessionToken, verification, contact });
 });
 
-app.post("/api/cards/issue", requireCardAuthIfEnabled, rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "cards_issue" }), async (req, res) => {
-  const body = req.body || {}, ownerCode = normalizePeerId(body.ownerCode || body.sanadCode || "account"), planId = String(body.planId || "vip10");
+app.post("/api/cards/issue", requireCardAuthIfEnabled, requireVerifiedClient({ minLevel: "otp" }), rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "cards_issue" }), async (req, res) => {
+  const body = req.body || {}, ownerCode = req.verifiedActor?.id || normalizePeerId(body.ownerCode || body.sanadCode || "account"), planId = String(body.planId || "vip10");
   const fullName = String(body.fullName || "").trim(), country = String(body.country || "").trim(), contact = String(body.contact || "").trim();
   if (!fullName || !country || !contact) return res.status(400).json({ ok: false, error: "holder_details_required" });
   try {
@@ -1872,7 +2066,10 @@ app.post("/api/cards/issue", requireCardAuthIfEnabled, rateLimit({ windowMs: 60_
       while (store.cards[voucherCode]) voucherCode = `SND-${plan.prefix.slice(0, 2)}-${crypto.randomInt(1000, 9999)}`;
       const card = { voucherCode, sanadNumber: code, planId: plan.id, planTitle: plan.title, price: plan.price, holderName: fullName, country, contact, ownerCode, issuedAt: new Date().toISOString(), redeemed: false };
       store.cards[voucherCode] = card;
-      syncContactEverywhere({ code, name: fullName, plan: plan.title, planPrice: plan.price });
+      syncContactEverywhere({
+        code, name: fullName, plan: plan.title, planPrice: plan.price,
+        verification: { verified: true, level: "card", method: "card_issue", verifiedAt: new Date().toISOString(), needsReverification: false }
+      });
       const owner = store.users[ownerCode] || { sanadCode: ownerCode, numbers: [] };
       owner.numbers = owner.numbers || [];
       if (!owner.numbers.some((n) => n.code === code) && owner.numbers.length < MAX_NUMBERS) owner.numbers.unshift({ code, planId: plan.id, label: plan.title, price: plan.price, voucherCode, holderName: fullName });
@@ -1893,8 +2090,9 @@ app.get("/api/contacts/directory", (req, res) => {
 app.post("/api/contacts/upsert", (req, res) => {
   const code = normalizePeerId(req.body?.sanadCode || req.body?.code || req.body?.cardNumber);
   if (!code || isGroupOrRoomId(code)) return res.status(400).json({ ok: false, error: "sanadCode required" });
-  const contact = syncContactEverywhere({ code, name: String(req.body?.name || code).trim().slice(0, 120), phone: req.body?.phone, email: req.body?.email, tier: req.body?.tier, countryCode: req.body?.countryCode, plan: String(req.body?.plan || "Sanad"), savedInPhonebook: true });
+  const contact = syncContactEverywhere({ code, name: String(req.body?.name || code).trim().slice(0, 120), phone: req.body?.phone, email: req.body?.email, tier: req.body?.tier, countryCode: req.body?.countryCode, plan: String(req.body?.plan || "Sanad"), savedInPhonebook: true }, { attachToGroupId: "grp-8801" });
   persistStore();
+  broadcast({ type: "contact_updated", contact });
   res.json({ ok: true, contact });
 });
 app.get("/api/contacts/:code/vcard", (req, res) => {
@@ -1913,6 +2111,8 @@ app.get("/api/messages/sync", (req, res) => {
   const scopeFilter = String(req.query?.scope || "").trim().toLowerCase();
   const threadFilter = normalizePeerId(req.query?.threadId || "");
   const memberGroupIds = new Set([...store.groups.filter((g) => g.members?.includes(sanadId)).map((g) => g.id), ...store.rooms.filter((r) => r.members?.includes(sanadId)).map((r) => r.code)]);
+  const offline = store.offlineInbox[sanadId] || [];
+  if (offline.length) delete store.offlineInbox[sanadId];
   const list = store.messages.filter((m) => {
     if (since && Number(m.ts || 0) <= since) return false;
     const allowed = isGroupOrRoomId(m.to) ? (memberGroupIds.has(m.to) || m.from === sanadId) : (m.from === sanadId || m.to === sanadId);
@@ -1921,10 +2121,12 @@ app.get("/api/messages/sync", (req, res) => {
     if (threadFilter && normalizePeerId(m.threadId || m.to) !== threadFilter) return false;
     return true;
   }).slice(-300);
-  res.json({ ok: true, messages: list });
+  if (offline.length) persistStore();
+  res.json({ ok: true, messages: list, offlineDelivered: offline.length, ts: Date.now() });
 });
-app.post("/api/messages/send", rateLimit({ windowMs: 60_000, max: 120, keyPrefix: "msg_send" }), (req, res) => {
-  const result = storeAndDeliverMessage(req.body || {}, null);
+app.post("/api/messages/send", requireVerifiedClient({ minLevel: "otp" }), rateLimit({ windowMs: 60_000, max: 180, keyPrefix: "msg_send" }), (req, res) => {
+  const payload = { ...(req.body || {}), from: req.verifiedActor?.id || req.body?.from };
+  const result = storeAndDeliverMessage(payload, null);
   if (result.error) return res.status(400).json({ ok: false, error: result.error });
   res.json({ ok: true, deliveredRealtime: result.delivered, ...result });
 });
@@ -1945,48 +2147,53 @@ app.post("/api/messages/ack", (req, res) => {
 });
 app.post("/api/messages/edit", (req, res) => {
   const id = String(req.body?.id || "").trim();
-  const text = String(req.body?.text || "").trim().slice(0, 8000);
+  const text = String(req.body?.text ?? "").trim().slice(0, 8000);
   const editorId = normalizePeerId(req.headers["x-sanad-id"] || req.body?.editorId || req.body?.from || "");
   const msg = messagesById.get(id);
-  if (!msg || !text) return res.status(404).json({ ok: false, error: "not_found" });
-  if (!editorId || normalizePeerId(msg.from) !== editorId) return res.status(403).json({ ok: false, error: "forbidden_edit_not_sender" });
-  msg.text = text; msg.edited = true; msg.editedAt = Date.now();
+  if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
+  if (editorId && normalizePeerId(msg.from) !== editorId) return res.status(403).json({ ok: false, error: "forbidden_edit_not_sender" });
+  msg.text = text || msg.text; msg.edited = true; msg.editedAt = Date.now();
   persistStore();
-  broadcast({ type: "message_edited", id, text, edited: true, editedBy: editorId }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
+  broadcast({ type: "edit_message", id, text: msg.text, to: msg.to, edited: true }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
   res.json({ ok: true, message: msg });
 });
 app.post("/api/messages/delete", (req, res) => {
   const id = String(req.body?.id || "").trim();
   const actorId = normalizePeerId(req.headers["x-sanad-id"] || req.body?.actorId || req.body?.from || "");
   const msg = messagesById.get(id);
+  const to = msg?.to || "";
   if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
   const allowedParties = new Set(isGroupOrRoomId(msg.to) ? [...getGroupOrRoomMembers(msg.to), SUPPORT_LINE] : [normalizePeerId(msg.from), normalizePeerId(msg.to), SUPPORT_LINE]);
   if (actorId && !allowedParties.has(actorId)) return res.status(403).json({ ok: false, error: "forbidden_delete" });
   store.messages = store.messages.filter((m) => m.id !== id);
   messagesById.delete(id);
   persistStore();
-  broadcast({ type: "delete_message", id }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
-  res.json({ ok: true, deletedId: id });
+  broadcast({ type: "delete_message", id, to }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
+  res.json({ ok: true, deleted: id, deletedId: id });
 });
 
 app.get("/api/calls", (req, res) => {
   const sanadId = normalizePeerId(req.query?.sanadId || "");
   const list = sanadId ? store.calls.filter((c) => normalizePeerId(c?.from) === sanadId || normalizePeerId(c?.to) === sanadId) : store.calls;
-  res.json({ ok: true, calls: list.slice(-100) });
+  res.json({ ok: true, calls: list.slice(-150) });
 });
 app.post("/api/calls/log", (req, res) => {
-  const peer = normalizePeerId(req.body?.peer || req.body?.to || ""), by = normalizePeerId(req.body?.from || req.body?.by || "");
+  const peer = normalizePeerId(req.body?.peer || req.body?.to || SUPPORT_LINE), by = normalizePeerId(req.body?.from || req.body?.by || SUPPORT_LINE);
   const entry = appendCallLog({ from: by, to: peer, direction: req.body?.direction || "outgoing", kind: req.body?.kind || "audio", status: req.body?.status || "completed", durationSec: req.body?.durationSec || 0 });
   res.json({ ok: true, call: entry });
 });
 
-app.post("/api/support/ticket", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "ticket" }), (req, res) => {
-  const message = String(req.body?.message || "").trim().slice(0, 4000);
+function handleSupportTicket(req, res) {
+  const message = String(req.body?.message || req.body?.text || "").trim().slice(0, 4000);
   if (!message) return res.status(400).json({ ok: false, error: "message_required" });
-  const ticket = { id: "tkt_" + Date.now().toString(36), from: normalizePeerId(req.body?.from || "") || "guest", message, status: "open", createdAt: new Date().toISOString() };
-  store.supportTickets.unshift(ticket); persistStore();
+  const ticket = { id: "tkt_" + Date.now().toString(36), from: normalizePeerId(req.body?.from || "") || "guest", message, text: message, status: "open", createdAt: new Date().toISOString(), at: new Date().toISOString() };
+  store.supportTickets.unshift(ticket);
+  store.supportTickets = store.supportTickets.slice(0, 500);
+  persistStore();
   res.json({ ok: true, ticket });
-});
+}
+app.post("/api/support/ticket", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "ticket" }), handleSupportTicket);
+app.post("/api/support/tickets", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "tickets" }), handleSupportTicket);
 
 async function handleAi(req, res) {
   const prompt = String(req.body?.prompt || "").trim(), mode = String(req.body?.mode || "general");
@@ -2004,7 +2211,7 @@ async function handleAi(req, res) {
       if (r.ok) { const data = await r.json(), text = data?.candidates?.[0]?.content?.parts?.[0]?.text; if (text) return res.json({ ok: true, reply: text.trim(), provider: "gemini" }); }
     } catch (_) {}
   }
-  res.json({ ok: true, reply: `تم استلام طلبك في سَنَد: "${prompt}".`, provider: "local-assist" });
+  res.json({ ok: true, reply: `SANAD AI: تم استلام طلبك "${prompt}".`, provider: "local-assist" });
 }
 app.post("/api/ai/chat", rateLimit({ windowMs: 60_000, max: 30, keyPrefix: "ai" }), handleAi);
 app.post("/api/ai/assist", rateLimit({ windowMs: 60_000, max: 30, keyPrefix: "ai" }), handleAi);
@@ -2189,7 +2396,23 @@ wss.on("connection", (ws, req) => {
 
     if (data.type === "register_sanad" || data.type === "register") {
       if (boundId && onlineClients.has(boundId) && clientEntry) onlineClients.get(boundId).delete(clientEntry);
-      boundId = normalizePeerId(data.sanadId || data.from);
+      const requestedId = normalizePeerId(data.sanadId || data.from);
+      const tokenData = verifySessionToken(String(data.sessionToken || data.token || "").trim());
+      if (STRICT_VERIFICATION && requestedId !== SUPPORT_LINE) {
+        const contact = store.contacts[requestedId];
+        const ver = normalizeVerification(contact?.verification);
+        if (!tokenData || normalizePeerId(tokenData.sub) !== requestedId || !ver.verified || contact?.status === "suspended") {
+          try {
+            ws.send(JSON.stringify({
+              type: "auth_required",
+              error: contact?.status === "suspended" ? "account_suspended" : "mandatory_verification_required",
+              needsReverification: true
+            }));
+          } catch (_) {}
+          return;
+        }
+      }
+      boundId = requestedId;
       const presence = normalizePresence(data.presence || data.mode);
       const profile = normalizeNetworkProfile(data.networkProfile || connNet.profile);
       clientEntry = { ws, presence, networkProfile: profile };
@@ -2255,16 +2478,39 @@ wss.on("connection", (ws, req) => {
       if (from && to) broadcast({ type: "read_receipt", from, to, id: msgId, status: "👁", deliveryStatus: "read" }, [to]);
       return;
     }
+    if (data.type === "edit_message") {
+      const id = String(data.id || "").trim();
+      const msg = messagesById.get(id);
+      const actor = getVerifiedWsSender(boundId, data.from);
+      if (msg && actor && normalizePeerId(msg.from) === actor) {
+        msg.text = String(data.text ?? msg.text).slice(0, 8000);
+        msg.edited = true;
+        msg.editedAt = Date.now();
+        persistStore();
+        broadcast({ type: "edit_message", id, text: msg.text, to: data.to || msg.to, edited: true }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
+      }
+      return;
+    }
+    if (data.type === "reaction_update") {
+      const id = String(data.id || "").trim();
+      const msg = messagesById.get(id);
+      if (msg) {
+        msg.reactions = data.reactions && typeof data.reactions === "object" ? data.reactions : {};
+        persistStore();
+        broadcast({ type: "reaction_update", id, reactions: msg.reactions, to: data.to || msg.to }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
+      }
+      return;
+    }
     if (data.type === "delete_message") {
       const id = String(data.id || "").trim(), msg = messagesById.get(id);
       if (msg) {
         const actor = getVerifiedWsSender(boundId, data.from);
         const allowed = new Set(isGroupOrRoomId(msg.to) ? [...getGroupOrRoomMembers(msg.to), SUPPORT_LINE] : [msg.from, msg.to, SUPPORT_LINE]);
-        if (actor && !allowed.has(actor)) return;
+        if (!actor || !allowed.has(actor)) return;
         store.messages = store.messages.filter((m) => m.id !== id);
         messagesById.delete(id);
         persistStore();
-        broadcast({ type: "delete_message", id }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
+        broadcast({ type: "delete_message", id, to: msg.to }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
       }
       return;
     }
@@ -2344,7 +2590,7 @@ const wsHeartbeat = setInterval(() => {
 }, 25000);
 wsHeartbeat.unref?.();
 
-const pruneTimer = setInterval(pruneExpiredMessages, 60000);
+const pruneTimer = setInterval(pruneExpiredMessages, 30_000);
 pruneTimer.unref?.();
 
 function shutdown(signal) {
@@ -2362,5 +2608,5 @@ process.on("unhandledRejection", (reason) => { console.error("Unhandled Rejectio
 process.on("uncaughtException", (err) => { console.error("Uncaught Exception:", err?.message || err); flushStoreSync(); });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`SANAD Unified Server ${APP_BUILD_VERSION} listening on port ${PORT}`);
+  console.log(`SANAD Unified Server ${APP_BUILD_VERSION} listening on :${PORT} (DATA_DIR=${DATA_DIR}, pushEnabled=${pushEnabled})`);
 });

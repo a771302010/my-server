@@ -1,5 +1,5 @@
 /* Service Worker — SANAD / سَنَد (public/sw.js) */
-const CACHE_VERSION = 'sanad-sw-v7';
+const CACHE_VERSION = 'sanad-sw-v8';
 const CACHE_NAME = CACHE_VERSION;
 
 const CORE_ASSETS = [
@@ -10,6 +10,7 @@ const CORE_ASSETS = [
   '/apple-touch-icon.png',
   '/manifest-client.json',
   '/manifest-owner.json',
+  '/sanad-chat-audio-fix.js',
   '/sanad-rtc-fix.js',
   '/sanad-runtime-fix.js',
   '/sanad-server-bridge.js',
@@ -28,7 +29,7 @@ const BYPASS_PREFIXES = [
   '/live'
 ];
 
-const MEDIA_EXT_RE = /\.(mp4|webm|m3u8|mpd|aac|ogg|opus|mp3)(\?|$)/i;
+const MEDIA_EXT_RE = /\.(mp4|webm|m3u8|mpd|aac|ogg|opus|mp3|wav|m4a)(\?|$)/i;
 
 function shouldBypassRequest(url, request) {
   if (!url || url.origin !== self.location.origin) return true;
@@ -41,7 +42,7 @@ function shouldBypassRequest(url, request) {
 }
 
 async function cachePutSafe(cacheName, requestOrUrl, response) {
-  if (!response || !response.ok || response.type !== 'basic') return;
+  if (!response || !response.ok || response.type !== 'basic' || response.redirected) return;
   try {
     const cache = await caches.open(cacheName);
     await cache.put(requestOrUrl, response.clone());
@@ -55,7 +56,11 @@ self.addEventListener('install', (event) => {
       .open(CACHE_NAME)
       .then((cache) =>
         Promise.allSettled(
-          CORE_ASSETS.map((asset) => cache.add(asset).catch(() => null))
+          CORE_ASSETS.map((asset) =>
+            fetch(new Request(asset, { cache: 'no-store' }))
+              .then((res) => (res && res.ok ? cache.put(asset, res) : null))
+              .catch(() => null)
+          )
         )
       )
       .then(() => self.skipWaiting())
@@ -119,7 +124,7 @@ self.addEventListener('fetch', (event) => {
   // التنقل والصفحات: شبكة أولاً مع الرجوع للكاش
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      fetch(new Request(request, { cache: 'no-store' }))
         .then((response) => {
           cachePutSafe(CACHE_NAME, '/index.html', response);
           if (url.pathname !== '/index.html') {
@@ -143,10 +148,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // الملفات الثابتة داخل public: كاش أولاً مع تحديث خلفي
+  // الملفات الثابتة داخل public: كاش أولاً مع تحديث خلفي بدون كاش متقادم
   event.respondWith(
     caches.match(request).then((cached) => {
-      const networkFetch = fetch(request)
+      const networkFetch = fetch(new Request(request, { cache: 'no-store' }))
         .then((response) => {
           if (response && response.status === 200) {
             cachePutSafe(CACHE_NAME, request, response);
@@ -184,6 +189,7 @@ self.addEventListener('push', (event) => {
       url: payload.url || (peer ? `/?peer=${encodeURIComponent(peer)}` : '/'),
       peer,
       msgId: payload.msgId || '',
+      callId: payload.callId || '',
       kind
     }
   };
@@ -215,10 +221,14 @@ self.addEventListener('notificationclick', (event) => {
         if (client.url.startsWith(self.location.origin) && 'focus' in client) {
           await client.focus();
           if ('postMessage' in client) {
+            let msgType = 'SANAD_OPEN_THREAD';
+            if (action === 'reject-call') msgType = 'SANAD_REJECT_CALL';
+            else if (action === 'accept-call') msgType = 'SANAD_ACCEPT_CALL';
             client.postMessage({
-              type: action === 'reject-call' ? 'SANAD_REJECT_CALL' : 'SANAD_OPEN_THREAD',
+              type: msgType,
               peer: notifData.peer || '',
               msgId: notifData.msgId || '',
+              callId: notifData.callId || '',
               kind: notifData.kind || 'message',
               action
             });

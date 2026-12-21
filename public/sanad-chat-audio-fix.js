@@ -13,6 +13,8 @@
   let activeAudioUrl = "";
   let activeMsgId = "";
   let dbPromise = null;
+  let presenceTimer = null;
+  let lastRemoteSeenAt = 0;
 
   function normalizePeer(v) {
     const s = String(v || "").trim();
@@ -71,7 +73,12 @@
 
   async function saveClipToVault(key, blob, mimeType) {
     if (!key || !(blob instanceof Blob)) return;
-    const rec = { key: String(key), blob, mimeType: mimeType || blob.type || "audio/webm", ts: Date.now() };
+    const rec = {
+      key: String(key),
+      blob,
+      mimeType: mimeType || blob.type || "audio/webm",
+      ts: Date.now()
+    };
     memoryVault.set(rec.key, rec);
     const db = await openVaultDb();
     if (!db) return;
@@ -214,6 +221,15 @@
     throw lastErr || new Error("upload_failed");
   }
 
+  function formatReceiptStatus(msg) {
+    if (!msg) return "✓";
+    if (msg.sendError || msg.status === "!") return "!";
+    if (msg.pending || msg.status === "⏳") return "⏳";
+    if (msg.readAt || msg.seen || msg.status === "✓✓read" || msg.status === "read") return "✓✓ مقروء";
+    if (msg.delivered || msg.deliveredRealtime || msg.status === "✓✓") return "✓✓ مستلم";
+    return "✓ مرسل";
+  }
+
   function mergeMessagesKeepLocal(serverList = [], localList = []) {
     const map = new Map();
     for (const m of localList) {
@@ -225,14 +241,16 @@
       const serverAudio = m.audioUrl || m.audioDataUrl || "";
       const prevAudio = (prev && (prev.audioUrl || prev.audioDataUrl)) || "";
       const mergedAudio = isPlayableAudioSrc(serverAudio) ? serverAudio : prevAudio;
-      map.set(m.id, {
+      const merged = {
         ...prev,
         ...m,
         audioUrl: mergedAudio,
         mediaUrl: m.mediaUrl || (prev && prev.mediaUrl) || "",
         peaks: (Array.isArray(m.peaks) && m.peaks.length ? m.peaks : prev && prev.peaks) || [],
         pending: false
-      });
+      };
+      merged.statusText = formatReceiptStatus(merged);
+      map.set(m.id, merged);
     }
     const now = Date.now();
     for (const [id, item] of pendingOutbox.entries()) {
@@ -241,7 +259,7 @@
         continue;
       }
       if (!map.has(id)) {
-        map.set(id, { ...item.message, pending: true });
+        map.set(id, { ...item.message, pending: true, statusText: formatReceiptStatus(item.message) });
       }
     }
     return Array.from(map.values()).sort((a, b) => Number(a.ts || 0) - Number(b.ts || 0));
@@ -291,6 +309,7 @@
       audioDur: durationSec ? `${durationSec}s` : "",
       peaks,
       status: "⏳",
+      statusText: "⏳ جاري الإرسال",
       pending: true,
       ts
     };
@@ -340,8 +359,10 @@
         audioUrl: serverMsg.audioUrl || payload.audioUrl || localPreviewUrl,
         peaks,
         pending: false,
+        delivered: Boolean(data.deliveredRealtime || serverMsg.delivered),
         status: data.deliveredRealtime ? "✓✓" : "✓"
       };
+      finalMsg.statusText = formatReceiptStatus(finalMsg);
       pendingOutbox.delete(id);
       if (localPreviewUrl) {
         setTimeout(() => { try { URL.revokeObjectURL(localPreviewUrl); } catch (_) {} }, 60000);
@@ -349,7 +370,13 @@
       if (typeof onSettled === "function") onSettled(null, finalMsg);
       return finalMsg;
     } catch (err) {
-      const failedMsg = { ...optimisticMsg, status: "!", sendError: true, errorReason: err?.message || "send_failed" };
+      const failedMsg = {
+        ...optimisticMsg,
+        status: "!",
+        statusText: "! إعادة إرسال",
+        sendError: true,
+        errorReason: err?.message || "send_failed"
+      };
       pendingOutbox.set(id, { ts, message: failedMsg, fileOrBlob });
       if (typeof onSettled === "function") onSettled(err, failedMsg);
       throw err;
@@ -429,13 +456,11 @@
     }
     stopActiveAudio();
 
-    // 1) محاولة التشغيل المباشر من الرابط
     if (resolved) {
       try {
         return await tryPlaySrc(resolved, msgId);
       } catch (_) {}
 
-      // 2) محاولة التحميل عبر fetch مع الترويسات (مفيد عند وجود حماية أو Range)
       try {
         const resp = await fetch(resolved, { headers: getAuthHeaders() });
         if (resp.ok) {
@@ -449,7 +474,6 @@
       } catch (_) {}
     }
 
-    // 3) استرجاع من الخزينة المحلية (IndexedDB / Memory) إذا اختفى الملف من السيرفر
     const vaultedBlob = (await getClipFromVault(rawSrc)) || (await getClipFromVault(msgId));
     if (vaultedBlob && vaultedBlob.size > 0) {
       try {
@@ -475,6 +499,59 @@
     return { ok: false, iceServers: [{ urls: "stun:stun.l.google.com:19302" }], turnConfigured: false };
   }
 
+  // جسر الواجهة: لمبة الاتصال + تمييز الأسهم + توحيد تنبيه الصوت
+  function syncPresenceLamp(isOnline) {
+    const online = Boolean(isOnline);
+    document.querySelectorAll("[data-presence-dot], .presence-dot, .online-dot").forEach((dot) => {
+      dot.classList.toggle("is-online", online);
+      dot.classList.toggle("online", online);
+      dot.style.backgroundColor = online ? "#22c55e" : "#94a3b8";
+    });
+    document.querySelectorAll("[data-presence-label], .presence-text, .peer-status").forEach((el) => {
+      const txt = String(el.textContent || "");
+      if (txt.includes("غير متصل") || txt.includes("متصل")) {
+        el.textContent = online ? "متصل الآن" : txt;
+      }
+    });
+  }
+
+  function applyReceiptVisuals() {
+    document.querySelectorAll("[data-msg-status], .msg-status, .receipt-marks").forEach((el) => {
+      const raw = String(el.dataset.msgStatus || el.textContent || "").trim();
+      el.classList.remove("receipt-sent", "receipt-delivered", "receipt-read");
+      if (raw.includes("مقروء") || raw.includes("seen") || raw.includes("read")) {
+        el.classList.add("receipt-read");
+        el.style.color = "#38bdf8";
+      } else if (raw.includes("✓✓")) {
+        el.classList.add("receipt-delivered");
+        el.style.color = "#cbd5e1";
+      } else if (raw.includes("✓")) {
+        el.classList.add("receipt-sent");
+        el.style.color = "#94a3b8";
+      }
+    });
+  }
+
+  function startUiBridge() {
+    if (presenceTimer) return;
+    const tick = () => {
+      const alive = navigator.onLine && (Date.now() - lastRemoteSeenAt < 180_000 || document.visibilityState === "visible");
+      syncPresenceLamp(alive);
+      applyReceiptVisuals();
+    };
+    window.addEventListener("online", tick);
+    window.addEventListener("offline", tick);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") lastRemoteSeenAt = Date.now();
+      tick();
+    });
+    presenceTimer = setInterval(tick, 10_000);
+    setTimeout(tick, 400);
+  }
+
+  if (document.body) startUiBridge();
+  else document.addEventListener("DOMContentLoaded", startUiBridge, { once: true });
+
   window.SanadChatAudioFix = {
     uploadMediaFile,
     computeAudioPeaks,
@@ -487,6 +564,11 @@
     isPlayableAudioSrc,
     resolveMediaUrl,
     getRtcConfig,
+    formatReceiptStatus,
+    markPeerSeen(ts = Date.now()) {
+      lastRemoteSeenAt = Number(ts) || Date.now();
+      syncPresenceLamp(true);
+    },
     onAudioStateChange(fn) {
       if (typeof fn === "function") audioListeners.add(fn);
       return () => audioListeners.delete(fn);

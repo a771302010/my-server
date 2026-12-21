@@ -159,7 +159,7 @@ const LAYOUT_SAFE_CONFIG = {
   preventBlurOnRecord: true,
   androidVisualViewportFix: true,
   iosKeyboardPinFix: true,
-  composerScope: ["personal", "group", "channel", "ai"],
+  composerScope: ["personal", "group", "channel", "room", "ai"],
   chatBackgroundPatterns: ["arabesque", "dots", "none"],
   radioMode: "LIVE_BROADCAST_WITH_LOCAL_FALLBACK",
   contactSingleSource: true,
@@ -168,8 +168,21 @@ const LAYOUT_SAFE_CONFIG = {
   supportsAudioCalls: true,
   supportsVideoCalls: true,
   videoRenderMode: "playsinline-contain-safe",
+  androidNoFreezeVideo: true,
   preventScrollBounce: true,
-  deterministicRouteLock: true
+  deterministicRouteLock: true,
+  composerComfort: {
+    autoGrowTextarea: true,
+    keepFocusOnSend: true,
+    draftAutosave: true,
+    safeAreaBottomPx: 12
+  },
+  recordingComfort: {
+    slideToCancel: true,
+    lockHandsFree: true,
+    waveformThrottleMs: 120,
+    androidMimeFallback: ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg"]
+  }
 };
 
 const RADIO_LIVE_META = {
@@ -193,7 +206,30 @@ const ICE_SERVERS = parseJsonEnv("ICE_SERVERS_JSON", [
   { urls: "stun:stun2.l.google.com:19302" }
 ]);
 
-function buildIceServersConfig() {
+function normalizeNetworkProfile(raw = "") {
+  const p = String(raw || "").trim().toLowerCase();
+  if (["1x", "edge", "2g", "lowbw", "low-bw"].includes(p)) return "1x";
+  if (["sat", "satellite", "vsat", "starlink"].includes(p)) return "satellite";
+  if (["landline", "dsl", "fiber", "wifi", "lan"].includes(p)) return "landline";
+  if (["3g", "4g", "5g", "cellular", "mobile"].includes(p)) return "cellular";
+  return "auto";
+}
+
+function detectNetworkProfile(req) {
+  const headerVal = req?.headers?.["x-sanad-network"] || req?.headers?.["save-data"] === "on" ? "1x" : "";
+  const queryVal = req?.query?.network || req?.query?.profile || "";
+  const profile = normalizeNetworkProfile(queryVal || headerVal);
+  const profiles = {
+    "1x":        { audioOnlyByDefault: true,  maxVideoFps: 10, maxVideoBitrateKbps: 140, iceGatherTimeoutMs: 6000,  pollFallbackMs: 2200, chunkSizeKb: 16 },
+    "satellite": { audioOnlyByDefault: false, maxVideoFps: 15, maxVideoBitrateKbps: 320, iceGatherTimeoutMs: 8000,  pollFallbackMs: 3000, chunkSizeKb: 32 },
+    "cellular":  { audioOnlyByDefault: false, maxVideoFps: 24, maxVideoBitrateKbps: 850, iceGatherTimeoutMs: 4000,  pollFallbackMs: 5000, chunkSizeKb: 64 },
+    "landline":  { audioOnlyByDefault: false, maxVideoFps: 30, maxVideoBitrateKbps: 1800, iceGatherTimeoutMs: 2500, pollFallbackMs: 8000, chunkSizeKb: 128 },
+    "auto":      { audioOnlyByDefault: false, maxVideoFps: 24, maxVideoBitrateKbps: 750, iceGatherTimeoutMs: 4500,  pollFallbackMs: 4000, chunkSizeKb: 48 }
+  };
+  return { profile, ...(profiles[profile] || profiles.auto) };
+}
+
+function buildIceServersConfig(networkProfile = "auto") {
   const servers = [...ICE_SERVERS];
   const turnUrlsRaw = String(process.env.SANAD_TURN_URLS || process.env.TURN_URLS || "").trim();
   const turnUsername = String(process.env.SANAD_TURN_USERNAME || process.env.TURN_USERNAME || "").trim();
@@ -209,10 +245,17 @@ function buildIceServersConfig() {
     }
   }
 
+  const net = normalizeNetworkProfile(networkProfile);
   return {
     iceServers: servers,
     turnConfigured: Boolean(turnUrlsRaw),
-    iceTransportPolicy: "all"
+    iceTransportPolicy: net === "satellite" && turnUrlsRaw ? "relay" : "all",
+    androidSafeVideo: {
+      preferVp8OrH264: true,
+      disableHardwareFreezeRetryMs: 2500,
+      forceKeyFrameOnStall: true,
+      maxFps: net === "1x" ? 10 : (net === "satellite" ? 15 : 24)
+    }
   };
 }
 
@@ -294,6 +337,15 @@ const cleanDigits = (val) => String(val || "")
   .replace(/\D/g, "");
 const isGroupOrRoomId = (val) => /^(grp-|chn-|ROOM-)[A-Za-z0-9_-]{1,28}$/.test(String(val || "").trim());
 
+function classifyThreadScope(targetId = "", rawScope = "") {
+  const s = String(targetId || "").trim();
+  if (s.startsWith("chn-")) return "channel";
+  if (s.startsWith("grp-")) return "group";
+  if (s.startsWith("ROOM-")) return "room";
+  if (rawScope === "ai" || s === "ai" || s === "sanad-ai") return "ai";
+  return "personal";
+}
+
 function normalizePeerId(val) {
   const s = String(val || "").trim();
   if (!s) return "";
@@ -366,7 +418,15 @@ function scrubStoreData(candidate) {
           const to = normalizePeerId(m.to || m.threadId || "");
           const from = normalizePeerId(m.from || m.senderId || "");
           const isGrp = isGroupOrRoomId(to) || isGroupOrRoomId(m.threadId);
-          return { ...m, from, senderId: from, to, threadId: isGrp ? (isGroupOrRoomId(m.threadId) ? m.threadId : to) : to, scope: isGrp ? "group" : "personal" };
+          const scope = classifyThreadScope(isGrp ? (isGroupOrRoomId(m.threadId) ? m.threadId : to) : to, m.scope);
+          return {
+            ...m,
+            from,
+            senderId: from,
+            to,
+            threadId: isGrp ? (isGroupOrRoomId(m.threadId) ? m.threadId : to) : to,
+            scope
+          };
         })
         .slice(-MAX_STORED_MESSAGES)
     : [];
@@ -936,6 +996,7 @@ app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
   res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Vary", "X-Sanad-Network, Accept-Encoding");
   if (
     req.path === "/sw.js" ||
     req.path === "/sanad-hotfix.js" ||
@@ -952,7 +1013,8 @@ function serveShell(res) {
   const shellPath = resolveShellFile();
   if (!shellPath) return false;
   res.setHeader("Cache-Control", "no-store, must-revalidate");
-  return res.type("html").sendFile(shellPath), true;
+  res.type("html").sendFile(shellPath);
+  return true;
 }
 app.get(["/sanad-client-shell.html", "/shell"], (_req, res, next) => {
   if (!serveShell(res)) return next();
@@ -966,7 +1028,8 @@ function serveIconRoute(req, res) {
       res.setHeader("Cache-Control", "public, max-age=300, must-revalidate");
       if (asset.etag) res.setHeader("ETag", asset.etag);
       res.setHeader("Content-Type", asset.mimeType || "image/png");
-      return res.send(asset.buffer), true;
+      res.send(asset.buffer);
+      return true;
     }
   }
   const iconInfo = resolveIconFile();
@@ -1032,7 +1095,7 @@ app.use(async (req, res, next) => {
 });
 
 if (fs.existsSync(PUBLIC_DIR)) app.use(express.static(PUBLIC_DIR, { maxAge: "1h", etag: true }));
-app.use("/uploads", express.static(UPLOADS_DIR, { maxAge: "7d", etag: true }));
+app.use("/uploads", express.static(UPLOADS_DIR, { maxAge: "7d", etag: true, acceptRanges: true }));
 
 const onlineClients = new Map();
 const lastActivityMap = new Map();
@@ -1239,6 +1302,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   if (!hasContent) return { ok: false, error: "empty_message" };
 
   const isGroup = isGroupOrRoomId(to);
+  const scope = classifyThreadScope(to, body.scope);
   if (isGroup) {
     const ch = store.groups.find((g) => g.id === to);
     if (ch && ch.kind === "channel") {
@@ -1256,7 +1320,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   const ttlSec = Math.max(0, Math.min(Number(body.ttlSec || 0), 90 * 24 * 3600));
   const ts = Number(body.ts || Date.now());
   const msg = {
-    id: msgId, threadId: isGroup ? to : normalizePeerId(body.threadId || to), scope: isGroup ? "group" : "personal",
+    id: msgId, threadId: isGroup ? to : normalizePeerId(body.threadId || to), scope,
     from, senderId: from, sender: String(body.senderName || resolveDisplayName(from, to)),
     fromName: resolveDisplayName(from, to), inContacts: isSavedInContacts(from, to), to, recipientPhone: to,
     kind: String(body.kind || ((body.audioUrl || body.audioDataUrl) ? "audio" : (body.mediaUrl || body.attachmentDataUrl) ? "media" : "text")),
@@ -1306,7 +1370,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   if (delivered && msg.status === "✓") { msg.status = "✓✓"; msg.deliveryStatus = "delivered"; }
   persistStore();
   if (senderWs && senderWs.readyState === 1) {
-    try { senderWs.send(JSON.stringify({ type: "message_ack", id: msg.id, to, delivered, status: msg.status })); } catch (_) {}
+    try { senderWs.send(JSON.stringify({ type: "message_ack", id: msg.id, to, scope, delivered, status: msg.status })); } catch (_) {}
   }
   return { message: msg, deduped: false, delivered };
 }
@@ -1360,12 +1424,22 @@ function buildCsvReport(analytics) {
   return rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
 }
 
-/* RTC & Call Signaling Endpoints */
-app.get("/api/rtc/config", (_req, res) => {
-  const rtc = buildIceServersConfig();
-  res.json({ ok: true, iceServers: rtc.iceServers, turnConfigured: rtc.turnConfigured, iceTransportPolicy: rtc.iceTransportPolicy, supportsVideo: true, supportsAudio: true, ringTimeoutMs: CALL_RING_TIMEOUT_MS, layout: LAYOUT_SAFE_CONFIG });
+/* Network Profile & RTC Endpoints */
+app.get("/api/network/profile", (req, res) => {
+  const net = detectNetworkProfile(req);
+  const rtc = buildIceServersConfig(net.profile);
+  res.json({ ok: true, network: net, rtc, layout: LAYOUT_SAFE_CONFIG });
 });
-app.get("/api/calls/ice-config", (_req, res) => res.json({ ok: true, ...buildIceServersConfig() }));
+
+app.get("/api/rtc/config", (req, res) => {
+  const net = detectNetworkProfile(req);
+  const rtc = buildIceServersConfig(net.profile);
+  res.json({ ok: true, iceServers: rtc.iceServers, turnConfigured: rtc.turnConfigured, iceTransportPolicy: rtc.iceTransportPolicy, androidSafeVideo: rtc.androidSafeVideo, network: net, supportsVideo: true, supportsAudio: true, ringTimeoutMs: CALL_RING_TIMEOUT_MS, layout: LAYOUT_SAFE_CONFIG });
+});
+app.get("/api/calls/ice-config", (req, res) => {
+  const net = detectNetworkProfile(req);
+  res.json({ ok: true, ...buildIceServersConfig(net.profile), network: net });
+});
 
 app.get("/api/calls/signals", (req, res) => {
   const sanadId = normalizePeerId(req.query?.sanadId || "");
@@ -1384,11 +1458,13 @@ app.post("/api/calls/signal", rateLimit({ windowMs: 60_000, max: 180, keyPrefix:
   markPeerActivity(from);
   setPeerPresenceRecord({ sanadId: from, mode: "online", platform: "mobile", ts: Date.now() });
   const callKind = (sig.callKind || sig.kind) === "video" ? "video" : "audio";
-  const rtc = buildIceServersConfig();
+  const net = detectNetworkProfile(req);
+  const rtc = buildIceServersConfig(sig.networkProfile || net.profile);
   const normSig = {
     ...sig, id: sig.id || ("sig_" + crypto.randomUUID()),
     callId: String(sig.callId || `call_${from}_${to}`), kind: callKind, callKind,
-    iceServers: rtc.iceServers, from, to, fromName: resolveDisplayName(from, to), toName: resolveDisplayName(to, from), ts: Date.now()
+    iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo,
+    from, to, fromName: resolveDisplayName(from, to), toName: resolveDisplayName(to, from), ts: Date.now()
   };
   applyCallLifecycle(normSig);
   const delivered = broadcast({ type: "call_signal", signal: normSig }, [to]) > 0;
@@ -1499,7 +1575,7 @@ function buildHealthPayload() {
   const iconInfo = resolveIconFile();
   const rtc = buildIceServersConfig();
   return {
-    ok: true, service: "SANAD Unified Server", version: "10.6.0", uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
+    ok: true, service: "SANAD Unified Server", version: "10.7.0", uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     supportLine: SUPPORT_LINE, pushEnabled, onlineUsers: onlineClients.size, activeCalls: activeCalls.size,
     contacts: Object.keys(store.contacts).length, messages: store.messages.length, cards: Object.keys(store.cards).length,
     calls: store.calls.length, tabs: TABS_CONFIG, settingsIndex: SETTINGS_INDEX, layout: LAYOUT_SAFE_CONFIG,
@@ -1517,9 +1593,10 @@ app.get("/api/metrics", requireAdminToken, (_req, res) => {
   res.json({ ok: true, uptimeSec: Math.floor((Date.now() - startedAt) / 1000), pushEnabled, onlineUsers: onlineClients.size, activeCalls: activeCalls.size, pendingCallQueues: pendingCallSignals.size, pendingIceQueues: pendingIceByCall.size, memoryMB: { rss: Math.round(mem.rss / 1048576), heapUsed: Math.round(mem.heapUsed / 1048576) } });
 });
 
-app.get("/api/tabs/config", (_req, res) => {
-  const rtc = buildIceServersConfig();
-  res.json({ ok: true, supportLine: SUPPORT_LINE, pushEnabled, tabs: TABS_CONFIG, settingsIndex: SETTINGS_INDEX, layout: LAYOUT_SAFE_CONFIG, rtc, iceServers: rtc.iceServers, plans: PLANS, maxNumbers: MAX_NUMBERS, maxUploadBytes: MAX_UPLOAD_BYTES });
+app.get("/api/tabs/config", (req, res) => {
+  const net = detectNetworkProfile(req);
+  const rtc = buildIceServersConfig(net.profile);
+  res.json({ ok: true, supportLine: SUPPORT_LINE, pushEnabled, tabs: TABS_CONFIG, settingsIndex: SETTINGS_INDEX, layout: LAYOUT_SAFE_CONFIG, network: net, rtc, iceServers: rtc.iceServers, plans: PLANS, maxNumbers: MAX_NUMBERS, maxUploadBytes: MAX_UPLOAD_BYTES });
 });
 app.get("/api/federation/servers", (_req, res) => res.json({ ok: true, servers: FEDERATION_SERVERS, receiversCount: RECEIVER_ENDPOINTS.length, ...buildIceServersConfig() }));
 
@@ -1634,14 +1711,35 @@ app.get("/api/messages/sync", (req, res) => {
   if (!sanadId) return res.json({ ok: true, messages: [] });
   markPeerActivity(sanadId);
   const since = Number(req.query?.since || 0);
+  const scopeFilter = String(req.query?.scope || "").trim().toLowerCase();
+  const threadFilter = normalizePeerId(req.query?.threadId || "");
   const memberGroupIds = new Set([...store.groups.filter((g) => g.members?.includes(sanadId)).map((g) => g.id), ...store.rooms.filter((r) => r.members?.includes(sanadId)).map((r) => r.code)]);
-  const list = store.messages.filter((m) => (!since || Number(m.ts || 0) > since) && (isGroupOrRoomId(m.to) ? (memberGroupIds.has(m.to) || m.from === sanadId) : (m.from === sanadId || m.to === sanadId))).slice(-300);
+  const list = store.messages.filter((m) => {
+    if (since && Number(m.ts || 0) <= since) return false;
+    const allowed = isGroupOrRoomId(m.to) ? (memberGroupIds.has(m.to) || m.from === sanadId) : (m.from === sanadId || m.to === sanadId);
+    if (!allowed) return false;
+    if (scopeFilter && m.scope !== scopeFilter) return false;
+    if (threadFilter && normalizePeerId(m.threadId || m.to) !== threadFilter) return false;
+    return true;
+  }).slice(-300);
   res.json({ ok: true, messages: list });
 });
 app.post("/api/messages/send", rateLimit({ windowMs: 60_000, max: 120, keyPrefix: "msg_send" }), (req, res) => {
   const result = storeAndDeliverMessage(req.body || {}, null);
   if (result.error) return res.status(400).json({ ok: false, error: result.error });
   res.json({ ok: true, deliveredRealtime: result.delivered, ...result });
+});
+app.post("/api/messages/ack", (req, res) => {
+  const id = String(req.body?.id || "").trim();
+  const status = req.body?.status === "read" ? "👁" : "✓✓";
+  const actorId = normalizePeerId(req.body?.actorId || req.body?.from || "");
+  const msg = messagesById.get(id);
+  if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
+  msg.status = status;
+  msg.deliveryStatus = status === "👁" ? "read" : "delivered";
+  persistStore();
+  if (actorId) broadcast({ type: status === "👁" ? "read_receipt" : "message_ack", id, from: actorId, status }, [msg.from]);
+  res.json({ ok: true, id, status });
 });
 app.post("/api/messages/edit", (req, res) => {
   const id = String(req.body?.id || "").trim();
@@ -1713,7 +1811,7 @@ app.post("/api/ai/assist", rateLimit({ windowMs: 60_000, max: 30, keyPrefix: "ai
 function pipeUpstreamWithRedirects(rawUrl, res, cleanupRef, fallbackPump, redirectsLeft = 4) {
   if (!isValidHttpUrl(rawUrl) || redirectsLeft <= 0) return fallbackPump ? fallbackPump() : res.status(503).end();
   const client = rawUrl.startsWith("https:") ? https : http;
-  const req = client.get(rawUrl, { headers: { "User-Agent": "SanadRadio/3.0", "Icy-MetaData": "0" } }, (upRes) => {
+  const req = client.get(rawUrl, { headers: { "User-Agent": "SanadRadio/3.1", "Icy-MetaData": "0" } }, (upRes) => {
     cleanupRef.active = upRes;
     if ([301, 302, 303, 307, 308].includes(upRes.statusCode) && upRes.headers.location) {
       upRes.destroy();
@@ -1723,7 +1821,7 @@ function pipeUpstreamWithRedirects(rawUrl, res, cleanupRef, fallbackPump, redire
     upRes.pipe(res);
     upRes.on("error", () => (fallbackPump ? fallbackPump() : res.end()));
   });
-  req.setTimeout(8000, () => { try { req.destroy(); } catch (_) {} if (fallbackPump) fallbackPump(); });
+  req.setTimeout(5000, () => { try { req.destroy(); } catch (_) {} if (fallbackPump) fallbackPump(); });
   cleanupRef.active = req;
   req.on("error", () => { if (fallbackPump) fallbackPump(); });
 }
@@ -1733,9 +1831,11 @@ function handleRadioStream(stationKey, req, res) {
   const meta = RADIO_LIVE_META[key] || RADIO_LIVE_META.sanad;
   const preferLive = String(process.env.RADIO_PREFER_LIVE || "true").toLowerCase() !== "false";
   const upstream = key === "quran" ? (process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || "") : (process.env.RADIO_SANAD_URL || process.env.RADIO_UPSTREAM_URL || "");
+  const net = detectNetworkProfile(req);
 
   res.setHeader("Content-Type", "audio/mpeg");
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  res.setHeader("Accept-Ranges", "bytes");
   res.setHeader("X-Radio-Station", meta.name);
   if (req.method === "HEAD") return res.status(200).end();
 
@@ -1751,7 +1851,7 @@ function handleRadioStream(stationKey, req, res) {
     if (closed || res.writableEnded || res.destroyed) return;
     if (!tracks.length) { if (!res.headersSent) res.status(503).end(); return; }
     const filePath = tracks[idx++ % tracks.length];
-    const rs = fs.createReadStream(filePath, { highWaterMark: 32 * 1024 });
+    const rs = fs.createReadStream(filePath, { highWaterMark: Math.max(16 * 1024, net.chunkSizeKb * 1024) });
     cleanupRef.active = rs;
     rs.on("data", (chunk) => {
       if (closed || res.writableEnded || res.destroyed) { rs.destroy(); return; }
@@ -1790,7 +1890,8 @@ app.get("/api/radio/frequencies", (_req, res) => res.json({ ok: true, frequencie
 app.get("/api/client/bootstrap", (req, res) => {
   const sanadId = normalizePeerId(req.query?.sanadId || "");
   if (sanadId) markPeerActivity(sanadId);
-  const rtc = buildIceServersConfig();
+  const net = detectNetworkProfile(req);
+  const rtc = buildIceServersConfig(net.profile);
   const radio = readRadioCatalog();
   const presence = getPresenceSnapshotList();
   res.json({
@@ -1798,6 +1899,7 @@ app.get("/api/client/bootstrap", (req, res) => {
     supportLine: SUPPORT_LINE,
     sanadId: sanadId || null,
     online: sanadId ? isPeerOnline(sanadId) : false,
+    network: net,
     rtc,
     radio,
     presence,
@@ -1843,8 +1945,8 @@ app.use((err, _req, res, _next) => {
 });
 
 const server = http.createServer(app);
-server.keepAliveTimeout = 65000;
-server.headersTimeout = 66000;
+server.keepAliveTimeout = 70000;
+server.headersTimeout = 72000;
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_WS_BYTES });
 server.on("upgrade", (req, socket, head) => {
@@ -1854,8 +1956,9 @@ server.on("upgrade", (req, socket, head) => {
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
 });
 
-wss.on("connection", (ws) => {
+wss.on("connection", (ws, req) => {
   let boundId = "", clientEntry = null;
+  const connNet = detectNetworkProfile({ headers: req?.headers || {}, query: {} });
   ws.isAlive = true;
   ws.on("pong", () => { ws.isAlive = true; });
   ws.on("error", () => {});
@@ -1865,13 +1968,14 @@ wss.on("connection", (ws) => {
     try { data = JSON.parse(String(raw)); } catch (_) { return; }
     if (!data?.type) return;
 
-    if (data.type === "ping") { if (boundId) markPeerActivity(boundId); try { ws.send(JSON.stringify({ type: "pong", ts: Date.now() })); } catch (_) {} return; }
+    if (data.type === "ping") { if (boundId) markPeerActivity(boundId); try { ws.send(JSON.stringify({ type: "pong", ts: Date.now(), network: connNet.profile })); } catch (_) {} return; }
 
     if (data.type === "register_sanad" || data.type === "register") {
       if (boundId && onlineClients.has(boundId) && clientEntry) onlineClients.get(boundId).delete(clientEntry);
       boundId = normalizePeerId(data.sanadId || data.from);
       const presence = normalizePresence(data.presence || data.mode);
-      clientEntry = { ws, presence };
+      const profile = normalizeNetworkProfile(data.networkProfile || connNet.profile);
+      clientEntry = { ws, presence, networkProfile: profile };
       if (boundId) {
         markPeerActivity(boundId);
         setPeerPresenceRecord({ sanadId: boundId, mode: presence, platform: data.platform || "mobile", ts: Date.now() });
@@ -1888,15 +1992,18 @@ wss.on("connection", (ws) => {
           broadcast({ type: "presence_update", sanadId: boundId, presence: "online", online: true }, null, { skipInvisible: true });
         }
       }
-      const rtc = buildIceServersConfig();
-      ws.send(JSON.stringify({ type: "registered", sanadId: boundId, presence, online: presence === "online", rtc, iceServers: rtc.iceServers, layout: LAYOUT_SAFE_CONFIG }));
+      const rtc = buildIceServersConfig(profile);
+      ws.send(JSON.stringify({ type: "registered", sanadId: boundId, presence, online: presence === "online", networkProfile: profile, rtc, iceServers: rtc.iceServers, layout: LAYOUT_SAFE_CONFIG }));
       return;
     }
 
     if (data.type === "presence_update" || data.type === "presence_ping") {
       const targetId = normalizePeerId(data.sanadId || data.from || boundId);
       const presence = normalizePresence(data.presence || data.mode);
-      if (boundId && targetId === boundId && clientEntry) clientEntry.presence = presence;
+      if (boundId && targetId === boundId && clientEntry) {
+        clientEntry.presence = presence;
+        if (data.networkProfile) clientEntry.networkProfile = normalizeNetworkProfile(data.networkProfile);
+      }
       if (targetId) {
         markPeerActivity(targetId);
         const rec = setPeerPresenceRecord({ sanadId: targetId, mode: presence, platform: data.platform || "mobile", ts: Date.now() });
@@ -1943,16 +2050,16 @@ wss.on("connection", (ws) => {
       const rawTo = String(data.signal.to || "").trim(), from = getVerifiedWsSender(boundId, data.signal.from);
       if (!from || !rawTo) return;
       const callKind = (data.signal.callKind || data.signal.kind) === "video" ? "video" : "audio";
-      const rtc = buildIceServersConfig();
+      const rtc = buildIceServersConfig(data.signal.networkProfile || clientEntry?.networkProfile || connNet.profile);
       if (data.signal.action === "group_join" && isGroupOrRoomId(rawTo)) {
-        broadcast({ type: "call_signal", signal: { ...data.signal, from, to: rawTo, kind: callKind, callKind, iceServers: rtc.iceServers } }, getGroupOrRoomMembers(rawTo).filter((m) => m !== from));
+        broadcast({ type: "call_signal", signal: { ...data.signal, from, to: rawTo, kind: callKind, callKind, iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo } }, getGroupOrRoomMembers(rawTo).filter((m) => m !== from));
         return;
       }
       const to = normalizePeerId(rawTo);
       if (!to || isGroupOrRoomId(to)) return;
       const callId = String(data.signal.callId || `call_${from}_${to}`);
       const sig = {
-        ...data.signal, callId, kind: callKind, callKind, iceServers: rtc.iceServers,
+        ...data.signal, callId, kind: callKind, callKind, iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo,
         from, to, fromName: resolveDisplayName(from, to), toName: resolveDisplayName(to, from)
       };
       applyCallLifecycle(sig);
@@ -1973,7 +2080,7 @@ wss.on("connection", (ws) => {
         return;
       }
       const delivered = broadcast({ type: "call_signal", signal: sig }, [to]) > 0;
-      if (!delivered && (sig.action === "answer" || sig.action === "accept" || sig.action === "ringing_ack" || sig.action === "end" || sig.action === "reject")) {
+      if (!delivered && (sig.action === "answer" || sig.action === "accept" || sig.action === "ringing_ack" || sig.action === "end" || sig.action === "reject" || sig.action === "keyframe_request")) {
         queueCallSignalForPeer(to, sig);
       }
     }
@@ -2014,5 +2121,5 @@ process.on("unhandledRejection", (reason) => { console.error("Unhandled Rejectio
 process.on("uncaughtException", (err) => { console.error("Uncaught Exception:", err?.message || err); flushStoreSync(); });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`SANAD Unified Server v10.6.0 listening on port ${PORT}`);
+  console.log(`SANAD Unified Server v10.7.0 listening on port ${PORT}`);
 });

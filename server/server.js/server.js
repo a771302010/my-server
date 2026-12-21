@@ -10,6 +10,13 @@ const express = require("express");
 const cors = require("cors");
 const { WebSocketServer } = require("ws");
 
+let multer = null;
+try {
+  multer = require("multer");
+} catch (_) {
+  multer = null;
+}
+
 let webpush = null;
 try {
   webpush = require("web-push");
@@ -43,6 +50,7 @@ const VAPID_SUBJECT = String(process.env.VAPID_SUBJECT || "mailto:support@sanad.
 const ROOT_DIR = path.resolve(__dirname, "..");
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
+const AUDIO_UPLOAD_DIR = process.env.AUDIO_UPLOAD_DIR || path.join(UPLOADS_DIR, "audio");
 const STORE_FILE = path.join(DATA_DIR, "sanad-store.json");
 const ADMIN_DIR = path.join(__dirname, "admin");
 
@@ -59,6 +67,7 @@ const CLIENT_RADIO_DIR = path.join(PUBLIC_DIR, "client");
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+fs.mkdirSync(AUDIO_UPLOAD_DIR, { recursive: true });
 fs.mkdirSync(RADIO_TRACKS_DIR, { recursive: true });
 fs.mkdirSync(ADMIN_DIR, { recursive: true });
 
@@ -102,11 +111,22 @@ const MIME_TYPES = {
   ".wav": "audio/wav",
   ".ogg": "audio/ogg",
   ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
   ".webm": "audio/webm",
   ".pdf": "application/pdf",
   ".csv": "text/csv; charset=utf-8",
   ".vcf": "text/vcard; charset=utf-8",
   ".ico": "image/x-icon"
+};
+
+const AUDIO_EXT_MIME = {
+  ".webm": "audio/webm",
+  ".m4a": "audio/mp4",
+  ".mp4": "audio/mp4",
+  ".ogg": "audio/ogg",
+  ".wav": "audio/wav",
+  ".aac": "audio/aac",
+  ".mp3": "audio/mpeg"
 };
 
 const TIER_CODES = {
@@ -783,6 +803,100 @@ function detectMime(fileName, kind, explicitMime, buf = null) {
   return map[ext] || (kind === "image" ? "image/jpeg" : kind === "audio" ? "audio/webm" : kind === "video" ? "video/mp4" : kind === "folder" ? "application/zip" : "application/octet-stream");
 }
 
+/* Audio Helpers (VN Upload + Base64 + iOS Range Streaming) */
+function mimeFromAudioExt(filePath) {
+  const ext = path.extname(String(filePath || "")).toLowerCase();
+  return AUDIO_EXT_MIME[ext] || "application/octet-stream";
+}
+
+function saveBase64Audio(dataUrl, originalName = "voice.webm") {
+  const match = String(dataUrl || "").match(/^data:(audio\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) return null;
+  const mime = match[1].toLowerCase();
+  const buf = Buffer.from(match[2], "base64");
+  if (!buf.length || buf.length > MAX_UPLOAD_BYTES) return null;
+
+  const ext = mime.includes("mp4") || mime.includes("m4a") ? ".m4a"
+    : mime.includes("ogg") ? ".ogg"
+    : mime.includes("wav") ? ".wav"
+    : mime.includes("mpeg") || mime.includes("mp3") ? ".mp3"
+    : (Object.keys(AUDIO_EXT_MIME).includes(path.extname(originalName).toLowerCase()) ? path.extname(originalName).toLowerCase() : ".webm");
+
+  const fileName = `vn_${Date.now()}_${crypto.randomBytes(4).toString("hex")}${ext}`;
+  const fullPath = path.resolve(AUDIO_UPLOAD_DIR, fileName);
+  if (!fullPath.startsWith(path.resolve(AUDIO_UPLOAD_DIR) + path.sep)) return null;
+  fs.writeFileSync(fullPath, buf);
+  return { fileName, fullPath, size: buf.length, mime };
+}
+
+const uploadAudioMw = multer
+  ? multer({
+      storage: multer.diskStorage({
+        destination: (_req, _file, cb) => cb(null, AUDIO_UPLOAD_DIR),
+        filename: (_req, file, cb) => {
+          const ext = path.extname(file.originalname || "").toLowerCase() || ".webm";
+          const safeExt = Object.keys(AUDIO_EXT_MIME).includes(ext) ? ext : ".webm";
+          cb(null, `vn_${Date.now()}_${crypto.randomBytes(4).toString("hex")}${safeExt}`);
+        }
+      }),
+      limits: { fileSize: MAX_UPLOAD_BYTES }
+    }).single("file")
+  : null;
+
+function runMulterAudioIfMultipart(req, res, next) {
+  const ct = String(req.headers["content-type"] || "");
+  if (!multer || !uploadAudioMw || !ct.includes("multipart/form-data")) return next();
+  uploadAudioMw(req, res, (err) => {
+    if (err) {
+      const code = err?.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+      return res.status(code).json({ ok: false, error: err?.code === "LIMIT_FILE_SIZE" ? "file_too_large" : "upload_failed" });
+    }
+    next();
+  });
+}
+
+function streamAudioFileWithRange(fullPath, req, res) {
+  const resolvedRoot = path.resolve(AUDIO_UPLOAD_DIR);
+  const resolvedPath = path.resolve(fullPath);
+  if (!resolvedPath.startsWith(resolvedRoot + path.sep)) {
+    return res.status(400).json({ ok: false, error: "invalid_path" });
+  }
+  if (!fs.existsSync(resolvedPath) || !fs.statSync(resolvedPath).isFile()) {
+    return res.status(404).json({ ok: false, error: "audio_not_found" });
+  }
+
+  const stat = fs.statSync(resolvedPath);
+  const total = stat.size;
+  const contentType = mimeFromAudioExt(resolvedPath);
+  const range = req.headers.range;
+
+  res.setHeader("Accept-Ranges", "bytes");
+  res.setHeader("Content-Type", contentType);
+  res.setHeader("Cache-Control", "public, max-age=86400");
+
+  if (req.method === "HEAD") {
+    res.setHeader("Content-Length", total);
+    return res.status(200).end();
+  }
+
+  if (!range) {
+    res.setHeader("Content-Length", total);
+    return fs.createReadStream(resolvedPath).pipe(res);
+  }
+
+  const parts = String(range).replace(/bytes=/i, "").split("-");
+  const start = parseInt(parts[0], 10);
+  const end = parts[1] ? parseInt(parts[1], 10) : total - 1;
+  if (Number.isNaN(start) || Number.isNaN(end) || start < 0 || start > end || end >= total) {
+    return res.status(416).setHeader("Content-Range", `bytes */${total}`).end();
+  }
+
+  res.status(206);
+  res.setHeader("Content-Range", `bytes ${start}-${end}/${total}`);
+  res.setHeader("Content-Length", end - start + 1);
+  fs.createReadStream(resolvedPath, { start, end }).pipe(res);
+}
+
 const recentSpamTracker = new Map();
 const pendingCallSignals = new Map();
 const activeCalls = new Map();
@@ -1320,6 +1434,19 @@ app.use(async (req, res, next) => {
 });
 
 if (fs.existsSync(PUBLIC_DIR)) app.use(express.static(PUBLIC_DIR, { maxAge: "1h", etag: true }));
+
+// خدمة الملفات الصوتية المخصصة مع دعم Range (iOS Safari)
+app.get(["/api/uploads/audio/:fileName", "/uploads/audio/:fileName"], (req, res) => {
+  const cleanName = path.basename(String(req.params.fileName || ""));
+  const fullPath = path.join(AUDIO_UPLOAD_DIR, cleanName);
+  return streamAudioFileWithRange(fullPath, req, res);
+});
+app.head(["/api/uploads/audio/:fileName", "/uploads/audio/:fileName"], (req, res) => {
+  const cleanName = path.basename(String(req.params.fileName || ""));
+  const fullPath = path.join(AUDIO_UPLOAD_DIR, cleanName);
+  return streamAudioFileWithRange(fullPath, req, res);
+});
+
 app.use("/uploads", express.static(UPLOADS_DIR, { maxAge: "7d", etag: true, acceptRanges: true }));
 
 const onlineClients = new Map();
@@ -1919,14 +2046,35 @@ app.get("/api/tabs/config", (req, res) => {
 });
 app.get("/api/federation/servers", (_req, res) => res.json({ ok: true, servers: FEDERATION_SERVERS, receiversCount: RECEIVER_ENDPOINTS.length, ...buildIceServersConfig() }));
 
-/* Uploads (Unified + Audio Alias) */
+/* Uploads (Unified + Audio VN with FormData/Multer & Base64) */
 async function handleUploadRequest(req, res, forcedKind = "") {
   try {
     const ct = String(req.headers["content-type"] || "");
     let kind = forcedKind || "file", originalName = "attachment.bin", explicitMime = "", buffer = null, folderEntries = [], msgId = "";
+
+    if (forcedKind === "audio") {
+      if (req.file) {
+        const fileName = req.file.filename;
+        const size = req.file.size;
+        const mimeType = req.file.mimetype || mimeFromAudioExt(req.file.path);
+        const url = `/api/uploads/audio/${encodeURIComponent(fileName)}`;
+        return res.status(201).json({ ok: true, msgId: String(req.body?.msgId || ""), kind: "audio", name: req.file.originalname || fileName, fileName, storedName: fileName, url, mimeType, size });
+      }
+      if (req.body && req.body.dataUrl) {
+        const saved = saveBase64Audio(req.body.dataUrl, req.body.name);
+        if (!saved) return res.status(400).json({ ok: false, error: "invalid_audio_data" });
+        const mimeType = req.body.mimeType || saved.mime;
+        const url = `/api/uploads/audio/${encodeURIComponent(saved.fileName)}`;
+        return res.status(201).json({ ok: true, msgId: String(req.body?.msgId || ""), kind: "audio", name: req.body.name || saved.fileName, fileName: saved.fileName, storedName: saved.fileName, url, mimeType, size: saved.size });
+      }
+      if (!ct.includes("multipart/form-data")) {
+        return res.status(400).json({ ok: false, error: "missing_audio_file" });
+      }
+    }
+
     if (ct.includes("multipart/form-data")) {
       const parsed = await parseMultipartSingleFile(req);
-      if (!parsed.file?.buffer?.length) return res.status(400).json({ ok: false, error: "empty_file" });
+      if (!parsed.file?.buffer?.length) return res.status(400).json({ ok: false, error: forcedKind === "audio" ? "missing_audio_file" : "empty_file" });
       kind = forcedKind || String(parsed.fields.kind || "file").toLowerCase();
       msgId = String(parsed.fields.msgId || "");
       originalName = parsed.file.fileName || originalName;
@@ -1944,9 +2092,24 @@ async function handleUploadRequest(req, res, forcedKind = "") {
       buffer = Buffer.from(match ? match[2] : rawData, "base64");
       folderEntries = Array.isArray(body.folderEntries) ? body.folderEntries.slice(0, 200) : [];
     }
+
     if (!buffer?.length) return res.status(400).json({ ok: false, error: "empty_file" });
     if (buffer.length > MAX_UPLOAD_BYTES) return res.status(413).json({ ok: false, error: "file_too_large" });
-    const storedName = safeFileName(originalName, kind === "audio" ? ".webm" : kind === "image" ? ".jpg" : ".bin");
+
+    if (kind === "audio") {
+      const ext = Object.keys(AUDIO_EXT_MIME).includes(path.extname(originalName).toLowerCase())
+        ? path.extname(originalName).toLowerCase()
+        : ".webm";
+      const fileName = `vn_${Date.now()}_${crypto.randomBytes(4).toString("hex")}${ext}`;
+      const destPath = path.resolve(AUDIO_UPLOAD_DIR, fileName);
+      if (!destPath.startsWith(path.resolve(AUDIO_UPLOAD_DIR) + path.sep)) return res.status(400).json({ ok: false, error: "invalid_path" });
+      fs.writeFileSync(destPath, buffer);
+      const mimeType = explicitMime || mimeFromAudioExt(destPath);
+      const url = `/api/uploads/audio/${encodeURIComponent(fileName)}`;
+      return res.status(201).json({ ok: true, msgId, kind: "audio", name: originalName, fileName, storedName: fileName, url, mimeType, size: buffer.length });
+    }
+
+    const storedName = safeFileName(originalName, kind === "image" ? ".jpg" : ".bin");
     const destPath = path.resolve(UPLOADS_DIR, storedName);
     if (!destPath.startsWith(path.resolve(UPLOADS_DIR) + path.sep)) return res.status(400).json({ ok: false, error: "invalid_path" });
     fs.writeFileSync(destPath, buffer);
@@ -1956,8 +2119,9 @@ async function handleUploadRequest(req, res, forcedKind = "") {
     res.status(err?.message === "file_too_large" ? 413 : 400).json({ ok: false, error: err?.message || "upload_failed" });
   }
 }
+
 app.post("/api/uploads", requireVerifiedClient({ minLevel: "otp" }), rateLimit({ windowMs: 60_000, max: 35, keyPrefix: "upload" }), (req, res) => handleUploadRequest(req, res, ""));
-app.post("/api/upload/audio", requireVerifiedClient({ minLevel: "otp" }), rateLimit({ windowMs: 60_000, max: 45, keyPrefix: "upload_audio" }), (req, res) => handleUploadRequest(req, res, "audio"));
+app.post("/api/upload/audio", requireVerifiedClient({ minLevel: "otp" }), rateLimit({ windowMs: 60_000, max: 45, keyPrefix: "upload_audio" }), runMulterAudioIfMultipart, (req, res) => handleUploadRequest(req, res, "audio"));
 
 /* Auth & Card Verification (Unified OTP + Verify OTP + Verify Card) */
 async function handleOtp(req, res) {
@@ -2608,5 +2772,5 @@ process.on("unhandledRejection", (reason) => { console.error("Unhandled Rejectio
 process.on("uncaughtException", (err) => { console.error("Uncaught Exception:", err?.message || err); flushStoreSync(); });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`SANAD Unified Server ${APP_BUILD_VERSION} listening on :${PORT} (DATA_DIR=${DATA_DIR}, pushEnabled=${pushEnabled})`);
+  console.log(`SANAD Unified Server ${APP_BUILD_VERSION} listening on :${PORT} (DATA_DIR=${DATA_DIR}, AUDIO_UPLOAD_DIR=${AUDIO_UPLOAD_DIR}, pushEnabled=${pushEnabled})`);
 });

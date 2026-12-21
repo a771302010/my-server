@@ -1,10 +1,13 @@
-/* Service Worker — SANAD / سَنَد (public/) */
-const CACHE_VERSION = 'sanad-sw-v6';
+/* Service Worker — SANAD / سَنَد (public/sw.js) */
+const CACHE_VERSION = 'sanad-sw-v7';
 const CACHE_NAME = CACHE_VERSION;
 
 const CORE_ASSETS = [
   '/',
   '/index.html',
+  '/manifest.webmanifest',
+  '/icon-192.png',
+  '/apple-touch-icon.png',
   '/manifest-client.json',
   '/manifest-owner.json',
   '/sanad-rtc-fix.js',
@@ -16,6 +19,7 @@ const CORE_ASSETS = [
 
 const BYPASS_PREFIXES = [
   '/api/',
+  '/uploads/',
   '/socket.io/',
   '/ws',
   '/rtc',
@@ -77,12 +81,14 @@ self.addEventListener('activate', (event) => {
 /* 3. رسائل التحكم من التطبيق */
 self.addEventListener('message', (event) => {
   const data = event.data;
-  if (!data || typeof data !== 'object') return;
+  if (!data) return;
 
-  if (data.type === 'SKIP_WAITING') {
+  if (data === 'SKIP_WAITING' || (typeof data === 'object' && data.type === 'SKIP_WAITING')) {
     self.skipWaiting();
     return;
   }
+
+  if (typeof data !== 'object') return;
 
   if (data.type === 'CLEAR_SANAD_CACHE') {
     event.waitUntil(
@@ -116,6 +122,9 @@ self.addEventListener('fetch', (event) => {
       fetch(request)
         .then((response) => {
           cachePutSafe(CACHE_NAME, '/index.html', response);
+          if (url.pathname !== '/index.html') {
+            cachePutSafe(CACHE_NAME, request, response);
+          }
           return response;
         })
         .catch(async () => {
@@ -167,8 +176,8 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body: payload.body || 'لديك إشعار جديد',
-    icon: payload.icon || '/manifest-client.json',
-    badge: payload.badge || '/index.html',
+    icon: payload.icon || '/icon-192.png',
+    badge: payload.badge || '/icon-192.png',
     tag: payload.tag || (peer ? `sanad-${peer}` : 'sanad-alert'),
     renotify: true,
     data: {

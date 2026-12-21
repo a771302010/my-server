@@ -33,6 +33,7 @@ const ADMIN_ACCESS_KEY = String(
 ).trim();
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
 const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
+const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.8.0-sanad");
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -60,7 +61,6 @@ fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 fs.mkdirSync(RADIO_TRACKS_DIR, { recursive: true });
 fs.mkdirSync(ADMIN_DIR, { recursive: true });
 
-// تحميل موديولات الأيقونات والـ APIs الاختيارية بأمان
 let iconAssetsMod = null;
 for (const modPath of [
   path.join(ROOT_DIR, "sanad-icon-assets.js"),
@@ -142,7 +142,7 @@ const SETTINGS_INDEX = [
   { id: "appearance",    label: "اللغات والمظهر",        meta: "مظهر وخلفية" },
   { id: "storage",       label: "البيانات والتخزين",     meta: "مزامنة وتحديث" },
   { id: "lowbw",         label: "النطاق المنخفض",      meta: "توفير البيانات" },
-  { id: "radio",         label: "راديو سند (اختياري)", meta: "بث مباشر" },
+  { id: "radio",         label: "راديو سند والقرآن",   meta: "بث مباشر" },
   { id: "lab",           label: "مختبر الاختبار",        meta: "VN / CALL" },
   { id: "support",       label: "الدعم وسنترال سند",    meta: SUPPORT_LINE },
   { id: "faq",           label: "الأسئلة الشائعة",     meta: "2" }
@@ -161,9 +161,11 @@ const LAYOUT_SAFE_CONFIG = {
   iosKeyboardPinFix: true,
   composerScope: ["personal", "group", "channel", "room", "ai"],
   chatBackgroundPatterns: ["arabesque", "dots", "none"],
-  radioMode: "LIVE_BROADCAST_WITH_LOCAL_FALLBACK",
+  radioMode: "LIVE_BROADCAST_CHANNEL",
+  radioHideLocalTrackNames: true,
   contactSingleSource: true,
   preserveClientDataOnUpdate: true,
+  forceSyncEnabled: true,
   callAutoReconnect: true,
   supportsAudioCalls: true,
   supportsVideoCalls: true,
@@ -180,14 +182,33 @@ const LAYOUT_SAFE_CONFIG = {
   recordingComfort: {
     slideToCancel: true,
     lockHandsFree: true,
-    waveformThrottleMs: 120,
+    autoSendOnStop: true,
+    waveformThrottleMs: 100,
     androidMimeFallback: ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg"]
   }
 };
 
 const RADIO_LIVE_META = {
-  sanad: { id: "sanad", name: "راديو سند — بث مباشر", freq: "88.5 FM", cat: "بث مباشر", isLive: true, url: "/api/radio/stream/sanad" },
-  quran: { id: "quran", name: "إذاعة القرآن الكريم", freq: "90.0 FM", cat: "بث مباشر", isLive: true, url: "/api/radio/stream/quran" }
+  quran: {
+    id: "quran",
+    name: "إذاعة القرآن الكريم — مكة المكرمة",
+    freq: "90.0 FM",
+    cat: "بث فضائي مباشر",
+    isLive: true,
+    streamMode: "broadcast",
+    url: "/api/radio/stream/quran",
+    defaultUpstream: "https://stream.radiojar.com/0er9f8vqueueuv"
+  },
+  sanad: {
+    id: "sanad",
+    name: "راديو سند — بث مباشر",
+    freq: "88.5 FM",
+    cat: "بث مباشر",
+    isLive: true,
+    streamMode: "broadcast",
+    url: "/api/radio/stream/sanad",
+    defaultUpstream: ""
+  }
 };
 
 function parseJsonEnv(name, fallback) {
@@ -310,7 +331,7 @@ const defaultStore = {
   waDeliveryStatuses: {},
   waMessageIdByLocalId: {},
   localIdByWaMessageId: {},
-  radioState: { live: true, activeIndex: 0, updatedAt: null },
+  radioState: { live: true, activeStation: "quran", activeIndex: 0, updatedAt: null },
   preferences: {
     language: "ar",
     preferredTab: "subscription",
@@ -815,40 +836,29 @@ function readRadioFrequencies() {
 }
 
 function readRadioCatalog() {
-  let playlist = [];
-  const playlistPath = path.join(RADIO_DIR, "playlist.json");
-  if (fs.existsSync(playlistPath)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(playlistPath, "utf8"));
-      if (Array.isArray(parsed)) playlist = parsed;
-      else if (Array.isArray(parsed?.tracks)) playlist = parsed.tracks;
-      else if (Array.isArray(parsed?.items)) playlist = parsed.items;
-    } catch (_) {}
-  }
   const audioFiles = getLocalRadioTrackPaths().map((full, idx) => {
     const f = path.basename(full);
-    return { id: `track-${idx + 1}`, title: f.replace(/\.[^.]+$/, ""), fileName: f, url: `/radio/${encodeURIComponent(f)}` };
+    return { id: `track-${idx + 1}`, fileName: f, url: `/radio/${encodeURIComponent(f)}` };
   });
-  const tracks = playlist.length > 0
-    ? playlist.map((item, idx) => {
-        if (typeof item === "string") {
-          const cleanUrl = item.startsWith("/") ? item : `/radio/${item.replace(/^\/+/, "")}`;
-          return { id: `pl-${idx + 1}`, title: cleanUrl.split("/").pop() || `مقطع ${idx + 1}`, url: cleanUrl };
-        }
-        const rawUrl = String(item.url || item.src || item.file || "");
-        const resolvedUrl = rawUrl ? (rawUrl.startsWith("/") ? rawUrl : `/radio/${rawUrl.replace(/^\/+/, "")}`) : (audioFiles[idx]?.url || "");
-        return { id: item.id || `pl-${idx + 1}`, title: item.title || item.name || item.file || `مقطع ${idx + 1}`, url: resolvedUrl };
-      })
-    : audioFiles;
-  const safeActiveIndex = tracks.length > 0 ? Math.max(0, Number(store.radioState?.activeIndex || 0)) % tracks.length : 0;
+  const liveChannels = Object.values(RADIO_LIVE_META).map((ch) => ({
+    id: ch.id,
+    name: ch.name,
+    freq: ch.freq,
+    cat: ch.cat,
+    isLive: true,
+    streamMode: "broadcast",
+    url: ch.url
+  }));
+  const activeStation = store.radioState?.activeStation === "sanad" ? "sanad" : "quran";
   return {
     live: store.radioState?.live !== false,
-    activeIndex: safeActiveIndex,
+    activeStation,
+    activeIndex: activeStation === "sanad" ? 1 : 0,
     updatedAt: store.radioState?.updatedAt || null,
-    playlistUrl: fs.existsSync(playlistPath) ? "/radio/playlist.json" : null,
-    tracks,
-    audioFiles,
-    stations: Object.values(RADIO_LIVE_META)
+    hideLocalTrackNames: true,
+    stations: liveChannels,
+    tracks: liveChannels,
+    localFallbackCount: audioFiles.length
   };
 }
 
@@ -1000,6 +1010,7 @@ app.use((req, res, next) => {
   if (
     req.path === "/sw.js" ||
     req.path === "/sanad-hotfix.js" ||
+    req.path === "/sanad-runtime-fix.js" ||
     req.path === "/sanad-client-shell.html" ||
     req.path === "/index.html"
   ) {
@@ -1008,7 +1019,6 @@ app.use((req, res, next) => {
   next();
 });
 
-// مسارات الواجهة المدمجة (Shell)
 function serveShell(res) {
   const shellPath = resolveShellFile();
   if (!shellPath) return false;
@@ -1020,12 +1030,11 @@ app.get(["/sanad-client-shell.html", "/shell"], (_req, res, next) => {
   if (!serveShell(res)) return next();
 });
 
-// مسارات الأيقونات مع دعم sanad-icon-assets.js
 function serveIconRoute(req, res) {
   if (iconAssetsMod && typeof iconAssetsMod.getIconAssetForRoute === "function") {
     const asset = iconAssetsMod.getIconAssetForRoute(req.path);
     if (asset && asset.buffer) {
-      res.setHeader("Cache-Control", "public, max-age=300, must-revalidate");
+      res.setHeader("Cache-Control", "public, max-age=60, must-revalidate");
       if (asset.etag) res.setHeader("ETag", asset.etag);
       res.setHeader("Content-Type", asset.mimeType || "image/png");
       res.send(asset.buffer);
@@ -1034,7 +1043,7 @@ function serveIconRoute(req, res) {
   }
   const iconInfo = resolveIconFile();
   if (!iconInfo) return false;
-  res.setHeader("Cache-Control", "public, max-age=300, must-revalidate");
+  res.setHeader("Cache-Control", "public, max-age=60, must-revalidate");
   res.type(iconInfo.mime);
   fs.createReadStream(iconInfo.filePath).pipe(res);
   return true;
@@ -1064,30 +1073,23 @@ function handleManifest(_req, res) {
 app.get("/manifest.json", handleManifest);
 app.get("/manifest.webmanifest", handleManifest);
 
-// دمج routes/voiceCallsApi.js و routes/clientApi.js إن وُجدا
+/* Share / Invite Link Endpoint */
+app.get("/share", (req, res) => {
+  const code = normalizePeerId(req.query?.code || req.query?.peer || SUPPORT_LINE);
+  const baseUrl = `${req.protocol}://${req.get("host")}`;
+  const inviteUrl = `${baseUrl}/?peer=${encodeURIComponent(code)}`;
+  res.type("html").send(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>دعوة سَنَد — ${code}</title></head><body style="font-family:sans-serif;background:#071118;color:#f8fafc;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;"><div style="max-width:420px;width:100%;background:#112031;border:1px solid #38bdf8;border-radius:18px;padding:24px;text-align:center;"><h2>منظومة سَنَد</h2><p>رقم الاتصال: <strong>${code}</strong></p><a href="${inviteUrl}" style="display:inline-block;margin-top:12px;background:#22c55e;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px;font-weight:700;">فتح المحادثة في سَنَد</a></div></body></html>`);
+});
+
 app.use(async (req, res, next) => {
   const sendJson = (status, payload) => res.status(status).json(payload);
   try {
     if (handleVoiceCallsApi && req.path.startsWith("/api/client/calls")) {
-      const handled = await handleVoiceCallsApi({
-        pathname: req.path,
-        method: req.method,
-        query: req.query,
-        body: req.body,
-        headers: req.headers,
-        sendJson
-      });
+      const handled = await handleVoiceCallsApi({ pathname: req.path, method: req.method, query: req.query, body: req.body, headers: req.headers, sendJson });
       if (handled !== false) return;
     }
     if (handleClientApi && (req.path.startsWith("/api/client/") || req.path.startsWith("/api/session/"))) {
-      const handled = await handleClientApi({
-        req,
-        pathname: req.path,
-        method: req.method,
-        query: req.query,
-        body: req.body,
-        sendJson
-      });
+      const handled = await handleClientApi({ req, pathname: req.path, method: req.method, query: req.query, body: req.body, sendJson });
       if (handled !== false) return;
     }
   } catch (_) {}
@@ -1180,8 +1182,8 @@ function buildAppNotification({ kind, from, to, threadId, title, body, callKind 
     id: "notif_" + crypto.randomUUID(), source: "peer", kind, callKind: kind === "call" ? (callKind || "audio") : "",
     callId: kind === "call" ? callId : "", ring: Boolean(ring), from: fromNorm, fromName: displayFromName,
     inContacts: isSavedInContacts(fromNorm, toNorm), to: toNorm, threadId: threadId || fromNorm, msgId,
-    title: title || (kind === "call" ? `${callLabel} — ${displayFromName}` : displayFromName),
-    body: body || (kind === "call" ? (ring ? "رنين وارد..." : callLabel) : "رسالة جديدة"), ts: Date.now()
+    title: title || (kind === "call" ? `${callLabel} واردة من ${displayFromName}` : `رسالة من ${displayFromName}`),
+    body: body || (kind === "call" ? (ring ? "رنين وارد — رد أو رفض" : callLabel) : "رسالة جديدة"), ts: Date.now()
   };
 }
 
@@ -1333,7 +1335,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
     mediaUrl: String(body.mediaUrl || body.attachmentDataUrl || ""), mediaType: String(body.mediaType || ""), mediaSize: Number(body.mediaSize || 0),
     folderEntries: Array.isArray(body.folderEntries) ? body.folderEntries.slice(0, 200) : [],
     viewOnce: Boolean(body.viewOnce || body.oneTime), openedOnce: Boolean(body.openedOnce), silent: Boolean(body.silent),
-    status: String(body.status || "✓"), deliveryStatus: "sent", ttlSec, expiresAt: ttlSec > 0 ? Number(body.expiresAt || ts + ttlSec * 1000) : 0,
+    status: "✓", deliveryStatus: "sent", ttlSec, expiresAt: ttlSec > 0 ? Number(body.expiresAt || ts + ttlSec * 1000) : 0,
     ts, time: body.time || new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
   };
 
@@ -1353,7 +1355,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
         deliverNotificationToPeer(r, buildAppNotification({
           kind: "message", from, to: r, threadId: to,
           title: `${resolveDisplayName(from, r)} (${to})`,
-          body: msg.viewOnce ? "رسالة لمرة واحدة" : (msg.text || msg.mediaName || "مرفق"), msgId: msg.id
+          body: msg.kind === "audio" ? "رسالة صوتية" : (msg.viewOnce ? "رسالة لمرة واحدة" : (msg.text || msg.mediaName || "مرفق")), msgId: msg.id
         }));
       }
     }
@@ -1363,14 +1365,18 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
     if (!msg.silent) {
       deliverNotificationToPeer(to, buildAppNotification({
         kind: "message", from, to, threadId: from,
-        body: msg.viewOnce ? "رسالة لمرة واحدة" : (msg.text || msg.mediaName || "مرفق"), msgId: msg.id
+        body: msg.kind === "audio" ? "رسالة صوتية" : (msg.viewOnce ? "رسالة لمرة واحدة" : (msg.text || msg.mediaName || "مرفق")), msgId: msg.id
       }));
     }
   }
-  if (delivered && msg.status === "✓") { msg.status = "✓✓"; msg.deliveryStatus = "delivered"; }
+  if (delivered) {
+    msg.status = "✓✓";
+    msg.deliveryStatus = "delivered";
+    broadcast({ type: "message_ack", id: msg.id, to, scope, delivered: true, status: "✓✓", deliveryStatus: "delivered" }, [from]);
+  }
   persistStore();
   if (senderWs && senderWs.readyState === 1) {
-    try { senderWs.send(JSON.stringify({ type: "message_ack", id: msg.id, to, scope, delivered, status: msg.status })); } catch (_) {}
+    try { senderWs.send(JSON.stringify({ type: "message_ack", id: msg.id, to, scope, delivered, status: msg.status, deliveryStatus: msg.deliveryStatus })); } catch (_) {}
   }
   return { message: msg, deduped: false, delivered };
 }
@@ -1530,6 +1536,32 @@ app.post("/api/push/unsubscribe", (req, res) => {
   res.json({ ok: true });
 });
 
+/* Force Sync Endpoint */
+app.get("/api/sync/force", (req, res) => {
+  pruneExpiredMessages();
+  const sanadId = normalizePeerId(req.query?.sanadId || "");
+  const since = Number(req.query?.since || 0);
+  const memberGroupIds = new Set([...store.groups.filter((g) => g.members?.includes(sanadId)).map((g) => g.id), ...store.rooms.filter((r) => r.members?.includes(sanadId)).map((r) => r.code)]);
+  const messages = sanadId
+    ? store.messages.filter((m) => (!since || Number(m.ts || 0) > since) && (isGroupOrRoomId(m.to) ? (memberGroupIds.has(m.to) || m.from === sanadId) : (m.from === sanadId || m.to === sanadId))).slice(-300)
+    : [];
+  const notifications = sanadId ? (store.offlineNotifications[sanadId] || []) : [];
+  if (sanadId && notifications.length) {
+    delete store.offlineNotifications[sanadId];
+    persistStore();
+  }
+  res.json({
+    ok: true,
+    version: APP_BUILD_VERSION,
+    ts: Date.now(),
+    iconUrl: "/icon-192.png?v=" + Date.now(),
+    messages,
+    notifications,
+    presence: getPresenceSnapshotList(),
+    radio: readRadioCatalog()
+  });
+});
+
 /* Admin Endpoints */
 app.get("/api/admin/overview", requireAdminToken, (_req, res) => res.json({ ok: true, ...buildAdminAnalytics() }));
 app.get("/api/admin/reports/export", requireAdminToken, (req, res) => {
@@ -1575,7 +1607,7 @@ function buildHealthPayload() {
   const iconInfo = resolveIconFile();
   const rtc = buildIceServersConfig();
   return {
-    ok: true, service: "SANAD Unified Server", version: "10.7.0", uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
+    ok: true, service: "SANAD Unified Server", version: APP_BUILD_VERSION, uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
     supportLine: SUPPORT_LINE, pushEnabled, onlineUsers: onlineClients.size, activeCalls: activeCalls.size,
     contacts: Object.keys(store.contacts).length, messages: store.messages.length, cards: Object.keys(store.cards).length,
     calls: store.calls.length, tabs: TABS_CONFIG, settingsIndex: SETTINGS_INDEX, layout: LAYOUT_SAFE_CONFIG,
@@ -1600,18 +1632,24 @@ app.get("/api/tabs/config", (req, res) => {
 });
 app.get("/api/federation/servers", (_req, res) => res.json({ ok: true, servers: FEDERATION_SERVERS, receiversCount: RECEIVER_ENDPOINTS.length, ...buildIceServersConfig() }));
 
-/* Uploads */
-app.post("/api/uploads", rateLimit({ windowMs: 60_000, max: 25, keyPrefix: "upload" }), async (req, res) => {
+/* Uploads (Unified + Audio Alias) */
+async function handleUploadRequest(req, res, forcedKind = "") {
   try {
     const ct = String(req.headers["content-type"] || "");
-    let kind = "file", originalName = "attachment.bin", explicitMime = "", buffer = null, folderEntries = [];
+    let kind = forcedKind || "file", originalName = "attachment.bin", explicitMime = "", buffer = null, folderEntries = [], msgId = "";
     if (ct.includes("multipart/form-data")) {
       const parsed = await parseMultipartSingleFile(req);
       if (!parsed.file?.buffer?.length) return res.status(400).json({ ok: false, error: "empty_file" });
-      kind = String(parsed.fields.kind || "file").toLowerCase(); originalName = parsed.file.fileName || originalName; explicitMime = parsed.file.mimeType || ""; buffer = parsed.file.buffer;
+      kind = forcedKind || String(parsed.fields.kind || "file").toLowerCase();
+      msgId = String(parsed.fields.msgId || "");
+      originalName = parsed.file.fileName || originalName;
+      explicitMime = parsed.file.mimeType || "";
+      buffer = parsed.file.buffer;
     } else {
       const body = req.body || {};
-      kind = String(body.kind || "file").toLowerCase(); originalName = String(body.name || "attachment.bin");
+      kind = forcedKind || String(body.kind || "file").toLowerCase();
+      msgId = String(body.msgId || "");
+      originalName = String(body.name || "attachment.bin");
       const rawData = String(body.dataUrl || body.base64 || "");
       if (!rawData) return res.status(400).json({ ok: false, error: "file_data_required" });
       const match = rawData.match(/^data:([^;]+);base64,(.+)$/);
@@ -1625,9 +1663,14 @@ app.post("/api/uploads", rateLimit({ windowMs: 60_000, max: 25, keyPrefix: "uplo
     const destPath = path.resolve(UPLOADS_DIR, storedName);
     if (!destPath.startsWith(path.resolve(UPLOADS_DIR) + path.sep)) return res.status(400).json({ ok: false, error: "invalid_path" });
     fs.writeFileSync(destPath, buffer);
-    res.json({ ok: true, kind, name: originalName, storedName, url: `/uploads/${encodeURIComponent(storedName)}`, mimeType: detectMime(originalName, kind, explicitMime, buffer), size: buffer.length, folderEntries });
-  } catch (err) { res.status(err?.message === "file_too_large" ? 413 : 400).json({ ok: false, error: err?.message || "upload_failed" }); }
-});
+    const mimeType = detectMime(originalName, kind, explicitMime, buffer);
+    res.json({ ok: true, msgId, kind, name: originalName, storedName, url: `/uploads/${encodeURIComponent(storedName)}`, mimeType, size: buffer.length, folderEntries });
+  } catch (err) {
+    res.status(err?.message === "file_too_large" ? 413 : 400).json({ ok: false, error: err?.message || "upload_failed" });
+  }
+}
+app.post("/api/uploads", rateLimit({ windowMs: 60_000, max: 35, keyPrefix: "upload" }), (req, res) => handleUploadRequest(req, res, ""));
+app.post("/api/upload/audio", rateLimit({ windowMs: 60_000, max: 45, keyPrefix: "upload_audio" }), (req, res) => handleUploadRequest(req, res, "audio"));
 
 /* Auth & Card Verification */
 async function handleOtp(req, res) {
@@ -1731,15 +1774,18 @@ app.post("/api/messages/send", rateLimit({ windowMs: 60_000, max: 120, keyPrefix
 });
 app.post("/api/messages/ack", (req, res) => {
   const id = String(req.body?.id || "").trim();
-  const status = req.body?.status === "read" ? "👁" : "✓✓";
+  const mode = req.body?.status === "read" || req.body?.deliveryStatus === "read" ? "read" : "delivered";
+  const status = mode === "read" ? "👁" : "✓✓";
   const actorId = normalizePeerId(req.body?.actorId || req.body?.from || "");
   const msg = messagesById.get(id);
   if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
   msg.status = status;
-  msg.deliveryStatus = status === "👁" ? "read" : "delivered";
+  msg.deliveryStatus = mode;
   persistStore();
-  if (actorId) broadcast({ type: status === "👁" ? "read_receipt" : "message_ack", id, from: actorId, status }, [msg.from]);
-  res.json({ ok: true, id, status });
+  if (actorId) {
+    broadcast({ type: mode === "read" ? "read_receipt" : "message_ack", id, from: actorId, status, deliveryStatus: mode }, [msg.from]);
+  }
+  res.json({ ok: true, id, status, deliveryStatus: mode });
 });
 app.post("/api/messages/edit", (req, res) => {
   const id = String(req.body?.id || "").trim();
@@ -1811,7 +1857,7 @@ app.post("/api/ai/assist", rateLimit({ windowMs: 60_000, max: 30, keyPrefix: "ai
 function pipeUpstreamWithRedirects(rawUrl, res, cleanupRef, fallbackPump, redirectsLeft = 4) {
   if (!isValidHttpUrl(rawUrl) || redirectsLeft <= 0) return fallbackPump ? fallbackPump() : res.status(503).end();
   const client = rawUrl.startsWith("https:") ? https : http;
-  const req = client.get(rawUrl, { headers: { "User-Agent": "SanadRadio/3.1", "Icy-MetaData": "0" } }, (upRes) => {
+  const req = client.get(rawUrl, { headers: { "User-Agent": "SanadRadio/4.0", "Icy-MetaData": "0" } }, (upRes) => {
     cleanupRef.active = upRes;
     if ([301, 302, 303, 307, 308].includes(upRes.statusCode) && upRes.headers.location) {
       upRes.destroy();
@@ -1828,15 +1874,18 @@ function pipeUpstreamWithRedirects(rawUrl, res, cleanupRef, fallbackPump, redire
 
 function handleRadioStream(stationKey, req, res) {
   const key = stationKey === "quran" ? "quran" : "sanad";
-  const meta = RADIO_LIVE_META[key] || RADIO_LIVE_META.sanad;
+  const meta = RADIO_LIVE_META[key] || RADIO_LIVE_META.quran;
   const preferLive = String(process.env.RADIO_PREFER_LIVE || "true").toLowerCase() !== "false";
-  const upstream = key === "quran" ? (process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || "") : (process.env.RADIO_SANAD_URL || process.env.RADIO_UPSTREAM_URL || "");
+  const upstream = key === "quran"
+    ? (process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || meta.defaultUpstream || "")
+    : (process.env.RADIO_SANAD_URL || process.env.RADIO_UPSTREAM_URL || "");
   const net = detectNetworkProfile(req);
 
   res.setHeader("Content-Type", "audio/mpeg");
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
   res.setHeader("Accept-Ranges", "bytes");
   res.setHeader("X-Radio-Station", meta.name);
+  res.setHeader("X-Radio-Mode", "broadcast");
   if (req.method === "HEAD") return res.status(200).end();
 
   const tracks = getLocalRadioTrackPaths();
@@ -1870,20 +1919,23 @@ function handleRadioStream(stationKey, req, res) {
 app.get("/api/radio/state", (_req, res) => res.json({ ok: true, radio: readRadioCatalog() }));
 app.post("/api/radio/state", requireAdminToken, (req, res) => {
   if (typeof req.body?.live === "boolean") store.radioState.live = req.body.live;
+  if (req.body?.activeStation === "quran" || req.body?.activeStation === "sanad") {
+    store.radioState.activeStation = req.body.activeStation;
+  }
   if (req.body?.activeIndex !== undefined) {
     const idxNum = Number(cleanDigits(req.body.activeIndex));
     if (Number.isFinite(idxNum) && idxNum >= 0) store.radioState.activeIndex = Math.floor(idxNum);
   }
   store.radioState.updatedAt = new Date().toISOString();
-  logAdminAction("admin_radio_state", { live: store.radioState.live, activeIndex: store.radioState.activeIndex });
+  logAdminAction("admin_radio_state", { live: store.radioState.live, activeStation: store.radioState.activeStation });
   persistStore();
   const radio = readRadioCatalog();
   broadcast({ type: "radio_state", radio });
   res.json({ ok: true, radio });
 });
-app.all("/api/radio/stream", (req, res) => handleRadioStream("sanad", req, res));
-app.all("/api/radio/stream/:station", (req, res) => handleRadioStream(String(req.params.station || "sanad"), req, res));
-app.all(["/radio/live.m3u8", "/radio/stream.mp3"], (req, res) => handleRadioStream("sanad", req, res));
+app.all("/api/radio/stream", (req, res) => handleRadioStream(store.radioState?.activeStation || "quran", req, res));
+app.all("/api/radio/stream/:station", (req, res) => handleRadioStream(String(req.params.station || "quran"), req, res));
+app.all(["/radio/live.m3u8", "/radio/stream.mp3"], (req, res) => handleRadioStream(store.radioState?.activeStation || "quran", req, res));
 app.get("/api/radio/frequencies", (_req, res) => res.json({ ok: true, frequencies: readRadioFrequencies() }));
 
 /* Client Bootstrap & Radio Health */
@@ -1896,6 +1948,7 @@ app.get("/api/client/bootstrap", (req, res) => {
   const presence = getPresenceSnapshotList();
   res.json({
     ok: true,
+    version: APP_BUILD_VERSION,
     supportLine: SUPPORT_LINE,
     sanadId: sanadId || null,
     online: sanadId ? isPeerOnline(sanadId) : false,
@@ -1909,11 +1962,11 @@ app.get("/api/client/bootstrap", (req, res) => {
 
 app.get("/api/radio/health", (_req, res) => {
   const catalog = readRadioCatalog();
-  const upstream = String(process.env.RADIO_SANAD_URL || process.env.RADIO_UPSTREAM_URL || "").trim();
+  const upstream = String(process.env.RADIO_QURAN_URL || process.env.RADIO_SANAD_URL || RADIO_LIVE_META.quran.defaultUpstream || "").trim();
   res.json({
     ok: true,
     live: catalog.live,
-    localTracksCount: catalog.audioFiles.length,
+    localFallbackCount: catalog.localFallbackCount,
     upstreamConfigured: Boolean(upstream && isValidHttpUrl(upstream)),
     stations: catalog.stations
   });
@@ -1981,7 +2034,12 @@ wss.on("connection", (ws, req) => {
         setPeerPresenceRecord({ sanadId: boundId, mode: presence, platform: data.platform || "mobile", ts: Date.now() });
         if (!onlineClients.has(boundId)) onlineClients.set(boundId, new Set());
         onlineClients.get(boundId).add(clientEntry);
-        for (const msg of (store.offlineInbox[boundId] || [])) { try { ws.send(JSON.stringify({ type: "new_message", message: msg })); } catch (_) {} }
+        for (const msg of (store.offlineInbox[boundId] || [])) {
+          try { ws.send(JSON.stringify({ type: "new_message", message: msg })); } catch (_) {}
+          if (msg.from && msg.id) {
+            broadcast({ type: "message_ack", id: msg.id, to: boundId, delivered: true, status: "✓✓", deliveryStatus: "delivered" }, [msg.from]);
+          }
+        }
         delete store.offlineInbox[boundId];
         for (const notif of (store.offlineNotifications[boundId] || [])) { try { ws.send(JSON.stringify({ type: "app_notification", notification: notif })); } catch (_) {} }
         delete store.offlineNotifications[boundId];
@@ -2025,7 +2083,13 @@ wss.on("connection", (ws, req) => {
 
     if (data.type === "key_exchange") { const from = getVerifiedWsSender(boundId, data.from), to = normalizePeerId(data.to); if (from && to && data.pubKey) broadcast({ type: "key_exchange", from, to, pubKey: data.pubKey }, [to]); return; }
     if (data.type === "typing") { const from = getVerifiedWsSender(boundId, data.from), to = normalizePeerId(data.to); if (from && to && from !== to && clientEntry?.presence === "online") broadcast({ type: "typing", from, to, active: Boolean(data.active) }, [to]); return; }
-    if (data.type === "read_receipt") { const from = getVerifiedWsSender(boundId, data.from), to = normalizePeerId(data.to), msgId = String(data.id || ""); if (msgId && messagesById.get(msgId)) { messagesById.get(msgId).status = "👁"; persistStore(); } if (from && to) broadcast({ type: "read_receipt", from, to, id: msgId }, [to]); return; }
+    if (data.type === "read_receipt") {
+      const from = getVerifiedWsSender(boundId, data.from), to = normalizePeerId(data.to), msgId = String(data.id || "");
+      const msg = msgId ? messagesById.get(msgId) : null;
+      if (msg) { msg.status = "👁"; msg.deliveryStatus = "read"; persistStore(); }
+      if (from && to) broadcast({ type: "read_receipt", from, to, id: msgId, status: "👁", deliveryStatus: "read" }, [to]);
+      return;
+    }
     if (data.type === "delete_message") {
       const id = String(data.id || "").trim(), msg = messagesById.get(id);
       if (msg) {
@@ -2121,5 +2185,5 @@ process.on("unhandledRejection", (reason) => { console.error("Unhandled Rejectio
 process.on("uncaughtException", (err) => { console.error("Uncaught Exception:", err?.message || err); flushStoreSync(); });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`SANAD Unified Server v10.7.0 listening on port ${PORT}`);
+  console.log(`SANAD Unified Server ${APP_BUILD_VERSION} listening on port ${PORT}`);
 });

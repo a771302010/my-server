@@ -41,7 +41,7 @@ const ADMIN_ACCESS_KEY = String(
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
 const STRICT_VERIFICATION = String(process.env.SANAD_STRICT_VERIFICATION || "true").toLowerCase() !== "false";
 const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
-const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.11.0-sanad");
+const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.12.0-sanad");
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -293,6 +293,7 @@ function buildIceServersConfig(networkProfile = "auto") {
   return {
     iceServers: servers,
     turnConfigured: Boolean(turnUrlsRaw),
+    videoRelayRecommended: !turnUrlsRaw,
     iceTransportPolicy: net === "satellite" && turnUrlsRaw ? "relay" : "all",
     androidSafeVideo: {
       preferVp8OrH264: true,
@@ -1656,9 +1657,15 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   setPeerPresenceRecord({ sanadId: from, mode: "online", platform: "mobile", ts: Date.now() });
   if (isSpamBurst(from, to)) return { ok: false, error: "anti_spam_throttled" };
 
+  let resolvedAudioUrl = String(body.audioUrl || "").trim();
+  if (!resolvedAudioUrl && body.audioDataUrl) {
+    const saved = saveBase64Audio(body.audioDataUrl, body.mediaName || "voice.webm");
+    if (saved) resolvedAudioUrl = `/api/uploads/audio/${encodeURIComponent(saved.fileName)}`;
+  }
+
   const hasContent = Boolean(
     String(body.text || "").trim() ||
-    String(body.audioUrl || body.audioDataUrl || "").trim() ||
+    resolvedAudioUrl ||
     String(body.mediaUrl || body.attachmentDataUrl || "").trim() ||
     (body.enc && typeof body.enc === "object")
   );
@@ -1690,12 +1697,12 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
     id: msgId, threadId: isGroup ? to : normalizePeerId(body.threadId || to), scope,
     from, senderId: from, sender: String(body.senderName || resolveDisplayName(from, to)),
     fromName: resolveDisplayName(from, to), inContacts: isSavedInContacts(from, to), to, recipientPhone: to,
-    kind: String(body.kind || ((body.audioUrl || body.audioDataUrl) ? "audio" : (body.mediaUrl || body.attachmentDataUrl) ? "media" : "text")),
+    kind: String(body.kind || (resolvedAudioUrl ? "audio" : (body.mediaUrl || body.attachmentDataUrl) ? "media" : "text")),
     text: String(body.text || "").slice(0, 8000), enc: body.enc && typeof body.enc === "object" ? body.enc : null,
     encrypted: Boolean(body.encrypted || body.enc), edited: Boolean(body.edited),
     reactions: body.reactions && typeof body.reactions === "object" ? body.reactions : {},
     replyTo: body.replyTo ? { id: String(body.replyTo.id || ""), text: String(body.replyTo.text || "").slice(0, 300), from: normalizePeerId(body.replyTo.from || "") } : null,
-    audioUrl: String(body.audioUrl || body.audioDataUrl || ""), audioDur: String(body.audioDur || ""),
+    audioUrl: resolvedAudioUrl, audioDur: String(body.audioDur || ""),
     mediaName: String(body.mediaName || body.attachmentName || "").slice(0, 260),
     mediaUrl: String(body.mediaUrl || body.attachmentDataUrl || ""), mediaType: String(body.mediaType || ""), mediaSize: Number(body.mediaSize || 0),
     folderEntries: Array.isArray(body.folderEntries) ? body.folderEntries.slice(0, 200) : [],
@@ -1812,8 +1819,22 @@ app.get("/api/network/profile", (req, res) => {
 app.get("/api/rtc/config", (req, res) => {
   const net = detectNetworkProfile(req);
   const rtc = buildIceServersConfig(net.profile);
-  res.json({ ok: true, iceServers: rtc.iceServers, turnConfigured: rtc.turnConfigured, iceTransportPolicy: rtc.iceTransportPolicy, androidSafeVideo: rtc.androidSafeVideo, network: net, supportsVideo: true, supportsAudio: true, supportsGroupCalls: true, ringTimeoutMs: CALL_RING_TIMEOUT_MS, layout: LAYOUT_SAFE_CONFIG });
+  res.json({
+    ok: true,
+    iceServers: rtc.iceServers,
+    turnConfigured: rtc.turnConfigured,
+    videoRelayRecommended: rtc.videoRelayRecommended,
+    iceTransportPolicy: rtc.iceTransportPolicy,
+    androidSafeVideo: rtc.androidSafeVideo,
+    network: net,
+    supportsVideo: true,
+    supportsAudio: true,
+    supportsGroupCalls: true,
+    ringTimeoutMs: CALL_RING_TIMEOUT_MS,
+    layout: LAYOUT_SAFE_CONFIG
+  });
 });
+
 app.get("/api/calls/ice-config", (req, res) => {
   const net = detectNetworkProfile(req);
   res.json({ ok: true, ...buildIceServersConfig(net.profile), network: net });
@@ -2445,13 +2466,11 @@ function handleRadioStream(stationKey, req, res) {
   };
 
   if (key === "sanad") {
-    // راديو سند: مقاطع صوتية مقطع بعد مقطع بحلقة مستمرة على أنه بث مباشر
     if (tracks.length) return pumpLocalSequential();
     if (sanadUpstream && isValidHttpUrl(sanadUpstream)) return pipeUpstreamWithRedirects(sanadUpstream, res, cleanupRef, null);
     return res.status(503).end();
   }
 
-  // إذاعة القرآن الكريم — مكة المكرمة: بث مباشر آلي مع رجوع احتياطي للمقاطع المحلية
   if (preferLive && quranUpstream && isValidHttpUrl(quranUpstream)) pipeUpstreamWithRedirects(quranUpstream, res, cleanupRef, pumpLocalSequential);
   else if (tracks.length) pumpLocalSequential();
   else if (quranUpstream && isValidHttpUrl(quranUpstream)) pipeUpstreamWithRedirects(quranUpstream, res, cleanupRef, null);
@@ -2479,6 +2498,20 @@ app.all("/api/radio/stream", (req, res) => handleRadioStream(store.radioState?.a
 app.all("/api/radio/stream/:station", (req, res) => handleRadioStream(String(req.params.station || "quran"), req, res));
 app.all(["/radio/live.m3u8", "/radio/stream.mp3"], (req, res) => handleRadioStream(store.radioState?.activeStation || "quran", req, res));
 app.get("/api/radio/frequencies", (_req, res) => res.json({ ok: true, frequencies: readRadioFrequencies() }));
+
+app.get("/api/radio/diagnostics", (_req, res) => {
+  const catalog = readRadioCatalog();
+  const quranUpstream = String(process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || RADIO_LIVE_META.quran.defaultUpstream || "").trim();
+  const sanadUpstream = String(process.env.RADIO_SANAD_URL || "").trim();
+  res.json({
+    ok: true,
+    activeStation: catalog.activeStation,
+    localFallbackCount: catalog.localFallbackCount,
+    quranUpstreamConfigured: Boolean(quranUpstream && isValidHttpUrl(quranUpstream)),
+    sanadUpstreamConfigured: Boolean(sanadUpstream && isValidHttpUrl(sanadUpstream)),
+    tracksDir: RADIO_TRACKS_DIR
+  });
+});
 
 /* Client Bootstrap & Radio Health */
 app.get("/api/client/bootstrap", (req, res) => {

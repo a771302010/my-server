@@ -3,7 +3,7 @@
 
 const path = require("path");
 
-const MODULE_VERSION = "20.0.0-sanad";
+const MODULE_VERSION = "20.1.0-sanad";
 const DEFAULT_CALLS_LIMIT = 50;
 const MAX_CALLS_LIMIT = 200;
 const CARD_NUMBER_REGEX = /^88\d{6}$/;
@@ -38,7 +38,10 @@ const storeMod = safeRequire([
   "../core/store",
   path.join(__dirname, "..", "core", "store.js"),
   path.join(process.cwd(), "core", "store.js")
-]) || { state: { calls: [], sessions: {}, protocolConfig: { callingEnabled: true } }, saveState: null };
+]) || {
+  state: { calls: [], sessions: {}, callSignals: {}, protocolConfig: { callingEnabled: true } },
+  saveState: null
+};
 
 const sessionService = safeRequire([
   "../services/sessionService",
@@ -67,6 +70,9 @@ function loadVoiceCallService() {
 
 const voiceCallService = loadVoiceCallService();
 const state = storeMod.state || {};
+if (!state.callSignals || typeof state.callSignals !== "object") {
+  state.callSignals = {};
+}
 const saveState = storeMod.saveState;
 
 function toAsciiDigits(value) {
@@ -212,6 +218,21 @@ async function authorizeCallRequest({ source, headers, injectedHelper, unactivat
   return { ok: true, session, actorCard };
 }
 
+function enqueueCallSignal(targetCard, signal) {
+  const key = normalizeCard(targetCard) || String(targetCard || "").trim();
+  if (!key) return;
+  if (!Array.isArray(state.callSignals[key])) {
+    state.callSignals[key] = [];
+  }
+  state.callSignals[key].push({
+    ...signal,
+    ts: Date.now()
+  });
+  if (state.callSignals[key].length > 100) {
+    state.callSignals[key] = state.callSignals[key].slice(-100);
+  }
+}
+
 async function handleVoiceCallsApi({
   pathname,
   method,
@@ -233,8 +254,52 @@ async function handleVoiceCallsApi({
   };
 
   try {
+    if (pathname === "/api/client/calls/signal" && method === "POST") {
+      const auth = await authorizeCallRequest({
+        source: body,
+        headers,
+        injectedHelper,
+        unactivatedMessage: "غير مصرح بإرسال إشارة المكالمة قبل التفعيل."
+      });
+      if (!auth.ok) return reply(auth.status, auth.payload);
+
+      const target = normalizeCard(body && (body.to || body.calleeCard)) || String((body && body.to) || "").trim();
+      if (!target) {
+        return reply(400, { ok: false, message: "هدف الإشارة مطلوب." });
+      }
+      enqueueCallSignal(target, {
+        callId: String((body && body.callId) || ""),
+        from: auth.actorCard,
+        to: target,
+        action: String((body && body.action) || "candidate"),
+        sdp: (body && body.sdp) || null,
+        candidate: (body && (body.candidate || body.ice)) || null
+      });
+      persistStateSafe();
+      return reply(200, { ok: true, queued: true, version: MODULE_VERSION });
+    }
+
+    if (pathname === "/api/client/calls/signals" && method === "GET") {
+      const auth = await authorizeCallRequest({
+        source: query,
+        headers,
+        injectedHelper,
+        unactivatedMessage: "الحساب غير مفعّل بعد."
+      });
+      if (!auth.ok) return reply(auth.status, auth.payload);
+
+      const key = auth.actorCard;
+      const signals = Array.isArray(state.callSignals[key]) ? state.callSignals[key].splice(0, 100) : [];
+      if (signals.length) persistStateSafe();
+      return reply(200, { ok: true, signals, version: MODULE_VERSION });
+    }
+
     if (!voiceCallService) {
-      return reply(503, { ok: false, code: "VOICE_CALL_SERVICE_UNAVAILABLE", message: "خدمة المكالمات الصوتية غير متاحة حالياً." });
+      return reply(503, {
+        ok: false,
+        code: "VOICE_CALL_SERVICE_UNAVAILABLE",
+        message: "خدمة المكالمات الصوتية غير متاحة حالياً."
+      });
     }
 
     if (pathname === "/api/client/calls" && method === "GET") {

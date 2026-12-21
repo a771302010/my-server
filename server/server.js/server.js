@@ -33,7 +33,7 @@ const ADMIN_ACCESS_KEY = String(
 ).trim();
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
 const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
-const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.8.1-sanad");
+const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.9.0-sanad");
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -169,6 +169,7 @@ const LAYOUT_SAFE_CONFIG = {
   callAutoReconnect: true,
   supportsAudioCalls: true,
   supportsVideoCalls: true,
+  supportsGroupCalls: true,
   videoRenderMode: "playsinline-contain-safe",
   androidNoFreezeVideo: true,
   preventScrollBounce: true,
@@ -207,7 +208,7 @@ const RADIO_LIVE_META = {
     isLive: true,
     streamMode: "broadcast",
     url: "/api/radio/stream/sanad",
-    defaultUpstream: ""
+    defaultUpstream: "https://stream.radiojar.com/0er9f8vqueueuv"
   }
 };
 
@@ -224,7 +225,8 @@ const RECEIVER_ENDPOINTS = parseJsonEnv("RECEIVER_ENDPOINTS_JSON", []);
 const ICE_SERVERS = parseJsonEnv("ICE_SERVERS_JSON", [
   { urls: "stun:stun.l.google.com:19302" },
   { urls: "stun:stun1.l.google.com:19302" },
-  { urls: "stun:stun2.l.google.com:19302" }
+  { urls: "stun:stun2.l.google.com:19302" },
+  { urls: "stun:global.stun.twilio.com:3478" }
 ]);
 
 function normalizeNetworkProfile(raw = "") {
@@ -546,10 +548,28 @@ function runExclusiveIssuance(fn) {
   return next;
 }
 
-const pushEnabled = Boolean(webpush && VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY);
-if (pushEnabled) {
-  try { webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY); }
-  catch (err) { console.error("Invalid VAPID config:", err?.message || err); }
+let effectiveVapidPublic = VAPID_PUBLIC_KEY;
+let effectiveVapidPrivate = VAPID_PRIVATE_KEY;
+let pushEnabled = false;
+
+if (webpush) {
+  if (!effectiveVapidPublic || !effectiveVapidPrivate) {
+    try {
+      const generated = webpush.generateVAPIDKeys();
+      effectiveVapidPublic = generated.publicKey;
+      effectiveVapidPrivate = generated.privateKey;
+      console.warn("VAPID keys were missing; generated ephemeral keys for runtime. Set VAPID_PUBLIC_KEY & VAPID_PRIVATE_KEY in production.");
+    } catch (_) {}
+  }
+  if (effectiveVapidPublic && effectiveVapidPrivate) {
+    try {
+      webpush.setVapidDetails(VAPID_SUBJECT, effectiveVapidPublic, effectiveVapidPrivate);
+      pushEnabled = true;
+    } catch (err) {
+      console.error("Invalid VAPID config:", err?.message || err);
+      pushEnabled = false;
+    }
+  }
 }
 
 const rateBuckets = new Map();
@@ -650,13 +670,14 @@ const recentSpamTracker = new Map();
 const pendingCallSignals = new Map();
 const activeCalls = new Map();
 const pendingIceByCall = new Map();
+const recentCallPushDedup = new Map();
 
 function queueIceCandidate(callId, to, candidate) {
   if (!callId || !to || !candidate) return;
   const key = `${callId}:${normalizePeerId(to)}`;
   const list = pendingIceByCall.get(key) || [];
   list.push(candidate);
-  pendingIceByCall.set(key, list.slice(-60));
+  pendingIceByCall.set(key, list.slice(-80));
   setTimeout(() => {
     const cur = pendingIceByCall.get(key);
     if (cur && cur.length === list.length) pendingIceByCall.delete(key);
@@ -677,11 +698,11 @@ function flushIceCandidates(callId, peerId, targetIds) {
 
 function queueCallSignalForPeer(targetId, sig) {
   const norm = normalizePeerId(targetId);
-  if (!norm || isGroupOrRoomId(norm)) return;
+  if (!norm) return;
   const item = { ...sig, id: sig.id || ("sig_" + crypto.randomUUID()), ts: sig.ts || Date.now() };
   const list = pendingCallSignals.get(norm) || [];
   list.push(item);
-  pendingCallSignals.set(norm, list.slice(-20));
+  pendingCallSignals.set(norm, list.slice(-30));
   setTimeout(() => {
     const cur = pendingCallSignals.get(norm) || [];
     const next = cur.filter((x) => x.id !== item.id);
@@ -707,6 +728,9 @@ function pruneExpiredMessages() {
     const filtered = (arr || []).filter((t) => now - t < 15_000);
     if (!filtered.length) recentSpamTracker.delete(k);
     else recentSpamTracker.set(k, filtered);
+  }
+  for (const [k, ts] of recentCallPushDedup.entries()) {
+    if (now - ts > 60_000) recentCallPushDedup.delete(k);
   }
   if (changed) persistStore();
 }
@@ -971,13 +995,16 @@ async function sendWebPushToPeer(targetId, notif) {
       peer: notif.threadId || notif.from || "",
       threadId: notif.threadId || notif.from || "",
       url: (notif.threadId || notif.from) ? `./?peer=${encodeURIComponent(notif.threadId || notif.from)}` : "./",
-      tag: notif.kind === "call" ? `sanad-call-${notif.from || norm}` : `sanad-msg-${notif.threadId || notif.from || "general"}`,
+      tag: notif.kind === "call" ? `sanad-call-${notif.callId || notif.from || norm}` : `sanad-msg-${notif.threadId || notif.from || "general"}`,
       ts: notif.ts || Date.now()
     });
     for (const sub of subs) {
       if (!sub?.endpoint) continue;
       try {
-        await webpush.sendNotification(sub, payload, { TTL: notif.kind === "call" ? 35 : 300, urgency: notif.kind === "call" ? "high" : "normal" });
+        await webpush.sendNotification(sub, payload, {
+          TTL: notif.kind === "call" ? 45 : 300,
+          urgency: notif.kind === "call" ? "high" : "normal"
+        });
         alive.push(sub);
         sent++;
       } catch (err) {
@@ -1262,7 +1289,7 @@ function buildAppNotification({ kind, from, to, threadId, title, body, callKind 
   };
 }
 
-function deliverNotificationToPeer(targetId, notif) {
+function deliverNotificationToPeer(targetId, notif, { skipPushIfOnline = false } = {}) {
   const norm = normalizePeerId(targetId);
   if (!norm || isGroupOrRoomId(norm)) return false;
   const delivered = broadcast({ type: "app_notification", notification: notif }, [norm]) > 0;
@@ -1271,6 +1298,13 @@ function deliverNotificationToPeer(targetId, notif) {
     store.offlineNotifications[norm].push(notif);
     store.offlineNotifications[norm] = store.offlineNotifications[norm].slice(-100);
     persistStore();
+  }
+  if (skipPushIfOnline && delivered && notif.kind !== "call") return delivered;
+  if (notif.kind === "call" && notif.callId) {
+    const dedupKey = `${norm}:${notif.callId}`;
+    const lastTs = recentCallPushDedup.get(dedupKey) || 0;
+    if (Date.now() - lastTs < 8000) return delivered;
+    recentCallPushDedup.set(dedupKey, Date.now());
   }
   sendWebPushToPeer(norm, notif).catch(() => {});
   return delivered;
@@ -1302,7 +1336,7 @@ function applyCallLifecycle(sig) {
   const callId = String(sig.callId || `call_${sig.from}_${sig.to}`);
   const callKind = (sig.callKind || sig.kind) === "video" ? "video" : "audio";
 
-  if (sig.action === "offer" || sig.action === "start") {
+  if (sig.action === "offer" || sig.action === "start" || sig.action === "group_join") {
     clearCallSession(callId);
     const ringTimer = setTimeout(() => {
       const cur = activeCalls.get(callId);
@@ -1440,7 +1474,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
           kind: "message", from, to: r, threadId: to,
           title: `${resolveDisplayName(from, r)} (${to})`,
           body: msg.kind === "audio" ? "رسالة صوتية" : (msg.viewOnce ? "رسالة لمرة واحدة" : (msg.text || msg.mediaName || "مرفق")), msgId: msg.id
-        }));
+        }), { skipPushIfOnline: true });
       }
     }
   } else {
@@ -1450,7 +1484,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
       deliverNotificationToPeer(to, buildAppNotification({
         kind: "message", from, to, threadId: from,
         body: msg.kind === "audio" ? "رسالة صوتية" : (msg.viewOnce ? "رسالة لمرة واحدة" : (msg.text || msg.mediaName || "مرفق")), msgId: msg.id
-      }));
+      }), { skipPushIfOnline: true });
     }
   }
   if (delivered) {
@@ -1526,11 +1560,17 @@ app.get("/api/network/profile", (req, res) => {
 app.get("/api/rtc/config", (req, res) => {
   const net = detectNetworkProfile(req);
   const rtc = buildIceServersConfig(net.profile);
-  res.json({ ok: true, iceServers: rtc.iceServers, turnConfigured: rtc.turnConfigured, iceTransportPolicy: rtc.iceTransportPolicy, androidSafeVideo: rtc.androidSafeVideo, network: net, supportsVideo: true, supportsAudio: true, ringTimeoutMs: CALL_RING_TIMEOUT_MS, layout: LAYOUT_SAFE_CONFIG });
+  res.json({ ok: true, iceServers: rtc.iceServers, turnConfigured: rtc.turnConfigured, iceTransportPolicy: rtc.iceTransportPolicy, androidSafeVideo: rtc.androidSafeVideo, network: net, supportsVideo: true, supportsAudio: true, supportsGroupCalls: true, ringTimeoutMs: CALL_RING_TIMEOUT_MS, layout: LAYOUT_SAFE_CONFIG });
 });
 app.get("/api/calls/ice-config", (req, res) => {
   const net = detectNetworkProfile(req);
   res.json({ ok: true, ...buildIceServersConfig(net.profile), network: net });
+});
+app.get("/api/calls/active", (_req, res) => {
+  const calls = Array.from(activeCalls.values()).map((s) => ({
+    callId: s.callId, from: s.from, to: s.to, callKind: s.callKind, state: s.state, startedAt: s.startedAt
+  }));
+  res.json({ ok: true, count: calls.length, calls });
 });
 
 app.get("/api/calls/signals", (req, res) => {
@@ -1545,13 +1585,38 @@ app.get("/api/calls/signals", (req, res) => {
 app.post("/api/calls/signal", rateLimit({ windowMs: 60_000, max: 180, keyPrefix: "call_sig" }), (req, res) => {
   const sig = req.body && typeof req.body === "object" ? req.body : null;
   if (!sig?.action || !sig?.from || !sig?.to) return res.status(400).json({ ok: false, error: "invalid_signal" });
-  const from = normalizePeerId(sig.from), to = normalizePeerId(sig.to);
-  if (!from || !to || isGroupOrRoomId(to)) return res.status(400).json({ ok: false, error: "invalid_parties" });
+  const from = normalizePeerId(sig.from), rawTo = String(sig.to || "").trim();
+  if (!from || !rawTo) return res.status(400).json({ ok: false, error: "invalid_parties" });
   markPeerActivity(from);
   setPeerPresenceRecord({ sanadId: from, mode: "online", platform: "mobile", ts: Date.now() });
   const callKind = (sig.callKind || sig.kind) === "video" ? "video" : "audio";
   const net = detectNetworkProfile(req);
   const rtc = buildIceServersConfig(sig.networkProfile || net.profile);
+
+  if (isGroupOrRoomId(rawTo)) {
+    const members = getGroupOrRoomMembers(rawTo).filter((m) => m !== from);
+    const normSig = {
+      ...sig, id: sig.id || ("sig_" + crypto.randomUUID()),
+      callId: String(sig.callId || `gcall_${rawTo}`), kind: callKind, callKind,
+      iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo,
+      from, to: rawTo, fromName: resolveDisplayName(from, rawTo), ts: Date.now()
+    };
+    applyCallLifecycle(normSig);
+    const deliveredCount = broadcast({ type: "call_signal", signal: normSig }, members);
+    if (normSig.action === "offer" || normSig.action === "start" || normSig.action === "group_join") {
+      for (const m of members) {
+        deliverNotificationToPeer(m, buildAppNotification({
+          kind: "call", from, to: m, threadId: rawTo,
+          title: `${callKind === "video" ? "مكالمة فيديو جماعية" : "مكالمة صوتية جماعية"} (${rawTo})`,
+          body: `من ${resolveDisplayName(from, m)}`, callKind, callId: normSig.callId, ring: true
+        }));
+      }
+    }
+    return res.json({ ok: true, groupCall: true, deliveredCount, recipients: members.length });
+  }
+
+  const to = normalizePeerId(rawTo);
+  if (!to) return res.status(400).json({ ok: false, error: "invalid_parties" });
   const normSig = {
     ...sig, id: sig.id || ("sig_" + crypto.randomUUID()),
     callId: String(sig.callId || `call_${from}_${to}`), kind: callKind, callKind,
@@ -1600,7 +1665,12 @@ app.get("/api/notifications/sync", (req, res) => {
   res.json({ ok: true, notifications: list });
 });
 
-app.get("/api/push/vapid-public-key", (_req, res) => res.json({ ok: true, enabled: pushEnabled, libraryInstalled: Boolean(webpush), publicKey: pushEnabled ? VAPID_PUBLIC_KEY : "" }));
+app.get("/api/push/vapid-public-key", (_req, res) => res.json({ ok: true, enabled: pushEnabled, libraryInstalled: Boolean(webpush), publicKey: pushEnabled ? effectiveVapidPublic : "" }));
+app.get("/api/push/status", (req, res) => {
+  const sanadId = normalizePeerId(req.query?.sanadId || "");
+  const subsCount = sanadId && Array.isArray(store.pushSubscriptions[sanadId]) ? store.pushSubscriptions[sanadId].length : 0;
+  res.json({ ok: true, enabled: pushEnabled, libraryInstalled: Boolean(webpush), subscriptionsCount: subsCount });
+});
 app.post("/api/push/subscribe", rateLimit({ windowMs: 60_000, max: 30, keyPrefix: "push_sub" }), (req, res) => {
   const sanadId = normalizePeerId(req.body?.sanadId || req.body?.sanadCode || ""), sub = req.body?.subscription;
   if (!sanadId || isGroupOrRoomId(sanadId) || !sub?.endpoint) return res.status(400).json({ ok: false, error: "invalid_subscription" });
@@ -1962,16 +2032,17 @@ function pipeUpstreamWithRedirects(rawUrl, res, cleanupRef, fallbackPump, redire
 }
 
 function handleRadioStream(stationKey, req, res) {
-  const key = stationKey === "quran" ? "quran" : "sanad";
+  const key = stationKey === "sanad" ? "sanad" : "quran";
   const meta = RADIO_LIVE_META[key] || RADIO_LIVE_META.quran;
   const preferLive = String(process.env.RADIO_PREFER_LIVE || "true").toLowerCase() !== "false";
   const upstream = key === "quran"
     ? (process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || meta.defaultUpstream || "")
-    : (process.env.RADIO_SANAD_URL || process.env.RADIO_UPSTREAM_URL || "");
+    : (process.env.RADIO_SANAD_URL || process.env.RADIO_UPSTREAM_URL || meta.defaultUpstream || "");
   const net = detectNetworkProfile(req);
 
   res.setHeader("Content-Type", "audio/mpeg");
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Accept-Ranges", "bytes");
   res.setHeader("X-Radio-Station", meta.name);
   res.setHeader("X-Radio-Mode", "broadcast");
@@ -2168,10 +2239,10 @@ wss.on("connection", (ws, req) => {
 
     if (data.type === "webrtc_offer" || data.type === "webrtc_answer" || data.type === "ice_candidate") {
       const from = getVerifiedWsSender(boundId, data.from);
-      const to = normalizePeerId(data.to);
-      if (!from) return;
-      const forwardPayload = { ...data, from, to: to || null };
-      if (to) broadcast(forwardPayload, [to]);
+      const rawTo = String(data.to || "").trim();
+      if (!from || !rawTo) return;
+      const targets = isGroupOrRoomId(rawTo) ? getGroupOrRoomMembers(rawTo).filter((m) => m !== from) : [normalizePeerId(rawTo)].filter(Boolean);
+      if (targets.length) broadcast({ ...data, from, to: rawTo }, targets);
       return;
     }
 
@@ -2209,12 +2280,24 @@ wss.on("connection", (ws, req) => {
       if (!from || !rawTo) return;
       const callKind = (data.signal.callKind || data.signal.kind) === "video" ? "video" : "audio";
       const rtc = buildIceServersConfig(data.signal.networkProfile || clientEntry?.networkProfile || connNet.profile);
-      if (data.signal.action === "group_join" && isGroupOrRoomId(rawTo)) {
-        broadcast({ type: "call_signal", signal: { ...data.signal, from, to: rawTo, kind: callKind, callKind, iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo } }, getGroupOrRoomMembers(rawTo).filter((m) => m !== from));
+      if (isGroupOrRoomId(rawTo)) {
+        const members = getGroupOrRoomMembers(rawTo).filter((m) => m !== from);
+        const sig = { ...data.signal, from, to: rawTo, kind: callKind, callKind, iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo, fromName: resolveDisplayName(from, rawTo) };
+        applyCallLifecycle(sig);
+        broadcast({ type: "call_signal", signal: sig }, members);
+        if (sig.action === "offer" || sig.action === "start" || sig.action === "group_join") {
+          for (const m of members) {
+            deliverNotificationToPeer(m, buildAppNotification({
+              kind: "call", from, to: m, threadId: rawTo,
+              title: `${callKind === "video" ? "مكالمة فيديو جماعية" : "مكالمة صوتية جماعية"} (${rawTo})`,
+              body: `من ${resolveDisplayName(from, m)}`, callKind, callId: sig.callId, ring: true
+            }));
+          }
+        }
         return;
       }
       const to = normalizePeerId(rawTo);
-      if (!to || isGroupOrRoomId(to)) return;
+      if (!to) return;
       const callId = String(data.signal.callId || `call_${from}_${to}`);
       const sig = {
         ...data.signal, callId, kind: callKind, callKind, iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo,

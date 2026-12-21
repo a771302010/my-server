@@ -467,12 +467,13 @@
       <button type="button" class="btn sec mini" data-action="minimize-call" style="border-radius:50%;width:40px;height:40px;padding:0;">⌄</button>
     </div>
     <div id="callStageHost" style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:0;"></div>
+    <div id="callAudioSinkHost" aria-hidden="true" style="display:none;"></div>
     <div class="call-controls-panel">
       <div class="call-grid-4">
         <button type="button" class="call-tile" id="tileSpeaker" data-action="toggle-speaker"><span id="icoSpeaker"></span><span>السماعة</span></button>
         <button type="button" class="call-tile" id="tileVideo" data-action="toggle-call-video"><span id="icoCallVid"></span><span>فيديو</span></button>
         <button type="button" class="call-tile" id="tileMute" data-action="mute-call"><span id="icoCallMic"></span><span>كتم</span></button>
-        <button type="button" class="call-tile" data-action="toggle-call-scope"><span>👥</span><span id="lblCallScope">مباشر</span></button>
+        <button type="button" class="call-tile" id="tileScope" data-action="toggle-call-scope"><span>👥</span><span id="lblCallScope">مباشر</span></button>
       </div>
       <div class="call-hangup-row">
         <button type="button" class="call-hangup-btn" data-action="end-call" id="hangupBtn"></button>
@@ -541,8 +542,9 @@
   <script>
     (() => {
       "use strict";
-      const STORE_KEY = "sanad_global_unified_v124_merged";
+      const STORE_KEY = "sanad_global_unified_v125_audio_webrtc_fixed";
       const LEGACY_KEYS = [
+        "sanad_global_unified_v124_merged",
         "sanad_global_unified_v123_fixed",
         "sanad_global_unified_v121_fixed",
         "sanad_global_unified_v120_final",
@@ -680,6 +682,7 @@
       const valid88 = (v) => /^88\d{6}$/.test(clean(v));
       const normalize88 = (v) => { const d = normPeer(v); if (!d) return ""; return d.length === 8 && d.startsWith("88") ? d : ("88" + d).slice(0, 8).padEnd(8, "0"); };
       const esc = (v) => String(v ?? "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+      const stripHtml = (v) => String(v || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
       const formatAiText = (raw) => esc(String(raw || "").replace(/\*\*/g, "")).replace(/\n/g, "<br>");
       const safeUrl = (u) => {
         const s = String(u || "").trim(); if (!s) return "";
@@ -694,15 +697,29 @@
         }
         return s;
       };
-      const getAudioSrc = (m) => resolveMediaUrl(m?.audioUrl || m?.audio_url || (m?.kind === "audio" ? (m?.mediaUrl || m?.url || "") : ""));
+      const getAudioSrc = (m) => {
+        if (!m) return "";
+        const raw = m.audioUrl || m.audio_url || (m.kind === "audio" ? (m.mediaUrl || m.url || "") : "");
+        return resolveMediaUrl(raw);
+      };
       const safeCssAttr = (v) => String(v || "").replace(/[^a-zA-Z0-9_-]/g, "");
       const nowTime = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      const fmtSec = (sec) => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+      const fmtSec = (sec) => {
+        const n = Math.max(0, Math.floor(Number(sec) || 0));
+        return `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+      };
       const getRoom = (code) => S.rooms.find(r => r.code === code) || null;
       const getContact = (code) => S.contacts.find(x => normPeer(x.code) === normPeer(code)) || null;
       const contactName = (code) => S.groups.find(x => x.id === code)?.name || getRoom(code)?.name || getContact(code)?.name || code || "SANAD";
       const isPeerOnline = (code) => normPeer(code) === normPeer(S.myNum) ? (S.wsOn && S.presenceMode === "online") : !!(getContact(code)?.online);
       const navArrowHtml = () => `<span class="chev-dot" aria-hidden="true">${SVG_CHEV_LEFT}</span>`;
+
+      function unlockAudioSystem() {
+        try {
+          audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+        } catch (_) {}
+      }
 
       function apiHeaders(extra = {}) {
         const h = { "Content-Type": "application/json", "X-Sanad-Network": S.networkProfile || "auto", ...extra };
@@ -1088,7 +1105,8 @@
             if (m.deletedForBoth) { S.messages = S.messages.filter(x => x.id !== m.id); changed = true; continue; }
             if (seen.has(m.id)) continue;
             const ts = Number(m.ts || Date.now()), isGroupMsg = isGroupOrRoomId(m.to), peerKey = isGroupMsg ? m.to : (normPeer(m.from) === me ? normPeer(m.to) : normPeer(m.from));
-            S.messages.push({ ...m, audioUrl: m.audioUrl || m.audio_url || "", scope: isGroupMsg ? "group" : "personal", threadId: peerKey, ts, reactions: m.reactions || {}, status: m.status || "✓✓" });
+            const aud = resolveMediaUrl(m.audioUrl || m.audio_url || (m.kind === "audio" ? (m.mediaUrl || m.url || "") : ""));
+            S.messages.push({ ...m, audioUrl: aud, mediaUrl: resolveMediaUrl(m.mediaUrl || m.url || ""), scope: isGroupMsg ? "group" : "personal", threadId: peerKey, ts, reactions: m.reactions || {}, status: m.status || "✓✓" });
             S.lastSyncTs = Math.max(S.lastSyncTs, ts); if (peerKey) touchActivity(peerKey, ts);
             if (normPeer(m.from) !== me && peerKey && !(S.tab === "chats" && S.chatView === "thread" && normPeer(S.peerNum) === peerKey)) S.unreadByPeer[peerKey] = Number(S.unreadByPeer[peerKey] || 0) + 1;
             changed = true;
@@ -1108,10 +1126,36 @@
 
       function playTone(freq = 440, dur = 0.28, type = "sine") {
         if (!S.notif.sound) return;
-        try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {}); const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(0.08, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur); o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur); } catch (_) {}
+        try { unlockAudioSystem(); const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(0.08, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur); o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur); } catch (_) {}
       }
       function startRinging(incoming = true) { stopRinging(); const b = () => { if (incoming) { playTone(620, 0.25); setTimeout(() => playTone(820, 0.25), 180); if (S.notif.vibrate && navigator.vibrate) navigator.vibrate([220, 110, 220]); } else playTone(425, 0.65); }; b(); ringInterval = setInterval(b, incoming ? 1700 : 2800); }
       function stopRinging() { if (ringInterval) { clearInterval(ringInterval); ringInterval = null; } clearTimeout(incomingRingTimeout); incomingRingTimeout = null; }
+
+      function syncCallAudioSinks() {
+        const host = document.getElementById("callAudioSinkHost");
+        if (!host) return;
+        const activeIds = new Set(remoteStreams.keys());
+        Array.from(host.querySelectorAll("audio[data-peer]")).forEach(el => {
+          if (!activeIds.has(el.dataset.peer)) { el.srcObject = null; el.remove(); }
+        });
+        remoteStreams.forEach((stream, peerId) => {
+          let el = host.querySelector(`audio[data-peer="${safeCssAttr(peerId)}"]`);
+          if (!el) {
+            el = document.createElement("audio");
+            el.dataset.peer = peerId;
+            el.autoplay = true;
+            el.playsInline = true;
+            host.appendChild(el);
+          }
+          if (el.srcObject !== stream) el.srcObject = stream;
+          el.muted = false;
+          el.volume = S.call.speaker ? 1.0 : 0.45;
+          if (typeof el.setSinkId === "function") {
+            el.setSinkId(S.call.speaker ? "default" : "").catch(() => {});
+          }
+          el.play().catch(() => {});
+        });
+      }
 
       async function ensureLocalMedia(kind, facing = S.call.facing || "user") {
         const videoConstraints = { frameRate: { ideal: 20, max: 24 }, facingMode: facing };
@@ -1131,10 +1175,17 @@
         const stream = await ensureLocalMedia(kind);
         stream.getTracks().forEach(t => conn.addTrack(t, stream));
         conn.onicecandidate = (ev) => { if (ev.candidate) sendCallSignal({ action: "candidate", callId: S.call.callId, scope: isGroup ? "group" : "personal", from: normPeer(S.myNum), to: peerId, candidate: ev.candidate }); };
-        conn.ontrack = (ev) => { remoteStreams.set(peerId, ev.streams?.[0] || new MediaStream([ev.track])); if (!S.call.participants.includes(peerId)) S.call.participants.push(peerId); renderCallOverlay(); };
+        conn.ontrack = (ev) => {
+          const remStream = ev.streams?.[0] || new MediaStream([ev.track]);
+          remoteStreams.set(peerId, remStream);
+          if (!S.call.participants.includes(peerId)) S.call.participants.push(peerId);
+          syncCallAudioSinks();
+          renderCallOverlay();
+        };
         conn.onconnectionstatechange = () => {
           if (conn.connectionState === "connected") {
             setCallDiag("متصل الآن · مشفر E2EE");
+            syncCallAudioSinks();
           } else if (conn.connectionState === "disconnected") {
             setCallDiag("ضعف في الاتصال — جاري إعادة المحاولة...");
             try { conn.restartIce?.(); } catch (_) {}
@@ -1160,6 +1211,7 @@
         incomingRingTimeout = setTimeout(() => { if (!S.incomingOffer) return; S.callLogs.unshift({ id: "cm_" + Date.now(), peer: caller, kind: sig.kind || "audio", scope: sig.scope || "personal", time: nowTime(), missed: true }); save(); rejectIncomingCall(); }, 32000);
       }
       async function acceptIncomingCall(overrideKind = "") {
+        unlockAudioSystem();
         const sig = S.incomingOffer; if (!sig) return; stopRinging(); document.getElementById("incomingRing").classList.remove("active"); S.incomingOffer = null;
         const caller = normPeer(sig.from), isGroup = sig.scope === "group", target = isGroup ? (sig.groupId || sig.to) : caller, kind = overrideKind || sig.callKind || sig.kind || "audio";
         S.call = { active: true, minimized: false, callId: sig.callId || `call_${Date.now()}`, kind, scope: isGroup ? "group" : "personal", target, statusText: "متصل الآن · مشفر", muted: false, speaker: true, sec: 0, facing: "user", participants: [caller] };
@@ -1175,6 +1227,7 @@
           clearInterval(callTick); callTick = setInterval(() => { S.call.sec++; updateCallTimers(); }, 1000);
           setCallDiag("متصل الآن · مشفر E2EE");
         } catch (_) { setCallDiag("وضع معاينة نشط"); clearInterval(callTick); callTick = setInterval(() => { S.call.sec++; updateCallTimers(); }, 1000); }
+        syncCallAudioSinks();
         renderCallOverlay();
       }
       function rejectIncomingCall() {
@@ -1195,18 +1248,21 @@
         document.getElementById("tileSpeaker").classList.toggle("on", !!S.call.speaker);
         document.getElementById("tileVideo").classList.toggle("on", S.call.kind === "video");
         document.getElementById("tileMute").classList.toggle("on", !!S.call.muted);
+        document.getElementById("tileScope").classList.toggle("on", S.call.scope === "group");
         document.getElementById("lblCallScope").textContent = S.call.scope === "group" ? "جماعي" : "مباشر";
         const chips = (S.call.participants || []).map(p => `<span class="pill ok">${esc(contactName(p))}</span>`).join("");
         const host = document.getElementById("callStageHost");
         if (S.call.kind === "video") {
           host.innerHTML = `<div class="video-stage-full"><video id="remVid" class="remote-main" autoplay playsinline></video><video id="locVid" class="local-pip" autoplay playsinline muted></video></div>${chips ? `<div class="group-peers-strip">${chips}</div>` : ""}`;
           const locVid = document.getElementById("locVid"); if (locVid && localStream) locVid.srcObject = localStream;
-          const remVid = document.getElementById("remVid"); const firstRem = remoteStreams.values().next().value; if (remVid && firstRem) remVid.srcObject = firstRem;
+          const remVid = document.getElementById("remVid"); const firstRem = remoteStreams.values().next().value; if (remVid && firstRem) { remVid.srcObject = firstRem; remVid.play().catch(() => {}); }
         } else {
           host.innerHTML = `<div class="call-center"><div class="call-avatar-lg">${esc((contactName(S.call.target)[0]||"س"))}</div><div class="pill ok">${S.call.scope === "group" ? "مكالمة جماعية مشفرة" : "مكالمة مباشرة مشفرة E2EE"}</div><div class="muted ltr">${esc(S.call.target)}</div>${chips ? `<div class="group-peers-strip">${chips}</div>` : ""}</div>`;
         }
+        syncCallAudioSinks();
       }
       async function startCall(kind, target, scope = S.callScope) {
+        unlockAudioSystem();
         if (!S.myNum) { S.tab = "settings"; S.setBranch = "account"; scheduleRender(); return toast("فعّل حسابك أولاً"); }
         const peer = isGroupOrRoomId(target) ? String(target) : normPeer(target || S.callTarget || S.peerNum || SUPPORT_CODE);
         if (isRoomCode(peer) && !isRoomAuthorized(peer)) { requestRoomAccess(peer, "call", () => startCall(kind, peer, "group")); return; }
@@ -1238,6 +1294,7 @@
         stopRinging(); clearInterval(callTick);
         peerConnections.forEach(c => { try { c.close(); } catch (_) {} });
         peerConnections.clear(); remoteStreams.clear(); pendingIce.clear();
+        syncCallAudioSinks();
         localStream?.getTracks().forEach(t => t.stop()); localStream = null;
         const t = S.call.target, sc = S.call.scope, cid = S.call.callId;
         S.call = { active: false, minimized: false, callId: "", kind: "audio", scope: S.callScope, target: "", statusText: "", muted: false, speaker: true, sec: 0, facing: "user", participants: [] };
@@ -1272,6 +1329,7 @@
       async function pollCallSignals() { const me = normPeer(S.myNum); if (!me) return; const res = await apiGet(`/api/calls/signals?sanadId=${encodeURIComponent(me)}`); if (Array.isArray(res?.signals)) for (const sig of res.signals) await handleIncomingSignal(sig); }
 
       async function startRadioLive() {
+        unlockAudioSystem();
         clearTimeout(radioRetryTimer); const a = document.getElementById("radioAudio");
         const stUrl = S.radio.station === "quran" ? `${PRIMARY_API}/api/radio/stream/quran` : `${PRIMARY_API}/api/radio/stream/sanad`;
         const list = Array.from(new Set([stUrl, ...(S.radio.sources || [])])); let idx = 0; S.radio.status = "CONNECTING"; scheduleRender();
@@ -1314,13 +1372,13 @@
               const el = document.getElementById("typingBar"); if (el && S.tab === "chats" && S.chatView === "thread" && normPeer(S.peerNum) === sender) el.textContent = S.typingByPeer[sender] ? `${contactName(sender)} يكتب الآن...` : "";
             } else if (p.type === "read_receipt" && p.id && S.priv.readReceipts) { const m = S.messages.find(x => x.id === p.id); if (m) { m.status = "👁"; save(); scheduleRender(); } }
             else if (p.type === "new_message" && p.message?.id) {
-              const m = { ...p.message, audioUrl: p.message.audioUrl || p.message.audio_url || "", ts: Number(p.message.ts || Date.now()), reactions: p.message.reactions || {} };
+              const m = { ...p.message, audioUrl: resolveMediaUrl(p.message.audioUrl || p.message.audio_url || (p.message.kind === "audio" ? (p.message.mediaUrl || p.message.url || "") : "")), mediaUrl: resolveMediaUrl(p.message.mediaUrl || p.message.url || ""), ts: Number(p.message.ts || Date.now()), reactions: p.message.reactions || {} };
               const me = normPeer(S.myNum), sender = normPeer(m.from), to = normPeer(m.to);
               if (m.scope === "broadcast" || to === "system" || to === "all") return;
               const isGroupMsg = isGroupOrRoomId(to);
               if (!isGroupMsg && me && to && to !== me && sender !== me) return;
               if (!isGroupMsg && getContact(sender)?.blocked) return;
-              const existing = S.messages.find(x => x.id === m.id); if (existing) { existing.status = "✓✓"; save(); scheduleRender(); return; }
+              const existing = S.messages.find(x => x.id === m.id); if (existing) { existing.status = "✓✓"; if (m.audioUrl && !existing.audioUrl) existing.audioUrl = m.audioUrl; save(); scheduleRender(); return; }
               if (m.enc && peerSharedKeys.has(sender)) { const dec = await decryptCipherForPeer(sender, m.enc); if (dec !== null) { m.text = dec; m.encrypted = true; } }
               const peerKey = isGroupMsg ? to : (sender === me ? to : sender), ttl = Number(S.disappearByPeer[peerKey] || 0);
               if (ttl > 0 && !m.expiresAt) m.expiresAt = Date.now() + ttl * 1000;
@@ -1377,8 +1435,7 @@
       function startWaveMeter(stream) {
         stopWaveMeter();
         try {
-          audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-          if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+          unlockAudioSystem();
           const src = audioCtx.createMediaStreamSource(stream); analyser = audioCtx.createAnalyser(); analyser.fftSize = 32; src.connect(analyser);
           const data = new Uint8Array(analyser.frequencyBinCount), bars = Array.from(document.querySelectorAll("#recWave span"));
           const tick = () => { if (!S.recording || S.recPaused) return; analyser.getByteFrequencyData(data); bars.forEach((b, i) => { b.style.height = Math.max(4, Math.min(20, Math.round(((data[i % data.length] || 10) / 255) * 22))) + "px"; }); waveFrame = requestAnimationFrame(tick); };
@@ -1399,6 +1456,7 @@
       function stopVoiceRecorder(mode = "send") { recCancelFlag = mode === "cancel"; recStopToPreview = mode === "preview"; clearInterval(recTimer); stopWaveMeter(); if (rec && rec.state !== "inactive") { try { rec.stop(); } catch (_) {} } else { recStream?.getTracks().forEach(t => t.stop()); recStream = null; S.recording = false; S.recPaused = false; syncComposerActionBtn(); } }
       function togglePauseVoice() { if (!rec || !S.recording) return; if (rec.state === "recording" && rec.pause) { rec.pause(); S.recPaused = true; stopWaveMeter(); } else if (rec.state === "paused" && rec.resume) { rec.resume(); S.recPaused = false; if (recStream) startWaveMeter(recStream); } syncComposerActionBtn(); }
       async function startOrStopVoice() {
+        unlockAudioSystem();
         if (S.recording) { stopVoiceRecorder("send"); return; } clearVoicePreview();
         try {
           recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -1429,12 +1487,26 @@
         const up = await apiPost("/api/uploads", { kind: "audio", name: `voice_${Date.now()}.webm`, dataUrl: url, mimeType: "audio/webm" });
         sendPayload({ kind: "audio", audioUrl: resolveMediaUrl(up?.url || url), audioDur: dur });
       }
-      function toggleVoicePreviewPlay() { if (!S.recPreviewUrl) return; if (previewAudio && S.recPreviewPlaying) { previewAudio.pause(); S.recPreviewPlaying = false; syncComposerActionBtn(); return; } previewAudio = new Audio(S.recPreviewUrl); previewAudio.onended = () => { S.recPreviewPlaying = false; syncComposerActionBtn(); }; previewAudio.play().then(() => { S.recPreviewPlaying = true; syncComposerActionBtn(); }).catch(() => {}); }
+      function toggleVoicePreviewPlay() {
+        unlockAudioSystem();
+        if (!S.recPreviewUrl) return;
+        if (previewAudio && S.recPreviewPlaying) { previewAudio.pause(); S.recPreviewPlaying = false; syncComposerActionBtn(); return; }
+        previewAudio = new Audio(S.recPreviewUrl);
+        previewAudio.onended = () => { S.recPreviewPlaying = false; syncComposerActionBtn(); };
+        previewAudio.onerror = () => { S.recPreviewPlaying = false; syncComposerActionBtn(); toast("تعذر تشغيل المعاينة الصوتية"); };
+        previewAudio.play().then(() => { S.recPreviewPlaying = true; syncComposerActionBtn(); }).catch(() => toast("تعذر تشغيل المعاينة الصوتية"));
+      }
       function toggleVoicePlayback(msgId, url) {
-        const src = resolveMediaUrl(url); if (!src) return toast("المقطع الصوتي غير متوفر");
+        unlockAudioSystem();
+        const msgObj = S.messages.find(x => x.id === msgId);
+        const src = resolveMediaUrl(url || getAudioSrc(msgObj));
+        if (!src) return toast("المقطع الصوتي غير متوفر");
         if (activeAudioPlayer && activeAudioId === msgId) { activeAudioPlayer.pause(); activeAudioPlayer = null; activeAudioId = ""; activeAudioProgress = 0; scheduleRender(); return; }
-        if (activeAudioPlayer) activeAudioPlayer.pause();
-        const a = new Audio(src); activeAudioPlayer = a; activeAudioId = msgId; activeAudioProgress = 0;
+        if (activeAudioPlayer) { try { activeAudioPlayer.pause(); } catch (_) {} }
+        const a = new Audio();
+        a.preload = "auto";
+        a.src = src;
+        activeAudioPlayer = a; activeAudioId = msgId; activeAudioProgress = 0;
         a.ontimeupdate = () => {
           if (!a.duration || !isFinite(a.duration)) return;
           activeAudioProgress = a.currentTime / a.duration;
@@ -1447,7 +1519,8 @@
           }
         };
         a.onended = () => { activeAudioPlayer = null; activeAudioId = ""; activeAudioProgress = 0; scheduleRender(); };
-        a.play().then(() => scheduleRender()).catch(() => toast("تعذر تشغيل المقطع الصوتي"));
+        a.onerror = () => { activeAudioPlayer = null; activeAudioId = ""; activeAudioProgress = 0; scheduleRender(); toast("تعذر تشغيل المقطع الصوتي"); };
+        a.play().then(() => scheduleRender()).catch(() => { activeAudioPlayer = null; activeAudioId = ""; scheduleRender(); toast("تعذر تشغيل المقطع الصوتي"); });
       }
 
       function renderMessageBubble(m) {
@@ -1591,7 +1664,8 @@
           const blockNotice = cMeta?.blocked ? `<div class="auth-banner">🚫 هذا الطرف محظور</div>` : "";
           const chNotice = channelLockedForUser ? `<div class="auth-banner" style="background:rgba(214,174,122,0.12);border-color:var(--border);color:var(--accent);">📢 قناة رسمية — النشر مخصص للمشرفين</div>` : "";
           const list = S.messages.filter(m => messageBelongsToPeer(m, peer, me) && (!tq || String(m.text || m.mediaName || "").toLowerCase().includes(tq)));
-          view.innerHTML = `${authNotice}${blockNotice}${chNotice}<div class="thread-search ${S.threadSearchOpen?"open":""}"><input id="tSearchInp" class="inp" value="${esc(S.threadSearch)}" placeholder="بحث داخل المحادثة..." /></div><div class="chat-box"><span class="date-chip">اليوم · ${grpObj?(grpObj.kind==="channel"?"قناة":"مجموعة"):(roomObj?"غرفة مغلقة":"خاص · E2EE")}</span>${list.map(renderMessageBubble).join("") || `<div class="muted" style="text-align:center;margin:auto;">لا توجد رسائل بعد</div>`}</div><div class="typing-bar" id="typingBar"></div>`;
+          const typingTxt = S.typingByPeer[peer] ? `${contactName(peer)} يكتب الآن...` : "";
+          view.innerHTML = `${authNotice}${blockNotice}${chNotice}<div class="thread-search ${S.threadSearchOpen?"open":""}"><input id="tSearchInp" class="inp" value="${esc(S.threadSearch)}" placeholder="بحث داخل المحادثة..." /></div><div class="chat-box"><span class="date-chip">اليوم · ${grpObj?(grpObj.kind==="channel"?"قناة":"مجموعة"):(roomObj?"غرفة مغلقة":"خاص · E2EE")}</span>${list.map(renderMessageBubble).join("") || `<div class="muted" style="text-align:center;margin:auto;">لا توجد رسائل بعد</div>`}</div><div class="typing-bar" id="typingBar">${esc(typingTxt)}</div>`;
           requestAnimationFrame(() => {
             if (S.focusMsgId) { const targetEl = document.querySelector(`[data-msg-id="${safeCssAttr(S.focusMsgId)}"]`); if (targetEl) { targetEl.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => { S.focusMsgId = ""; }, 2600); return; } }
             if (scrollToBottom) scrollChatBottom();
@@ -1753,8 +1827,22 @@
         else if (act === "end-call") endCall(true);
         else if (act === "minimize-call") { S.call.minimized = true; renderCallOverlay(); }
         else if (act === "restore-call") { S.call.minimized = false; renderCallOverlay(); }
-        else if (act === "toggle-speaker") { S.call.speaker = !S.call.speaker; renderCallOverlay(); }
-        else if (act === "toggle-call-video") { S.call.kind = S.call.kind === "video" ? "audio" : "video"; ensureLocalMedia(S.call.kind).then(() => renderCallOverlay()); }
+        else if (act === "toggle-speaker") { S.call.speaker = !S.call.speaker; syncCallAudioSinks(); renderCallOverlay(); }
+        else if (act === "toggle-call-video") {
+          const nextKind = S.call.kind === "video" ? "audio" : "video";
+          S.call.kind = nextKind;
+          ensureLocalMedia(nextKind).then((stream) => {
+            const vTrack = stream?.getVideoTracks()?.[0] || null;
+            if (nextKind === "video" && vTrack) {
+              peerConnections.forEach(pc => {
+                const sender = pc.getSenders().find(s => s.track?.kind === "video");
+                if (sender) sender.replaceTrack(vTrack).catch(() => {});
+                else pc.addTrack(vTrack, stream);
+              });
+            }
+            renderCallOverlay();
+          }).catch(() => renderCallOverlay());
+        }
         else if (act === "toggle-call-scope") { S.call.scope = S.call.scope === "group" ? "personal" : "group"; renderCallOverlay(); }
         else if (act === "mute-call") { S.call.muted = !S.call.muted; localStream?.getAudioTracks().forEach(track => { track.enabled = !S.call.muted; }); renderCallOverlay(); }
         else if (act === "flip-camera") {
@@ -1764,138 +1852,114 @@
           navigator.mediaDevices.getUserMedia({ video: { facingMode: S.call.facing } }).then(s => {
             const track = s.getVideoTracks()[0];
             if (track && localStream) localStream.addTrack(track);
-            peerConnections.forEach(pc => pc.getSenders().forEach(sender => { if (sender.track?.kind === "video" && track) sender.replaceTrack(track); }));
+            peerConnections.forEach(pc => pc.getSenders().forEach(sender => { if (sender.track?.kind === "video" && track) sender.replaceTrack(track).catch(() => {}); }));
             renderCallOverlay();
           }).catch(() => toast("تعذر تبديل الكاميرا"));
         }
-        else if (act === "force-keyframe") toast("تم طلب تحديث إطار الفيديو");
-        else if (act === "add-contact") { const res = upsertContactSystematic({ name: document.getElementById("cName")?.value, role: document.getElementById("cRole")?.value, code: document.getElementById("cNum")?.value }); if (!res.ok) return toast("أدخل الاسم ورقماً صحيحاً"); scheduleRender(); toast("تم حفظ جهة الاتصال: " + res.name); }
-        else if (act === "toggle-voice") startOrStopVoice();
-        else if (act === "voice-cancel") { stopVoiceRecorder("cancel"); clearVoicePreview(); }
+        else if (act === "force-keyframe") { sendCallSignal({ action: "keyframe", callId: S.call.callId, from: normPeer(S.myNum), to: S.call.target }); toast("تم طلب تحديث الفيديو"); }
+        else if (act === "radio-play") startRadioLive();
+        else if (act === "radio-stop") stopRadioLive();
+        else if (act === "add-contact") { const name = (document.getElementById("cName")?.value||"").trim(), role = (document.getElementById("cRole")?.value||"").trim(), num = (document.getElementById("cNum")?.value||"").trim(); const res = upsertContactSystematic({ code: num, name, role, syncServer: true }); if (!res.ok) return toast(res.error === "name_required" ? "أدخل الاسم الكامل" : "أدخل رقماً صحيحاً"); scheduleRender(); toast("تم حفظ جهة الاتصال: " + res.name); }
+        else if (act === "composer-primary") { const inp = document.getElementById("msgInp"), txt = (inp?.value || "").trim(); if (S.recording) { stopVoiceRecorder("send"); return; } if (txt) { if (inp) { inp.value = ""; autoResizeTextarea(inp); } syncComposerActionBtn(); sendPayload({ text: txt, kind: "text" }); } else startOrStopVoice(); }
+        else if (act === "voice-cancel") stopVoiceRecorder("cancel");
         else if (act === "voice-pause-toggle") togglePauseVoice();
         else if (act === "voice-preview-toggle") toggleVoicePreviewPlay();
         else if (act === "voice-send-now") sendRecordedPreview();
-        else if (act === "composer-primary") { const inp = document.getElementById("msgInp"); const t = (inp?.value||"").trim(); if (t && !S.recording) { inp.value = ""; autoResizeTextarea(inp); syncComposerActionBtn(); sendPayload({ text: t }); } else startOrStopVoice(); }
-        else if (act === "send-loc") { document.getElementById("attachSheet").classList.remove("open"); if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => sendPayload({ text: `📍 https://maps.google.com/?q=${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}` }), () => toast("تعذر تحديد الموقع")); }
-        else if (act === "send-card") { document.getElementById("attachSheet").classList.remove("open"); sendPayload({ text: `👤 بطاقة رقم سند: ${S.myNum || SUPPORT_CODE}` }); }
-        else if (act === "msg-sheet-reply") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m) S.replyTo = { id: m.id, text: m.text || m.mediaName || "رسالة", from: m.from }; closeMsgSheet(); scheduleRender(); }
+        else if (act === "msg-sheet-reply") { const m = S.messages.find(x => x.id === S.selectedMsgId); closeMsgSheet(); if (m) { S.replyTo = m; scheduleRender(); } }
         else if (act === "msg-sheet-forward") { const mid = S.selectedMsgId; closeMsgSheet(); if (mid) openForwardModal(mid); }
-        else if (act === "msg-sheet-edit") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m && normPeer(m.from) === normPeer(S.myNum)) { S.editingId = m.id; const inp = document.getElementById("msgInp"); if (inp) { inp.value = m.text || ""; autoResizeTextarea(inp); inp.focus(); } } closeMsgSheet(); scheduleRender(); }
-        else if (act === "msg-sheet-copy") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m) copyToClipboard(m.text || m.mediaName || ""); closeMsgSheet(); }
-        else if (act === "msg-sheet-pin") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m) { if (S.pinnedMsgIds[m.id]) delete S.pinnedMsgIds[m.id]; else S.pinnedMsgIds[m.id] = true; save(); scheduleRender(); } closeMsgSheet(); }
-        else if (act === "msg-sheet-delete-me") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m) { m.deletedForMe = true; save(); scheduleRender(); } closeMsgSheet(); }
-        else if (act === "msg-sheet-delete-both") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m) { S.messages = S.messages.filter(x => x.id !== m.id); save(); scheduleRender(); sendWs({ type: "delete_message", id: m.id, to: m.to || S.peerNum }); apiPost("/api/messages/delete", { id: m.id }, true); } closeMsgSheet(); }
+        else if (act === "msg-sheet-edit") { const m = S.messages.find(x => x.id === S.selectedMsgId); closeMsgSheet(); if (m && m.kind === "text") { S.editingId = m.id; scheduleRender(); setTimeout(() => { const inp = document.getElementById("msgInp"); if (inp) { inp.value = m.text || ""; autoResizeTextarea(inp); inp.focus(); syncComposerActionBtn(); } }, 20); } else toast("يمكن تعديل الرسائل النصية فقط"); }
+        else if (act === "msg-sheet-copy") { const m = S.messages.find(x => x.id === S.selectedMsgId); closeMsgSheet(); if (m?.text) copyToClipboard(m.text, "تم نسخ الرسالة"); }
+        else if (act === "msg-sheet-pin") { const mid = S.selectedMsgId; closeMsgSheet(); if (mid) { if (S.pinnedMsgIds[mid]) delete S.pinnedMsgIds[mid]; else S.pinnedMsgIds[mid] = true; save(); scheduleRender(); toast("تم تحديث تثبيت الرسالة"); } }
+        else if (act === "msg-sheet-delete-me") { const mid = S.selectedMsgId; closeMsgSheet(); const m = S.messages.find(x => x.id === mid); if (m) { m.deletedForMe = true; save(); scheduleRender(); } }
+        else if (act === "msg-sheet-delete-both") { const mid = S.selectedMsgId; closeMsgSheet(); if (mid) { S.messages = S.messages.filter(x => x.id !== mid); save(); scheduleRender(); sendWs({ type: "delete_message", id: mid, to: S.peerNum }); apiPost("/api/messages/delete", { id: mid, requesterId: normPeer(S.myNum) }, true); } }
         else if (act === "msg-sheet-close") closeMsgSheet();
-        else if (act === "radio-play") { S.radioEnabledInSettings = true; startRadioLive(); }
-        else if (act === "radio-stop") stopRadioLive();
-        else if (act === "issue-card") { const pl = PLANS.find(x => x.id === S.selectedPlanId) || PLANS[0], num = issueUnique88(pl.id), voucher = "SND-" + num + "-" + Math.floor(1000 + Math.random() * 9000); S.lastIssuedCard = { holderName: S.cardForm.fullName || "SANAD", planTitle: pl.title, price: pl.price, voucherCode: voucher, sanadNumber: num, redeemed: false }; save(); scheduleRender(); toast("تم إصدار البطاقة والرقم " + num); }
-        else if (act === "copy-voucher") copyToClipboard(S.lastIssuedCard?.voucherCode || "", "تم نسخ كود البطاقة");
-        else if (act === "redeem-card") { const raw = (S.redeemInput || "").trim().toUpperCase(), match = raw.match(/88\d{6}/), code = match ? match[0] : (S.lastIssuedCard?.sanadNumber || issueUnique88(S.selectedPlanId)); registerOwnedNumber(code, S.selectedPlanId); if (S.lastIssuedCard) S.lastIssuedCard.redeemed = true; save(); scheduleRender(); toast("تم تفعيل الرقم " + code); bootstrapClient(); initWs(); }
-        else if (act === "req-otp") { S.profile.otpSent = String(Math.floor(100000 + Math.random() * 900000)); S.profile.otpInput = S.profile.otpSent; save(); scheduleRender(); toast("تم توليد كود التوثيق وتعبئته تلقائياً"); }
-        else if (act === "copy-otp") copyToClipboard(S.profile.otpSent || "", "تم نسخ كود التوثيق");
-        else if (act === "verify-otp") { if (S.profile.otpInput && S.profile.otpInput === S.profile.otpSent) { S.profile.verified = true; if (!S.myNum) registerOwnedNumber(issueUnique88(S.selectedPlanId), S.selectedPlanId); S.profile.otpSent = ""; save(); scheduleRender(); toast("تم تفعيل الحساب بنجاح"); bootstrapClient(); initWs(); } else toast("أدخل كود OTP الصحيح"); }
-        else if (act === "send-ticket") { const txt = (S.ticketDraft||"").trim(); if (!txt) return; apiPost("/api/support/ticket", { from: normPeer(S.myNum), text: txt }, true); S.ticketDraft = ""; save(); scheduleRender(); toast("تم إرسال البلاغ"); }
+        else if (act === "issue-card") { const pl = PLANS.find(x => x.id === S.selectedPlanId) || PLANS[0], num = issueUnique88(pl.id), code = `SND-88-${Math.floor(100000 + Math.random() * 900000)}`; S.lastIssuedCard = { voucherCode: code, sanadNumber: num, planTitle: pl.title, price: pl.price, holderName: S.cardForm.fullName || "SANAD", issuedAt: new Date().toLocaleDateString("ar") }; registerOwnedNumber(num, pl.id); S.profile.verified = true; save(); scheduleRender(); toast("تم إصدار البطاقة والرقم: " + num); }
+        else if (act === "copy-voucher") copyToClipboard(S.lastIssuedCard?.voucherCode, "تم نسخ الكود");
+        else if (act === "redeem-card") { const raw = (S.redeemInput || "").trim().toUpperCase(); if (!raw.startsWith("SND-")) return toast("أدخل كود بطاقة صالح"); const num = issueUnique88(S.selectedPlanId || "vip10"); registerOwnedNumber(num, S.selectedPlanId || "vip10"); S.profile.verified = true; S.redeemInput = ""; save(); scheduleRender(); toast("تم تفعيل الرقم " + num); }
+        else if (act === "req-otp") { S.profile.otpSent = String(Math.floor(100000 + Math.random() * 900000)); S.profile.otpInput = S.profile.otpSent; save(); scheduleRender(); toast("تم توليد OTP: " + S.profile.otpSent); }
+        else if (act === "copy-otp") copyToClipboard(S.profile.otpSent, "تم نسخ OTP");
+        else if (act === "verify-otp") { if (!S.profile.otpSent || (S.profile.otpInput || "").trim() !== S.profile.otpSent) return toast("رمز OTP غير مطابق"); const num = S.myNum || issueUnique88(S.selectedPlanId || "vip10"); registerOwnedNumber(num, S.selectedPlanId || "vip10"); S.profile.verified = true; save(); initWs(); scheduleRender(); toast("تم تفعيل الحساب: " + num); }
         else if (act === "ai-send") sendAiMessage();
-        else if (act === "ai-speak-out") { if (!("speechSynthesis" in window)) return; const last = [...S.aiMsgs].reverse().find(x=>x.role==="assistant")?.text || ""; if (last) { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(last); u.lang = "ar-SA"; window.speechSynthesis.speak(u); } }
-        else if (act === "ai-voice-in") { const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return toast("الإملاء غير مدعوم"); if (S.aiListening && speechRec) { speechRec.stop(); return; } speechRec = new SR(); speechRec.lang = S.language === "en" ? "en-US" : "ar-SA"; speechRec.onresult = (ev) => { S.aiDraft = ((S.aiDraft||"") + " " + (ev.results[0]?.[0]?.transcript || "")).trim(); scheduleRender(); }; speechRec.onend = () => { S.aiListening = false; scheduleRender(); }; S.aiListening = true; speechRec.start(); scheduleRender(); }
-        else if (act === "gen-test-vn") { const wav = generateTestWavDataUrl(2.2); S.messages.push({ id: "vn_test_" + Date.now(), scope: "personal", threadId: SUPPORT_CODE, from: SUPPORT_CODE, to: normPeer(S.myNum) || SUPPORT_CODE, kind: "audio", text: "", audioUrl: wav, audioDur: "0:02", status: "✓✓", time: nowTime(), ts: Date.now() }); touchActivity(SUPPORT_CODE, Date.now()); save(); openThreadTarget(SUPPORT_CODE); toast("تم توليد رسالة صوتية اختبارية"); }
-        else if (act === "sim-incoming-call") showIncomingRing({ simulated: true, from: SUPPORT_CODE, kind: "audio", scope: "personal", callId: "sim_" + Date.now() });
-        else if (act === "sim-incoming-group") showIncomingRing({ simulated: true, from: SUPPORT_CODE, groupId: "grp-8801", kind: "audio", scope: "group", callId: "simg_" + Date.now() });
-        else if (act === "sim-test-notif") showInAppNotification(SUPPORT_CODE, "هذا إشعار اختباري حي من منظومة SANAD");
-        else if (act === "apply-update") { if (swRegistration?.waiting) swRegistration.waiting.postMessage("SKIP_WAITING"); else location.reload(); }
-        else if (act === "ask-reset") askConfirm("إعادة ضبط المصنع", "سيتم مسح جميع البيانات المحلية.", async () => { clearViewOnceTimers(); try { localStorage.removeItem(STORE_KEY); } catch (_) {} await clearIdbSnapshot(); location.reload(); });
+        else if (act === "ai-voice-in") { const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return toast("الإملاء غير مدعوم"); if (S.aiListening) { speechRec?.stop(); S.aiListening = false; scheduleRender(); return; } speechRec = new SR(); speechRec.lang = S.language === "en" ? "en-US" : "ar-SA"; S.aiListening = true; speechRec.onresult = ev => { S.aiDraft = ev.results[0][0].transcript; S.aiListening = false; scheduleRender(); }; speechRec.onerror = speechRec.onend = () => { S.aiListening = false; scheduleRender(); }; speechRec.start(); scheduleRender(); }
+        else if (act === "ai-speak-out") { const last = [...S.aiMsgs].reverse().find(m => m.role === "assistant"); if (last && "speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(stripHtml(last.text)); u.lang = S.language === "en" ? "en-US" : "ar-SA"; speechSynthesis.speak(u); } }
+        else if (act === "send-ticket") { if (!S.ticketDraft.trim()) return toast("اكتب البلاغ"); sendPayload({ text: "بلاغ دعم: " + S.ticketDraft.trim(), targetPeer: SUPPORT_CODE }); S.ticketDraft = ""; save(); openThreadTarget(SUPPORT_CODE); }
+        else if (act === "gen-test-vn") { const url = generateTestWavDataUrl(2.2); sendPayload({ kind: "audio", audioUrl: url, audioDur: "0:02", text: "" }); toast("تم إرسال رسالة صوتية اختبارية"); }
+        else if (act === "sim-incoming-call") showIncomingRing({ id: "sim_" + Date.now(), from: SUPPORT_CODE, kind: "audio", callKind: "audio", scope: "personal", simulated: true });
+        else if (act === "sim-incoming-group") showIncomingRing({ id: "simg_" + Date.now(), from: SUPPORT_CODE, groupId: "grp-8801", kind: "audio", callKind: "audio", scope: "group", simulated: true });
+        else if (act === "sim-test-notif") showInAppNotification(SUPPORT_CODE, "إشعار اختباري من SANAD");
+        else if (act === "ask-reset") askConfirm("إعادة ضبط المصنع", "سيتم مسح جميع البيانات المحلية والعودة للإعدادات الافتراضية.", async () => { localStorage.removeItem(STORE_KEY); LEGACY_KEYS.forEach(k => localStorage.removeItem(k)); await clearIdbSnapshot(); location.reload(); });
         else if (act === "confirm-cancel") closeConfirm(false);
         else if (act === "confirm-ok") closeConfirm(true);
+        else if (act === "apply-update") { if (swRegistration?.waiting) swRegistration.waiting.postMessage({ type: "SKIP_WAITING" }); else location.reload(); }
       });
 
       document.addEventListener("input", (e) => {
+        const b = e.target.dataset.bind;
+        if (b === "search") { S.search = e.target.value; scheduleRender(); return; }
+        if (b === "aiDraft") { S.aiDraft = e.target.value; autoResizeTextarea(e.target); return; }
+        if (b === "cardForm.fullName") S.cardForm.fullName = e.target.value;
+        else if (b === "cardForm.country") S.cardForm.country = e.target.value;
+        else if (b === "cardForm.contact") S.cardForm.contact = e.target.value;
+        else if (b === "redeemInput") S.redeemInput = e.target.value;
+        else if (b === "ticketDraft") S.ticketDraft = e.target.value;
+        else if (b === "profile.fullName") S.profile.fullName = e.target.value;
+        else if (b === "profile.country") S.profile.country = e.target.value;
+        else if (b === "profile.email") S.profile.email = e.target.value;
+        else if (b === "profile.phone") S.profile.phone = e.target.value;
+        else if (b === "profile.socialHandle") S.profile.socialHandle = e.target.value;
+        else if (b === "profile.otpInput") S.profile.otpInput = e.target.value;
+        if (e.target.id === "dialFreeInp") { S.dial = cleanDialInput(e.target.value).slice(0, 16); return; }
         if (e.target.id === "tSearchInp") { S.threadSearch = e.target.value; scheduleRender(); return; }
-        if (e.target.id === "dialFreeInp") { S.dial = cleanDialInput(e.target.value).slice(0, 16); const dig = document.getElementById("dialPopDigits"); if (dig) dig.textContent = S.dial || "88"; return; }
         if (e.target.id === "msgInp") {
           autoResizeTextarea(e.target); syncComposerActionBtn();
-          if (S.tab === "chats" && S.chatView === "thread" && S.priv.typingIndicator && S.myNum) {
-            clearTimeout(typingTimer); sendWs({ type: "typing", from: normPeer(S.myNum), to: normPeer(S.peerNum), active: true });
-            typingTimer = setTimeout(() => sendWs({ type: "typing", from: normPeer(S.myNum), to: normPeer(S.peerNum), active: false }), 1800);
-          }
-          return;
+          if (S.priv.typingIndicator && !isGroupOrRoomId(S.peerNum)) { sendWs({ type: "typing", from: normPeer(S.myNum), to: normPeer(S.peerNum), active: true }); clearTimeout(typingTimer); typingTimer = setTimeout(() => sendWs({ type: "typing", from: normPeer(S.myNum), to: normPeer(S.peerNum), active: false }), 1400); }
         }
-        const b = e.target.dataset.bind; if (!b) return;
-        if (b === "fontSize") { S.fontSize = Number(e.target.value) || 16; document.documentElement.style.setProperty("--fs", S.fontSize + "px"); save(); }
-        else if (b === "search") { S.search = e.target.value; scheduleRender(); }
-        else if (b === "aiDraft") { S.aiDraft = e.target.value; save(); }
-        else if (b === "redeemInput") { S.redeemInput = e.target.value; save(); }
-        else if (b === "ticketDraft") { S.ticketDraft = e.target.value; save(); }
-        else if (b.startsWith("profile.")) { S.profile[b.split(".")[1]] = e.target.value; save(); }
-        else if (b.startsWith("cardForm.")) { S.cardForm[b.split(".")[1]] = e.target.value; save(); }
       });
-
       document.addEventListener("change", (e) => {
-        if (e.target.dataset.bind === "language") { S.language = e.target.value; applyLang(); save(); scheduleRender(); return; }
-        if (e.target.dataset.bind === "networkProfile") { S.networkProfile = e.target.value; localStorage.setItem("sanad_net", S.networkProfile); save(); renderHdr(); bootstrapClient(); initWs(); toast("تم تحديث وضع الشبكة"); return; }
-        if (e.target.dataset.ttlPeer) { S.disappearByPeer[e.target.dataset.ttlPeer] = Number(e.target.value) || 0; save(); return; }
+        const b = e.target.dataset.bind;
+        if (b === "language") { S.language = e.target.value; applyLang(); save(); scheduleRender(); }
+        else if (b === "networkProfile") { S.networkProfile = e.target.value; localStorage.setItem("sanad_net", S.networkProfile); save(); renderHdr(); sendWs({ type: "register_sanad", sanadId: normPeer(S.myNum), presence: S.presenceMode, networkProfile: S.networkProfile }); toast("تم تحديث وضع الشبكة: " + S.networkProfile.toUpperCase()); }
+        else if (b === "fontSize") { S.fontSize = Number(e.target.value) || 16; document.documentElement.style.setProperty("--fs", S.fontSize + "px"); save(); }
         if (e.target.id === "stationSel") { S.radio.station = e.target.value; save(); if (S.radio.playing) startRadioLive(); }
+        const ttlPeer = e.target.dataset.ttlPeer; if (ttlPeer) { S.disappearByPeer[ttlPeer] = Number(e.target.value) || 0; save(); toast("تم تحديث مؤقت الرسائل"); }
       });
-
       document.getElementById("msgInp").addEventListener("keydown", (e) => {
-        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); const t = e.target.value.trim(); if (t) { e.target.value = ""; autoResizeTextarea(e.target); syncComposerActionBtn(); sendPayload({ text: t }); } }
+        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); const v = e.target.value.trim(); if (v) { e.target.value = ""; autoResizeTextarea(e.target); syncComposerActionBtn(); sendPayload({ text: v, kind: "text" }); } }
       });
-
-      document.getElementById("fileInp").addEventListener("change", (e) => {
-        const f = e.target.files?.[0]; if (!f) return;
-        if (f.size > MAX_UPLOAD_BYTES) return toast("الحد الأقصى 50MB");
-        const isAud = String(f.type || "").startsWith("audio/");
-        const fr = new FileReader();
-        fr.onload = async () => {
-          const dataUrl = String(fr.result || "");
-          const up = await apiPost("/api/uploads", { kind: isAud ? "audio" : "file", name: f.name, dataUrl, mimeType: f.type });
-          if (isAud) {
-            if (!up?.url && dataUrl.length > 350000) {
-              return toast("تعذر رفع المقطع الصوتي إلى الخادم (الحجم كبير للتخزين المحلي)");
-            }
-            sendPayload({ kind: "audio", audioUrl: resolveMediaUrl(up?.url || dataUrl), audioDur: "ملف صوتي", mediaName: f.name, mediaType: f.type });
-          } else {
-            if (!up?.url && dataUrl.length > 350000) {
-              return toast("تعذر رفع الملف إلى الخادم (الحجم كبير للتخزين المحلي)");
-            }
-            sendPayload({ kind: "file", mediaName: f.name, mediaUrl: resolveMediaUrl(up?.url || dataUrl), mediaType: f.type });
-          }
-        };
-        fr.readAsDataURL(f);
+      document.getElementById("fileInp").addEventListener("change", async (e) => {
+        const f = e.target.files?.[0]; if (!f) return; if (f.size > MAX_UPLOAD_BYTES) return toast("حجم الملف أكبر من 50MB");
+        const fr = new FileReader(); fr.onload = async () => { const dataUrl = String(fr.result || ""); const up = await apiPost("/api/uploads", { kind: "file", name: f.name, dataUrl, mimeType: f.type }); sendPayload({ kind: f.type.startsWith("audio/") ? "audio" : "file", audioUrl: f.type.startsWith("audio/") ? resolveMediaUrl(up?.url || dataUrl) : "", mediaName: f.name, mediaUrl: resolveMediaUrl(up?.url || dataUrl), mediaType: f.type }); }; fr.readAsDataURL(f);
       });
-
-      document.getElementById("folderInp").addEventListener("change", (e) => {
-        const files = Array.from(e.target.files || []).slice(0, 60); if (!files.length) return;
-        sendPayload({ kind: "folder", mediaName: (files[0].webkitRelativePath || "folder").split("/")[0], folderEntries: files.map(f => ({ name: f.name, size: f.size })) });
-      });
-
-      document.getElementById("jsonImportInp").addEventListener("change", (e) => {
-        const f = e.target.files?.[0]; if (!f) return;
-        const fr = new FileReader();
-        fr.onload = () => applyImportedJson(String(fr.result || ""), pendingImportMode);
-        fr.readAsText(f, "utf-8");
-      });
-
+      document.getElementById("folderInp").addEventListener("change", (e) => { const files = Array.from(e.target.files || []); if (!files.length) return; sendPayload({ kind: "folder", mediaName: `مجلد (${files.length} ملفات)`, folderEntries: files.slice(0, 200).map(f => ({ path: f.webkitRelativePath || f.name, size: f.size })) }); });
+      document.getElementById("jsonImportInp").addEventListener("change", (e) => { const f = e.target.files?.[0]; if (!f) return; const fr = new FileReader(); fr.onload = () => applyImportedJson(String(fr.result || ""), pendingImportMode); fr.readAsText(f, "utf-8"); });
       document.addEventListener("visibilitychange", () => {
-        const hidden = document.visibilityState === "hidden";
-        document.body.classList.toggle("privacy-blur", hidden && !!S.priv.blurLeave);
-        if (hidden && S.priv.autoLockLeave) S.unlockedPeers = {};
+        if (document.hidden) {
+          if (S.priv.blurLeave) document.body.classList.add("privacy-blur");
+          if (S.priv.autoLockLeave && S.pinCode) { S.unlockedPeers = {}; document.getElementById("lockScreen").classList.add("active"); }
+        } else { document.body.classList.remove("privacy-blur"); if (S.myNum) { syncFromServer(); pollCallSignals(); } }
       });
-      window.addEventListener("beforeunload", () => { clearViewOnceTimers(); stopWaveMeter(); });
-      window.addEventListener("online", () => { flushPendingQueue(); syncFromServer(); pollCallSignals(); });
+      window.addEventListener("online", () => { flushPendingQueue(); syncFromServer(); initWs(); });
+      window.addEventListener("beforeunload", () => { clearViewOnceTimers(); save(); });
 
-      if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-        navigator.serviceWorker.register("/sw.js").then(reg => {
-          swRegistration = reg;
-          if (reg.waiting) document.getElementById("updateBanner").classList.add("show");
-          reg.addEventListener("updatefound", () => {
-            const nw = reg.installing;
-            if (nw) nw.addEventListener("statechange", () => { if (nw.state === "installed" && navigator.serviceWorker.controller) document.getElementById("updateBanner").classList.add("show"); });
+      async function initServiceWorker() {
+        if (!("serviceWorker" in navigator)) return;
+        try {
+          swRegistration = await navigator.serviceWorker.register("/sw.js?v=20261221", { scope: "/" });
+          navigator.serviceWorker.addEventListener("message", (ev) => {
+            if (ev.data?.type === "OPEN_THREAD" && ev.data.peer) { window.focus(); openThreadTarget(ev.data.peer, ev.data.msgId || ""); }
           });
-        }).catch(() => {});
-        navigator.serviceWorker.addEventListener("controllerchange", () => location.reload());
+          if (swRegistration.waiting) document.getElementById("updateBanner").classList.add("show");
+          swRegistration.addEventListener("updatefound", () => {
+            const nw = swRegistration.installing; if (!nw) return;
+            nw.addEventListener("statechange", () => { if (nw.state === "installed" && navigator.serviceWorker.controller) document.getElementById("updateBanner").classList.add("show"); });
+          });
+        } catch (_) {}
       }
 
-      load().then(async () => { scheduleRender(); await bootstrapClient(); initWs(); });
+      (async () => {
+        await load(); render(true); await initServiceWorker(); await bootstrapClient();
+        if (S.myNum) { initWs(); syncFromServer(); pollCallSignals(); }
+      })();
     })();
   </script>
 </body>

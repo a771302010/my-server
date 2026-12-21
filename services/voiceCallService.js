@@ -3,14 +3,28 @@
 const crypto = require('crypto');
 
 const MAX_CALL_HISTORY = 300;
-const ALLOWED_STATUSES = Object.freeze(['ringing', 'active', 'ended', 'missed', 'rejected']);
-const ALLOWED_CALL_TYPES = Object.freeze(['voice', 'video']);
-const TERMINAL_STATUSES = new Set(['ended', 'missed', 'rejected']);
+const STALE_ACTIVE_CALL_MS = 15 * 60 * 1000;
+const ALLOWED_STATUSES = Object.freeze([
+  'ringing',
+  'ringing_confirmed',
+  'active',
+  'connected',
+  'answered',
+  'ended',
+  'missed',
+  'rejected',
+  'busy',
+  'failed'
+]);
+const ALLOWED_CALL_TYPES = Object.freeze(['voice', 'video', 'conference']);
+const TERMINAL_STATUSES = new Set(['ended', 'missed', 'rejected', 'busy', 'failed']);
+const ACTIVE_STATUSES = new Set(['active', 'connected', 'answered']);
+const ROOM_OR_GROUP_REGEX = /^(grp-|chn-|ROOM-)[A-Za-z0-9_-]{1,28}$/;
 
 function toAsciiDigits(value) {
   return String(value === undefined || value === null ? '' : value)
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+    .replace(/[٠-٩]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1776));
 }
 
 function normalizeCard(rawCard) {
@@ -22,6 +36,10 @@ function isValidSanadCard(cardNumber) {
   return /^88\d{6}$/.test(normalizeCard(cardNumber));
 }
 
+function isValidRoomOrGroup(target) {
+  return ROOM_OR_GROUP_REGEX.test(String(target || '').trim());
+}
+
 function normalizeCallId(rawId) {
   return String(rawId || '').trim().toUpperCase().slice(0, 40);
 }
@@ -29,7 +47,15 @@ function normalizeCallId(rawId) {
 function normalizeCallType(rawType) {
   const clean = String(rawType || 'voice').trim().toLowerCase();
   if (clean === 'audio') return 'voice';
+  if (clean === 'group') return 'conference';
   return ALLOWED_CALL_TYPES.includes(clean) ? clean : 'voice';
+}
+
+function normalizeStatusValue(rawStatus) {
+  const s = String(rawStatus || '').trim().toLowerCase();
+  if (s === 'accept' || s === 'accepted') return 'connected';
+  if (s === 'hangup' || s === 'cancel' || s === 'cancelled') return 'ended';
+  return s;
 }
 
 function formatDuration(seconds) {
@@ -54,19 +80,27 @@ function findVoiceCall(stateObj, callId) {
   return calls.find((c) => c && normalizeCallId(c.id) === targetId) || null;
 }
 
+function isCallStale(call, nowMs = Date.now()) {
+  if (!call) return true;
+  const updatedMs = Date.parse(call.updatedAt || call.startedAt || '');
+  if (!Number.isFinite(updatedMs)) return false;
+  return nowMs - updatedMs > STALE_ACTIVE_CALL_MS;
+}
+
 function findActiveCallBetween(stateObj, callerCard, calleeCard) {
   const calls = ensureCallsStore(stateObj);
   const caller = normalizeCard(callerCard);
   const callee = normalizeCard(calleeCard);
   if (!caller || !callee) return null;
+  const nowMs = Date.now();
+
   return (
-    calls.find(
-      (c) =>
-        c &&
-        !TERMINAL_STATUSES.has(c.status) &&
-        normalizeCard(c.callerCard) === caller &&
-        normalizeCard(c.calleeCard) === callee
-    ) || null
+    calls.find((c) => {
+      if (!c || TERMINAL_STATUSES.has(c.status) || isCallStale(c, nowMs)) return false;
+      const a = normalizeCard(c.callerCard);
+      const b = normalizeCard(c.calleeCard);
+      return (a === caller && b === callee) || (a === callee && b === caller);
+    }) || null
   );
 }
 
@@ -97,21 +131,25 @@ function startVoiceCall(
       message: 'رقم بطاقة المتصل يجب أن يكون من 8 أرقام ويبدأ بـ 88.'
     };
   }
-  if (!cleanCallee && !cleanTarget) {
+
+  const validCalleeCard = isValidSanadCard(cleanCallee) ? cleanCallee : '';
+  const validRoomTarget = isValidRoomOrGroup(cleanTarget) ? cleanTarget : '';
+
+  if (!validCalleeCard && !validRoomTarget && !cleanTarget) {
     return {
       ok: false,
       code: 'CALLEE_REQUIRED',
       message: 'رقم البطاقة المطلوب أو وجهة الاتصال مطلوبة.'
     };
   }
-  if (cleanCallee && !isValidSanadCard(cleanCallee) && !cleanTarget) {
+  if (cleanCallee && !validCalleeCard && !validRoomTarget && !cleanTarget) {
     return {
       ok: false,
       code: 'INVALID_CALLEE_CARD',
       message: 'رقم البطاقة المطلوب يجب أن يكون من 8 أرقام ويبدأ بـ 88.'
     };
   }
-  if (cleanCallee && cleanCallee === cleanCaller) {
+  if (validCalleeCard && validCalleeCard === cleanCaller) {
     return {
       ok: false,
       code: 'SELF_CALL_NOT_ALLOWED',
@@ -120,7 +158,6 @@ function startVoiceCall(
   }
 
   const calls = ensureCallsStore(stateObj);
-  const validCalleeCard = isValidSanadCard(cleanCallee) ? cleanCallee : '';
 
   if (reuseActive && validCalleeCard) {
     const existing = findActiveCallBetween(stateObj, cleanCaller, validCalleeCard);
@@ -164,7 +201,7 @@ function startVoiceCall(
 
 function updateVoiceCallStatus(stateObj, { callId = '', status = '', durationSec = 0, actorCard = '' } = {}) {
   const targetId = normalizeCallId(callId);
-  const nextStatus = String(status || '').trim().toLowerCase();
+  const nextStatus = normalizeStatusValue(status);
 
   if (!targetId) {
     return { ok: false, code: 'CALL_ID_REQUIRED', message: 'معرف المكالمة مطلوب.' };
@@ -196,7 +233,7 @@ function updateVoiceCallStatus(stateObj, { callId = '', status = '', durationSec
   call.status = nextStatus;
   call.updatedAt = nowIso;
 
-  if (nextStatus === 'active' && !call.answeredAt) {
+  if (ACTIVE_STATUSES.has(nextStatus) && !call.answeredAt) {
     call.answeredAt = nowIso;
   }
 
@@ -240,6 +277,7 @@ module.exports = {
   ALLOWED_STATUSES,
   ALLOWED_CALL_TYPES,
   isValidSanadCard,
+  isValidRoomOrGroup,
   formatDuration,
   ensureCallsStore,
   findVoiceCall,

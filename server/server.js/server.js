@@ -41,7 +41,7 @@ const ADMIN_ACCESS_KEY = String(
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
 const STRICT_VERIFICATION = String(process.env.SANAD_STRICT_VERIFICATION || "true").toLowerCase() !== "false";
 const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
-const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.12.0-sanad");
+const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.13.0-sanad");
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -279,8 +279,10 @@ function buildIceServersConfig(networkProfile = "auto") {
   const turnUsername = String(process.env.SANAD_TURN_USERNAME || process.env.TURN_USERNAME || "").trim();
   const turnCredential = String(process.env.SANAD_TURN_CREDENTIAL || process.env.TURN_CREDENTIAL || "").trim();
 
+  let hasTurnScheme = false;
   if (turnUrlsRaw) {
     const urls = turnUrlsRaw.split(",").map((u) => u.trim()).filter(Boolean);
+    hasTurnScheme = urls.some((u) => /^turns?:/i.test(u));
     if (urls.length) {
       const entry = { urls };
       if (turnUsername) entry.username = turnUsername;
@@ -289,12 +291,14 @@ function buildIceServersConfig(networkProfile = "auto") {
     }
   }
 
+  const turnConfigured = Boolean(hasTurnScheme && turnUsername && turnCredential);
   const net = normalizeNetworkProfile(networkProfile);
   return {
     iceServers: servers,
-    turnConfigured: Boolean(turnUrlsRaw),
-    videoRelayRecommended: !turnUrlsRaw,
-    iceTransportPolicy: net === "satellite" && turnUrlsRaw ? "relay" : "all",
+    turnConfigured,
+    turnUrlsPresent: Boolean(turnUrlsRaw),
+    videoRelayRecommended: !turnConfigured,
+    iceTransportPolicy: net === "satellite" && turnConfigured ? "relay" : "all",
     androidSafeVideo: {
       preferVp8OrH264: true,
       disableHardwareFreezeRetryMs: 2500,
@@ -874,6 +878,7 @@ function streamAudioFileWithRange(fullPath, req, res) {
 
   res.setHeader("Accept-Ranges", "bytes");
   res.setHeader("Content-Type", contentType);
+  res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
   res.setHeader("Cache-Control", "public, max-age=86400");
 
   if (req.method === "HEAD") {
@@ -883,7 +888,9 @@ function streamAudioFileWithRange(fullPath, req, res) {
 
   if (!range) {
     res.setHeader("Content-Length", total);
-    return fs.createReadStream(resolvedPath).pipe(res);
+    const stream = fs.createReadStream(resolvedPath);
+    stream.on("error", () => { if (!res.headersSent) res.status(500).end(); });
+    return stream.pipe(res);
   }
 
   const parts = String(range).replace(/bytes=/i, "").split("-");
@@ -896,7 +903,9 @@ function streamAudioFileWithRange(fullPath, req, res) {
   res.status(206);
   res.setHeader("Content-Range", `bytes ${start}-${end}/${total}`);
   res.setHeader("Content-Length", end - start + 1);
-  fs.createReadStream(resolvedPath, { start, end }).pipe(res);
+  const stream = fs.createReadStream(resolvedPath, { start, end });
+  stream.on("error", () => { if (!res.headersSent) res.status(500).end(); });
+  stream.pipe(res);
 }
 
 const recentSpamTracker = new Map();
@@ -1823,6 +1832,7 @@ app.get("/api/rtc/config", (req, res) => {
     ok: true,
     iceServers: rtc.iceServers,
     turnConfigured: rtc.turnConfigured,
+    turnUrlsPresent: rtc.turnUrlsPresent,
     videoRelayRecommended: rtc.videoRelayRecommended,
     iceTransportPolicy: rtc.iceTransportPolicy,
     androidSafeVideo: rtc.androidSafeVideo,
@@ -2119,7 +2129,7 @@ async function handleUploadRequest(req, res, forcedKind = "") {
     if (kind === "audio") {
       const ext = Object.keys(AUDIO_EXT_MIME).includes(path.extname(originalName).toLowerCase())
         ? path.extname(originalName).toLowerCase()
-        : ".webm";
+        : (explicitMime.includes("mp4") || explicitMime.includes("m4a") ? ".m4a" : ".webm");
       const fileName = `vn_${Date.now()}_${crypto.randomBytes(4).toString("hex")}${ext}`;
       const destPath = path.resolve(AUDIO_UPLOAD_DIR, fileName);
       if (!destPath.startsWith(path.resolve(AUDIO_UPLOAD_DIR) + path.sep)) return res.status(400).json({ ok: false, error: "invalid_path" });
@@ -2453,7 +2463,6 @@ function handleRadioStream(stationKey, req, res) {
     const filePath = tracks[cursor % tracks.length];
     cursor = (cursor + 1) % tracks.length;
     store.radioState.sanadCursor = cursor;
-    persistStore();
 
     const rs = fs.createReadStream(filePath, { highWaterMark: Math.max(16 * 1024, net.chunkSizeKb * 1024) });
     cleanupRef.active = rs;

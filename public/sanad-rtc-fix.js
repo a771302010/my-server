@@ -18,7 +18,9 @@
     inflightMsgIds: new Set(),
     sentMsgIds: new Set(),
     remoteAudioTracks: new Map(), // callId/pc -> MediaStream
-    remoteVideoTracks: new Map()
+    remoteVideoTracks: new Map(),
+    lastSignalPayload: null,
+    lastWs: null
   };
 
   function logEvent(type, detail = {}) {
@@ -201,23 +203,28 @@
   window.addEventListener("pageshow", unlockAndroidViewport);
 
   // 4) جلب ICE/TURN وتغليف RTCPeerConnection مع فصل الصوت عن الفيديو وإعادة الاتصال
-  async function loadRtcConfig() {
-    try {
-      const res = await fetchApi("/api/rtc/config", { cache: "no-store" });
-      const data = await res.json();
-      if (Array.isArray(data?.iceServers) && data.iceServers.length) {
-        diag.iceServersLoaded = data.iceServers;
-        diag.turnConfigured = Boolean(data.turnConfigured);
-        window.__SANAD_ICE_SERVERS__ = data.iceServers;
-        logEvent("rtc_config_loaded", {
-          count: data.iceServers.length,
-          turnConfigured: diag.turnConfigured
-        });
+  async function loadRtcConfig(retries = 2) {
+    for (let i = 0; i <= retries; i++) {
+      try {
+        const res = await fetchApi("/api/rtc/config", { cache: "no-store" });
+        const data = await res.json();
+        if (Array.isArray(data?.iceServers) && data.iceServers.length) {
+          diag.iceServersLoaded = data.iceServers;
+          diag.turnConfigured = Boolean(data.turnConfigured);
+          window.__SANAD_ICE_SERVERS__ = data.iceServers;
+          logEvent("rtc_config_loaded", {
+            count: data.iceServers.length,
+            turnConfigured: diag.turnConfigured
+          });
+          return data;
+        }
+      } catch (err) {
+        diag.lastError = err?.message || String(err);
+        logEvent("rtc_config_error", { attempt: i + 1, error: diag.lastError });
+        if (i < retries) await new Promise((r) => setTimeout(r, 700 * (i + 1)));
       }
-    } catch (err) {
-      diag.lastError = err?.message || String(err);
-      logEvent("rtc_config_error", { error: diag.lastError });
     }
+    return null;
   }
 
   function ensureRemoteAudioElement(stream) {
@@ -235,6 +242,16 @@
     audioEl.play?.().catch(() => {});
   }
 
+  function attachLocalVideoStream(stream) {
+    const localVideo = document.querySelector("#localVideo, [data-role='local-video'], video.local");
+    if (!localVideo || !stream) return;
+    localVideo.playsInline = true;
+    localVideo.setAttribute("playsinline", "");
+    localVideo.muted = true;
+    if (localVideo.srcObject !== stream) localVideo.srcObject = stream;
+    localVideo.play?.().catch(() => {});
+  }
+
   function attachRemoteVideoStream(stream) {
     const remoteVideo = document.querySelector("#remoteVideo, [data-role='remote-video'], video.remote");
     if (!remoteVideo || !stream) return;
@@ -243,6 +260,29 @@
     remoteVideo.muted = true; // الصوت يُشغّل عبر #remoteAudio لتفادي الصدى وحجب التشغيل التلقائي
     if (remoteVideo.srcObject !== stream) remoteVideo.srcObject = stream;
     remoteVideo.play?.().catch(() => {});
+  }
+
+  async function acquireMediaSafe(wantVideo = false) {
+    const mediaDevices = navigator.mediaDevices;
+    if (!mediaDevices?.getUserMedia) return null;
+    try {
+      const stream = await mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: wantVideo ? { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } } : false
+      });
+      if (wantVideo) attachLocalVideoStream(stream);
+      return stream;
+    } catch (err) {
+      if (wantVideo) {
+        try {
+          const audioOnly = await mediaDevices.getUserMedia({ audio: true, video: false });
+          logEvent("media_fallback_audio_only", { error: err?.name || "video_denied" });
+          return audioOnly;
+        } catch (_) {}
+      }
+      logEvent("media_acquire_error", { error: err?.name || err?.message || "media_error" });
+      return null;
+    }
   }
 
   const NativePC = window.RTCPeerConnection;
@@ -273,6 +313,8 @@
 
       const cleanup = () => {
         diag.pcs.delete(pc);
+        diag.remoteAudioTracks.delete(pc);
+        diag.remoteVideoTracks.delete(pc);
         logEvent("pc_closed", { remaining: diag.pcs.size });
       };
 
@@ -292,6 +334,8 @@
         logEvent("ice_state", { state: pc.iceConnectionState });
         if (pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") {
           updateCallBanner("متصل — الصوت والفيديو نشطان", "ok");
+        } else if (pc.iceConnectionState === "failed") {
+          updateCallBanner("جاري إعادة محاولة الاتصال...", "warn");
         }
       });
 
@@ -308,6 +352,7 @@
           if (!ev.streams?.[0] && !audioStream.getTracks().includes(track)) {
             audioStream.addTrack(track);
           }
+          diag.remoteAudioTracks.set(pc, stream);
           ensureRemoteAudioElement(stream);
         }
 
@@ -316,6 +361,7 @@
           if (!ev.streams?.[0] && !videoStream.getTracks().includes(track)) {
             videoStream.addTrack(track);
           }
+          diag.remoteVideoTracks.set(pc, stream);
           attachRemoteVideoStream(stream);
         }
       });
@@ -389,31 +435,51 @@
     }
   }
 
-  async function sendSignalSafe(ws, signal) {
+  async function sendSignalSafe(ws, signal, retries = 1) {
     const payload = {
       ...signal,
       action: signal.action === "ice" ? "candidate" : signal.action,
       candidate: signal.candidate || signal.ice
     };
+    diag.lastSignalPayload = payload;
     if (ws && ws.readyState === WebSocket.OPEN) {
+      diag.lastWs = ws;
       try {
         ws.send(JSON.stringify({ type: "call_signal", signal: payload }));
         return { ok: true, transport: "ws" };
       } catch (_) {}
     }
-    try {
-      const res = await fetchApi("/api/calls/signal", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json().catch(() => ({}));
-      return { ok: true, transport: "http", queued: Boolean(data?.queued) };
-    } catch (err) {
-      diag.lastError = err?.message || String(err);
-      updateCallBanner("تعذر الوصول لخادم المكالمات — إعادة المحاولة", "error");
-      return { ok: false, error: diag.lastError };
+
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        const res = await fetchApi("/api/calls/signal", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        return { ok: true, transport: "http", queued: Boolean(data?.queued) };
+      } catch (err) {
+        diag.lastError = err?.message || String(err);
+        if (attempt < retries) await new Promise((r) => setTimeout(r, 600));
+      }
     }
+
+    updateCallBanner("جاري إعادة المحاولة مع خادم المكالمات...", "warn");
+    return { ok: false, error: diag.lastError };
+  }
+
+  async function retryCallConnection() {
+    await loadRtcConfig(2);
+    for (const pc of diag.pcs) {
+      try {
+        if (typeof pc.restartIce === "function") pc.restartIce();
+      } catch (_) {}
+    }
+    if (diag.lastSignalPayload) {
+      return sendSignalSafe(diag.lastWs, diag.lastSignalPayload, 1);
+    }
+    return { ok: false };
   }
 
   async function pollPendingCallSignals(sanadId = getActiveSanadId()) {
@@ -452,7 +518,10 @@
     handleIncomingSignal,
     sendSignalSafe,
     pollPendingCallSignals,
+    acquireMediaSafe,
+    attachLocalVideoStream,
     attachRemoteVideoStream,
+    retryCallConnection,
     report() {
       return {
         hasTurn:
@@ -463,6 +532,8 @@
         iceServersCount: diag.iceServersLoaded.length,
         lastError: diag.lastError,
         activePeerConnections: diag.pcs.size,
+        remoteAudioStreams: diag.remoteAudioTracks.size,
+        remoteVideoStreams: diag.remoteVideoTracks.size,
         recentEvents: diag.events.slice(-30)
       };
     }

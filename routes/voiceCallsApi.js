@@ -1,88 +1,126 @@
-'use strict';
+// File: routes/voiceCallsApi.js
+"use strict";
 
-const path = require('path');
-const { state, saveState } = require('../core/store');
-const sessionService = require('../services/sessionService');
+const path = require("path");
 
-const MODULE_VERSION = '19.9.3';
+const MODULE_VERSION = "20.0.0-sanad";
 const DEFAULT_CALLS_LIMIT = 50;
 const MAX_CALLS_LIMIT = 200;
 const CARD_NUMBER_REGEX = /^88\d{6}$/;
+const ROOM_OR_GROUP_REGEX = /^(grp-|chn-|ROOM-)[A-Za-z0-9_-]{1,28}$/;
+const ALLOWED_CALL_STATUSES = new Set([
+  "ringing",
+  "ringing_confirmed",
+  "connected",
+  "answered",
+  "missed",
+  "rejected",
+  "ended",
+  "busy",
+  "failed"
+]);
 
-function toAsciiDigits(value) {
-  return String(value === undefined || value === null ? '' : value)
-    .replace(/[٠-٩]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1632))
-    .replace(/[۰-۹]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1776));
-}
-
-function loadVoiceCallService() {
-  const candidates = [
-    '../services/voiceCallsService',
-    '../services/voiceCallService',
-    path.join(__dirname, '..', 'services', 'voiceCallsService.js'),
-    path.join(__dirname, '..', 'services', 'voiceCallService.js'),
-    '../../services/voiceCallsService',
-    '../../services/voiceCallService',
-    path.join(process.cwd(), 'services', 'voiceCallsService.js'),
-    path.join(process.cwd(), 'services', 'voiceCallService.js')
-  ];
-
+function safeRequire(candidates) {
   for (const modPath of candidates) {
     try {
       const loaded = require(modPath);
-      if (loaded && typeof loaded.startVoiceCall === 'function') {
-        return loaded;
-      }
+      if (loaded) return loaded;
     } catch (err) {
-      if (!err || err.code !== 'MODULE_NOT_FOUND') {
+      if (!err || err.code !== "MODULE_NOT_FOUND") {
         throw err;
       }
     }
   }
+  return null;
+}
 
-  throw new Error('voiceCallsService.js not found');
+const storeMod = safeRequire([
+  "../core/store",
+  path.join(__dirname, "..", "core", "store.js"),
+  path.join(process.cwd(), "core", "store.js")
+]) || { state: { calls: [], sessions: {}, protocolConfig: { callingEnabled: true } }, saveState: null };
+
+const sessionService = safeRequire([
+  "../services/sessionService",
+  path.join(__dirname, "..", "services", "sessionService.js"),
+  path.join(process.cwd(), "services", "sessionService.js")
+]);
+
+function loadVoiceCallService() {
+  const candidates = [
+    "../services/voiceCallsService",
+    "../services/voiceCallService",
+    path.join(__dirname, "..", "services", "voiceCallsService.js"),
+    path.join(__dirname, "..", "services", "voiceCallService.js"),
+    "../../services/voiceCallsService",
+    "../../services/voiceCallService",
+    path.join(process.cwd(), "services", "voiceCallsService.js"),
+    path.join(process.cwd(), "services", "voiceCallService.js")
+  ];
+
+  const loaded = safeRequire(candidates);
+  if (loaded && typeof loaded.startVoiceCall === "function") {
+    return loaded;
+  }
+  return null;
 }
 
 const voiceCallService = loadVoiceCallService();
+const state = storeMod.state || {};
+const saveState = storeMod.saveState;
+
+function toAsciiDigits(value) {
+  return String(value === undefined || value === null ? "" : value)
+    .replace(/[٠-٩]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1776));
+}
 
 function persistStateSafe() {
-  if (typeof saveState !== 'function') return;
+  if (typeof saveState !== "function") return;
   try {
     saveState();
   } catch (_) {}
 }
 
 function pickParam(source, key) {
-  if (!source) return '';
-  if (typeof source.get === 'function') {
-    return String(source.get(key) || '').trim();
+  if (!source) return "";
+  if (typeof source.get === "function") {
+    return String(source.get(key) || "").trim();
   }
-  return String(source[key] || '').trim();
+  return String(source[key] || "").trim();
 }
 
 function extractToken(source, headers) {
-  const direct = pickParam(source, 'token');
+  const direct = pickParam(source, "token");
   if (direct) return direct;
-  const auth = headers && (headers.authorization || headers.Authorization);
-  if (typeof auth === 'string' && auth.toLowerCase().startsWith('bearer ')) {
+  const h = headers || {};
+  const customToken = h["x-sanad-token"] || h["X-Sanad-Token"];
+  if (typeof customToken === "string" && customToken.trim()) {
+    return customToken.trim();
+  }
+  const auth = h.authorization || h.Authorization;
+  if (typeof auth === "string" && auth.toLowerCase().startsWith("bearer ")) {
     return auth.slice(7).trim();
   }
-  return '';
+  return "";
 }
 
 function normalizeCard(card) {
-  return toAsciiDigits(card).replace(/\D/g, '').trim().slice(0, 8);
+  return toAsciiDigits(card).replace(/\D/g, "").trim().slice(0, 8);
 }
 
 function isValidSanadCard(cardNumber) {
   return CARD_NUMBER_REGEX.test(normalizeCard(cardNumber));
 }
 
+function isValidRoomOrGroup(target) {
+  return ROOM_OR_GROUP_REGEX.test(String(target || "").trim());
+}
+
 function resolveActorCard(session, rawCard) {
   const sessionCard = normalizeCard(session && session.cardNumber);
   const requestedCard = normalizeCard(rawCard);
-  if (sessionCard) return sessionCard;
-  return requestedCard;
+  return sessionCard || requestedCard;
 }
 
 function hasCardMismatch(session, rawCard) {
@@ -104,50 +142,74 @@ function parseDurationSec(rawDuration) {
 }
 
 function normalizeCallType(rawType) {
-  const t = String(rawType || 'voice').trim().toLowerCase();
-  if (t === 'audio') return 'voice';
-  if (t === 'video') return 'video';
-  if (t === 'conference' || t === 'group') return 'conference';
-  return 'voice';
+  const t = String(rawType || "voice").trim().toLowerCase();
+  if (t === "audio" || t === "voice") return "voice";
+  if (t === "video") return "video";
+  if (t === "conference" || t === "group") return "conference";
+  return "voice";
+}
+
+function normalizeCallStatus(rawStatus, fallback = "ended") {
+  const s = String(rawStatus || "").trim().toLowerCase();
+  if (s === "accept" || s === "accepted") return "connected";
+  if (s === "hangup" || s === "cancel" || s === "cancelled") return "ended";
+  if (ALLOWED_CALL_STATUSES.has(s)) return s;
+  return fallback;
 }
 
 async function resolveSession({ token, cardNumber, injectedHelper }) {
-  const cleanToken = String(token || '').trim();
+  const cleanToken = String(token || "").trim();
   const cleanCard = normalizeCard(cardNumber);
   if (!cleanToken && !cleanCard) return null;
 
   const lookupObj = { token: cleanToken, cardNumber: cleanCard };
 
-  if (injectedHelper && typeof injectedHelper.resolveSession === 'function') {
-    const fromService = await injectedHelper.resolveSession(sessionService, lookupObj);
-    if (fromService) return fromService;
-
-    if (cleanToken) {
-      const byToken = await injectedHelper.resolveSession(sessionService, cleanToken);
-      if (byToken) return byToken;
-    }
-
-    if (cleanCard) {
-      const byCard = await injectedHelper.resolveSession(sessionService, cleanCard);
-      if (byCard) return byCard;
-    }
-
-    if (state && state.sessions) {
-      const fromState = await injectedHelper.resolveSession(state.sessions, lookupObj);
-      if (fromState) return fromState;
+  if (injectedHelper && typeof injectedHelper.resolveSession === "function") {
+    const attempts = [
+      () => injectedHelper.resolveSession(sessionService, lookupObj),
+      () => (cleanToken ? injectedHelper.resolveSession(sessionService, cleanToken) : null),
+      () => (cleanCard ? injectedHelper.resolveSession(sessionService, cleanCard) : null),
+      () => (state && state.sessions ? injectedHelper.resolveSession(state.sessions, lookupObj) : null)
+    ];
+    for (const run of attempts) {
+      try {
+        const res = await run();
+        if (res) return res;
+      } catch (_) {}
     }
   }
 
-  if (sessionService && typeof sessionService.resolveSession === 'function') {
+  if (sessionService && typeof sessionService.resolveSession === "function") {
     const resolved = await sessionService.resolveSession(lookupObj);
     if (resolved) return resolved;
   }
 
-  if (sessionService && typeof sessionService.findSession === 'function') {
+  if (sessionService && typeof sessionService.findSession === "function") {
     return await sessionService.findSession(lookupObj);
   }
 
   return null;
+}
+
+async function authorizeCallRequest({ source, headers, injectedHelper, unactivatedMessage }) {
+  const token = extractToken(source, headers);
+  const cardNumber = pickParam(source, "cardNumber");
+  const session = await resolveSession({ token, cardNumber, injectedHelper });
+
+  if (!session || !session.activated) {
+    return { ok: false, status: 401, payload: { ok: false, message: unactivatedMessage } };
+  }
+
+  if (hasCardMismatch(session, cardNumber)) {
+    return {
+      ok: false,
+      status: 403,
+      payload: { ok: false, message: "رقم البطاقة لا يطابق الجلسة النشطة." }
+    };
+  }
+
+  const actorCard = resolveActorCard(session, cardNumber);
+  return { ok: true, session, actorCard };
 }
 
 async function handleVoiceCallsApi({
@@ -159,93 +221,92 @@ async function handleVoiceCallsApi({
   sendJson,
   safeSessionHelper: injectedHelper
 }) {
-  if (!pathname || !pathname.startsWith('/api/client/calls')) {
+  if (!pathname || !pathname.startsWith("/api/client/calls")) {
     return false;
   }
 
+  let responded = false;
+  const reply = (status, payload) => {
+    if (responded || typeof sendJson !== "function") return;
+    responded = true;
+    return sendJson(status, payload);
+  };
+
   try {
-    if (pathname === '/api/client/calls' && method === 'GET') {
-      const token = extractToken(query, headers);
-      const cardNumber = pickParam(query, 'cardNumber');
-      const limit = parseLimit(pickParam(query, 'limit'));
-      const session = await resolveSession({ token, cardNumber, injectedHelper });
+    if (!voiceCallService) {
+      return reply(503, { ok: false, code: "VOICE_CALL_SERVICE_UNAVAILABLE", message: "خدمة المكالمات الصوتية غير متاحة حالياً." });
+    }
 
-      if (!session || !session.activated) {
-        return sendJson(401, { ok: false, message: 'الحساب غير مفعّل بعد.' });
-      }
+    if (pathname === "/api/client/calls" && method === "GET") {
+      const auth = await authorizeCallRequest({
+        source: query,
+        headers,
+        injectedHelper,
+        unactivatedMessage: "الحساب غير مفعّل بعد."
+      });
+      if (!auth.ok) return reply(auth.status, auth.payload);
 
-      if (hasCardMismatch(session, cardNumber)) {
-        return sendJson(403, { ok: false, message: 'رقم البطاقة لا يطابق الجلسة النشطة.' });
-      }
-
-      const targetCard = resolveActorCard(session, cardNumber);
+      const limit = parseLimit(pickParam(query, "limit"));
       const listFn =
-        typeof voiceCallService.listVoiceCallsForCard === 'function'
+        typeof voiceCallService.listVoiceCallsForCard === "function"
           ? voiceCallService.listVoiceCallsForCard.bind(voiceCallService)
           : () => [];
 
-      const calls = await listFn(state, targetCard, limit);
+      const calls = await listFn(state, auth.actorCard, limit);
 
-      return sendJson(200, {
+      return reply(200, {
         ok: true,
         version: MODULE_VERSION,
         calls: Array.isArray(calls) ? calls : []
       });
     }
 
-    if (pathname === '/api/client/calls/start' && method === 'POST') {
+    if (pathname === "/api/client/calls/start" && method === "POST") {
       const callingAllowed =
         state && state.protocolConfig && state.protocolConfig.callingEnabled !== undefined
           ? Boolean(state.protocolConfig.callingEnabled)
           : true;
 
       if (!callingAllowed) {
-        return sendJson(403, {
+        return reply(403, {
           ok: false,
-          code: 'CALLING_DISABLED_BY_ADMIN',
-          message: 'خدمة المكالمات موقوفة حالياً بقرار من الإدارة.'
+          code: "CALLING_DISABLED_BY_ADMIN",
+          message: "خدمة المكالمات موقوفة حالياً بقرار من الإدارة."
         });
       }
 
-      const token = extractToken(body, headers);
-      const cardNumber = pickParam(body, 'cardNumber');
-      const session = await resolveSession({ token, cardNumber, injectedHelper });
+      const auth = await authorizeCallRequest({
+        source: body,
+        headers,
+        injectedHelper,
+        unactivatedMessage: "غير مصرح ببدء مكالمة قبل التفعيل."
+      });
+      if (!auth.ok) return reply(auth.status, auth.payload);
 
-      if (!session || !session.activated) {
-        return sendJson(401, {
-          ok: false,
-          message: 'غير مصرح ببدء مكالمة قبل التفعيل.'
-        });
-      }
-
-      if (hasCardMismatch(session, cardNumber)) {
-        return sendJson(403, { ok: false, message: 'رقم البطاقة لا يطابق الجلسة النشطة.' });
-      }
-
-      const callerCard = resolveActorCard(session, cardNumber);
+      const callerCard = auth.actorCard;
       if (!isValidSanadCard(callerCard)) {
-        return sendJson(400, {
+        return reply(400, {
           ok: false,
-          message: 'رقم بطاقة المتصل يجب أن يكون من 8 أرقام ويبدأ بـ 88.'
+          message: "رقم بطاقة المتصل يجب أن يكون من 8 أرقام ويبدأ بـ 88."
         });
       }
 
       const rawCalleeCard = normalizeCard(body && body.calleeCard);
-      const calleeCard = isValidSanadCard(rawCalleeCard) ? rawCalleeCard : '';
-      const calleeTarget = String((body && body.calleeTarget) || '').trim();
-      const channel = String((body && body.channel) || '').trim();
+      const calleeCard = isValidSanadCard(rawCalleeCard) ? rawCalleeCard : "";
+      const calleeTarget = String((body && body.calleeTarget) || "").trim();
+      const channel = String((body && body.channel) || "").trim();
 
       if (calleeCard && calleeCard === callerCard) {
-        return sendJson(400, {
+        return reply(400, {
           ok: false,
-          message: 'لا يمكن بدء مكالمة مع نفس بطاقة المتصل.'
+          message: "لا يمكن بدء مكالمة مع نفس بطاقة المتصل."
         });
       }
 
-      if (!calleeCard && !calleeTarget && !channel) {
-        return sendJson(400, {
+      if (!calleeCard && !calleeTarget && !channel && !isValidRoomOrGroup(calleeTarget)) {
+        return reply(400, {
           ok: false,
-          message: 'يجب تحديد رقم بطاقة المستلم أو هدف المكالمة.'
+          message: "يجب تحديد رقم بطاقة المستلم أو هدف المكالمة."
         });
       }
 
@@ -253,7 +314,7 @@ async function handleVoiceCallsApi({
 
       const result = await voiceCallService.startVoiceCall(state, {
         callerCard,
-        callerName: session.subscriberName || '',
+        callerName: auth.session.subscriberName || "",
         calleeCard,
         calleeTarget,
         channel,
@@ -261,7 +322,7 @@ async function handleVoiceCallsApi({
       });
 
       if (!result || !result.ok) {
-        return sendJson(400, result || { ok: false, message: 'تعذر بدء المكالمة.' });
+        return reply(400, result || { ok: false, message: "تعذر بدء المكالمة." });
       }
 
       if (result.call && !result.call.callType) {
@@ -269,62 +330,70 @@ async function handleVoiceCallsApi({
       }
 
       persistStateSafe();
-      return sendJson(200, {
+      return reply(200, {
         ok: true,
         version: MODULE_VERSION,
         call: result.call
       });
     }
 
-    if (pathname === '/api/client/calls/status' && method === 'POST') {
-      const token = extractToken(body, headers);
-      const cardNumber = pickParam(body, 'cardNumber');
-      const session = await resolveSession({ token, cardNumber, injectedHelper });
-
-      if (!session || !session.activated) {
-        return sendJson(401, {
-          ok: false,
-          message: 'غير مصرح بتحديث حالة المكالمة قبل التفعيل.'
-        });
+    if (
+      pathname === "/api/client/calls/status" ||
+      pathname === "/api/client/calls/end" ||
+      pathname === "/api/client/calls/reject"
+    ) {
+      if (method !== "POST") {
+        return reply(405, { ok: false, message: "الطريقة غير مسموحة لهذا المسار." });
       }
 
-      if (hasCardMismatch(session, cardNumber)) {
-        return sendJson(403, { ok: false, message: 'رقم البطاقة لا يطابق الجلسة النشطة.' });
-      }
+      const auth = await authorizeCallRequest({
+        source: body,
+        headers,
+        injectedHelper,
+        unactivatedMessage: "غير مصرح بتحديث حالة المكالمة قبل التفعيل."
+      });
+      if (!auth.ok) return reply(auth.status, auth.payload);
 
-      const callId = String((body && body.callId) || '').trim();
+      const callId = String((body && body.callId) || "").trim();
       if (!callId) {
-        return sendJson(400, { ok: false, message: 'معرّف المكالمة مطلوب.' });
+        return reply(400, { ok: false, message: "معرّف المكالمة مطلوب." });
       }
 
-      if (typeof voiceCallService.updateVoiceCallStatus !== 'function') {
-        return sendJson(501, { ok: false, message: 'خدمة تحديث حالة المكالمة غير متاحة.' });
+      if (typeof voiceCallService.updateVoiceCallStatus !== "function") {
+        return reply(501, { ok: false, message: "خدمة تحديث حالة المكالمة غير متاحة." });
       }
+
+      const forcedStatus =
+        pathname === "/api/client/calls/end"
+          ? "ended"
+          : pathname === "/api/client/calls/reject"
+          ? "rejected"
+          : normalizeCallStatus(body && body.status, "ended");
 
       const result = await voiceCallService.updateVoiceCallStatus(state, {
         callId,
-        status: body && body.status,
+        status: forcedStatus,
         durationSec: parseDurationSec(body && body.durationSec),
-        actorCard: resolveActorCard(session, cardNumber)
+        actorCard: auth.actorCard
       });
 
       if (!result || !result.ok) {
-        return sendJson(400, result || { ok: false, message: 'تعذر تحديث حالة المكالمة.' });
+        return reply(400, result || { ok: false, message: "تعذر تحديث حالة المكالمة." });
       }
 
       persistStateSafe();
-      return sendJson(200, {
+      return reply(200, {
         ok: true,
         version: MODULE_VERSION,
         call: result.call
       });
     }
 
-    return sendJson(404, { ok: false, message: 'مسار المكالمات غير موجود.' });
+    return reply(404, { ok: false, message: "مسار المكالمات غير موجود." });
   } catch (err) {
-    console.error('[VOICE-CALLS-API] Error:', err && err.stack ? err.stack : err);
-    return sendJson(500, { ok: false, message: 'حدث خطأ داخلي في خدمة المكالمات.' });
+    console.error("[VOICE-CALLS-API] Error:", err && err.stack ? err.stack : err);
+    return reply(500, { ok: false, message: "حدث خطأ داخلي في خدمة المكالمات." });
   }
 }
 
-module.exports = { handleVoiceCallsApi };
+module.exports = { handleVoiceCallsApi, MODULE_VERSION };

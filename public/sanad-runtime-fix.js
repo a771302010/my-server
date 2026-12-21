@@ -2,8 +2,16 @@
 (() => {
   "use strict";
 
-  let lastRingToneAt = 0;
+  const DB_NAME = "sanad_media_v1";
+  const STORE_NAME = "audio_blobs";
+  const objectUrlCache = new Map();
 
+  let lastRingToneAt = 0;
+  let ringCtx = null;
+
+  /* =========================================================
+     1. Viewport & Layout Stability
+     ========================================================= */
   const fixViewport = () => {
     const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     document.documentElement.style.setProperty("--sanad-app-height", `${Math.round(h)}px`);
@@ -38,7 +46,9 @@
   `;
   document.head.appendChild(style);
 
-  let ringCtx = null;
+  /* =========================================================
+     2. Incoming Call Banner & Ring Tone
+     ========================================================= */
   function playRingTone() {
     const now = Date.now();
     if (now - lastRingToneAt < 1800) return;
@@ -158,4 +168,134 @@
       }
     } catch (_) {}
   }, 25000);
+
+  /* =========================================================
+     3. Voice & Media Resilience Layer (IndexedDB + Retry)
+     ========================================================= */
+  function openMediaDB() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === "undefined") {
+        reject(new Error("IndexedDB unavailable"));
+        return;
+      }
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains(STORE_NAME)) {
+          req.result.createObjectStore(STORE_NAME, { keyPath: "id" });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function saveLocalAudio(id, blob, mimeType = "") {
+    if (!id || !blob) return false;
+    try {
+      const db = await openMediaDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).put({
+          id: String(id),
+          blob,
+          mimeType: mimeType || blob.type || "audio/webm",
+          ts: Date.now()
+        });
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function getLocalAudioBlob(id) {
+    if (!id) return null;
+    try {
+      const db = await openMediaDB();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const req = tx.objectStore(STORE_NAME).get(String(id));
+        req.onsuccess = () => resolve(req.result?.blob || null);
+        req.onerror = () => resolve(null);
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function getLocalAudioUrl(id) {
+    const key = String(id || "");
+    if (!key) return null;
+    if (objectUrlCache.has(key)) return objectUrlCache.get(key);
+    const blob = await getLocalAudioBlob(key);
+    if (!blob) return null;
+    const url = URL.createObjectURL(blob);
+    objectUrlCache.set(key, url);
+    return url;
+  }
+
+  function pickAudioMimeType() {
+    if (typeof MediaRecorder === "undefined") return "";
+    const candidates = [
+      "audio/webm;codecs=opus",
+      "audio/ogg;codecs=opus",
+      "audio/mp4",
+      "audio/webm"
+    ];
+    return candidates.find((t) => MediaRecorder.isTypeSupported(t)) || "";
+  }
+
+  async function uploadAudioWithRetry(msgId, blob, endpoint = "/api/upload/audio", tries = 3) {
+    const ext = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
+    for (let i = 0; i < tries; i++) {
+      try {
+        const fd = new FormData();
+        fd.append("msgId", String(msgId));
+        fd.append("audio", blob, `${msgId}.${ext}`);
+        const res = await fetch(endpoint, { method: "POST", body: fd });
+        if (res.ok) return await res.json();
+      } catch (_) {}
+      await new Promise((r) => setTimeout(r, 600 * (i + 1)));
+    }
+    return null;
+  }
+
+  async function resolvePlayableAudio(msgId, remoteUrl) {
+    if (remoteUrl) {
+      try {
+        const head = await fetch(remoteUrl, { method: "HEAD", cache: "no-store" });
+        if (head.ok) return remoteUrl;
+      } catch (_) {}
+    }
+    return await getLocalAudioUrl(msgId);
+  }
+
+  window.SanadMediaEngine = {
+    pickAudioMimeType,
+    saveLocalAudio,
+    getLocalAudioBlob,
+    getLocalAudioUrl,
+    uploadAudioWithRetry,
+    resolvePlayableAudio
+  };
+
+  /* Auto-fallback for broken <audio> elements carrying data-audio-id */
+  document.addEventListener(
+    "error",
+    async (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLAudioElement)) return;
+      if (target.dataset.sanadFallbackApplied === "1") return;
+      const msgId = target.dataset.audioId || target.dataset.msgId || "";
+      if (!msgId) return;
+      const localUrl = await getLocalAudioUrl(msgId);
+      if (localUrl && target.src !== localUrl) {
+        target.dataset.sanadFallbackApplied = "1";
+        target.src = localUrl;
+        target.load();
+      }
+    },
+    true
+  );
 })();

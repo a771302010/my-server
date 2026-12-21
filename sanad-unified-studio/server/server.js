@@ -37,6 +37,14 @@ const RADIO_DIR = resolveExistingDir(
   path.join(PUBLIC_DIR, "radio")
 );
 
+const UPLOADS_DIR = process.env.UPLOADS_DIR
+  ? path.isAbsolute(process.env.UPLOADS_DIR)
+    ? process.env.UPLOADS_DIR
+    : path.join(BASE_DIR, process.env.UPLOADS_DIR)
+  : path.join(BASE_DIR, "uploads");
+
+const AUDIO_UPLOADS_DIR = path.join(UPLOADS_DIR, "audio");
+
 const DATA_FILE = process.env.DATA_FILE
   ? path.isAbsolute(process.env.DATA_FILE)
     ? process.env.DATA_FILE
@@ -44,6 +52,18 @@ const DATA_FILE = process.env.DATA_FILE
   : path.join(BASE_DIR, "sanad-store.json");
 
 const SUPPORT_NUMBER = "88888888";
+const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
+const SIGNAL_TTL_MS = 180 * 1000;
+
+const ALLOWED_AUDIO_MIMES = new Map([
+  ["audio/mp4", "m4a"],
+  ["audio/m4a", "m4a"],
+  ["audio/aac", "aac"],
+  ["audio/mpeg", "mp3"],
+  ["audio/webm", "webm"],
+  ["audio/ogg", "ogg"],
+  ["audio/wav", "wav"]
+]);
 
 const TIER_CONFIG = {
   T1: { code: "T1", labelAr: "فئة الدولار ($1)", price: "$1", prefix: "881" },
@@ -130,6 +150,7 @@ function createDefaultStore() {
     closedRooms: [
       { code: "ROOM-8801", secret: "8801", members: [] }
     ],
+    callSignals: {},
     radio: {
       live: true,
       activeIndex: 0,
@@ -157,6 +178,7 @@ function loadStore() {
       contacts,
       messages: Array.isArray(raw?.messages) ? raw.messages.slice(-1000) : [],
       closedRooms: Array.isArray(raw?.closedRooms) && raw.closedRooms.length ? raw.closedRooms : def.closedRooms,
+      callSignals: raw?.callSignals && typeof raw.callSignals === "object" ? raw.callSignals : {},
       radio: normalizeRadio(raw?.radio || def.radio)
     };
   } catch (_) {
@@ -179,6 +201,7 @@ function persistStoreNow() {
           contacts: store.contacts.slice(-2000),
           messages: store.messages.slice(-1000),
           closedRooms: store.closedRooms.slice(-200),
+          callSignals: store.callSignals || {},
           radio: normalizeRadio(store.radio)
         },
         null,
@@ -267,14 +290,16 @@ app.use(express.json({ limit: "25mb" }));
 
 app.use((req, res, next) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS,HEAD");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization,x-sanad-id,x-sanad-token,Range");
+  res.setHeader("Access-Control-Expose-Headers", "Content-Range,Accept-Ranges,Content-Length");
   if (req.method === "OPTIONS") return res.sendStatus(204);
   next();
 });
 
 if (!fs.existsSync(PUBLIC_DIR)) fs.mkdirSync(PUBLIC_DIR, { recursive: true });
 if (!fs.existsSync(RADIO_DIR)) fs.mkdirSync(RADIO_DIR, { recursive: true });
+if (!fs.existsSync(AUDIO_UPLOADS_DIR)) fs.mkdirSync(AUDIO_UPLOADS_DIR, { recursive: true });
 
 app.use("/radio", express.static(RADIO_DIR));
 app.use(express.static(PUBLIC_DIR));
@@ -303,6 +328,12 @@ app.get("/onboarding", (req, res) => sendPublicHtml(res, "client.html", "SANAD O
 const server = http.createServer(app);
 const wss = new WebSocketServer({ noServer: true });
 const clients = new Set();
+const lastSeenMap = new Map();
+
+function markSeen(sanadId, ts = Date.now()) {
+  const id = cleanSanadCode(sanadId);
+  if (id) lastSeenMap.set(id, ts);
+}
 
 function broadcastWs(payload, excludeSock = null) {
   const raw = JSON.stringify(payload);
@@ -325,16 +356,28 @@ function getOnlineSanadIds() {
   return Array.from(set).filter(Boolean);
 }
 
-function broadcastPresenceSnapshot() {
+function buildPresenceMap() {
   const onlineIds = getOnlineSanadIds();
-  const presenceMap = {};
-  for (const id of onlineIds) {
-    presenceMap[id] = { online: true, ts: Date.now() };
+  const onlineSet = new Set(onlineIds);
+  const presence = {};
+  const now = Date.now();
+  for (const id of onlineSet) {
+    presence[id] = { online: true, lastSeen: now, ts: now };
   }
+  for (const [id, lastSeen] of lastSeenMap.entries()) {
+    if (!presence[id]) {
+      presence[id] = { online: false, lastSeen, ts: lastSeen };
+    }
+  }
+  return { onlineIds, presence };
+}
+
+function broadcastPresenceSnapshot() {
+  const { onlineIds, presence } = buildPresenceMap();
   broadcastWs({
     type: "presence",
     onlineIds,
-    presence: presenceMap,
+    presence,
     ts: Date.now()
   });
 }
@@ -355,8 +398,183 @@ function sendToSanadId(targetSanadId, payload, excludeSock = null) {
   return delivered;
 }
 
+// إعداد ICE/TURN الموحّد للعميل
+function buildIceServers() {
+  const servers = [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" }
+  ];
+  const rawUrls = String(process.env.SANAD_TURN_URLS || "").trim();
+  const username = String(process.env.SANAD_TURN_USERNAME || "").trim();
+  const credential = String(process.env.SANAD_TURN_CREDENTIAL || "").trim();
+
+  if (rawUrls) {
+    const urls = rawUrls.split(",").map((u) => u.trim()).filter(Boolean);
+    if (urls.length) {
+      const entry = { urls: urls.length === 1 ? urls[0] : urls };
+      if (username) entry.username = username;
+      if (credential) entry.credential = credential;
+      servers.push(entry);
+    }
+  }
+  const hasTurn = servers.some((s) =>
+    String(Array.isArray(s.urls) ? s.urls.join(",") : s.urls || "").toLowerCase().includes("turn:")
+  );
+  return { iceServers: servers, turnConfigured: hasTurn };
+}
+
+app.get("/api/rtc/config", (req, res) => {
+  const cfg = buildIceServers();
+  res.json({ ok: true, ...cfg });
+});
+
+// رفع صوت خفيف بدون اعتماد خارجي (يدعم multipart/form-data الأساسي و JSON base64)
+function extractMultipartAudio(req) {
+  return new Promise((resolve, reject) => {
+    const ct = String(req.headers["content-type"] || "");
+    const match = ct.match(/boundary=(?:"([^"]+)"|([^;]+))/i);
+    if (!match) return reject(new Error("MISSING_BOUNDARY"));
+    const boundary = match[1] || match[2];
+    const chunks = [];
+    let total = 0;
+
+    req.on("data", (chunk) => {
+      total += chunk.length;
+      if (total > MAX_AUDIO_BYTES) {
+        reject(new Error("AUDIO_TOO_LARGE"));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("error", reject);
+    req.on("end", () => {
+      const buf = Buffer.concat(chunks);
+      const delim = Buffer.from(`--${boundary}`);
+      let pos = buf.indexOf(delim);
+      while (pos !== -1) {
+        const start = pos + delim.length;
+        const next = buf.indexOf(delim, start);
+        if (next === -1) break;
+        const part = buf.slice(start, next);
+        const headerEnd = part.indexOf("\r\n\r\n");
+        if (headerEnd !== -1) {
+          const headersText = part.slice(0, headerEnd).toString("utf8");
+          if (headersText.includes('name="file"')) {
+            let body = part.slice(headerEnd + 4);
+            if (body.slice(-2).equals(Buffer.from("\r\n"))) body = body.slice(0, -2);
+            const mimeMatch = headersText.match(/Content-Type:\s*([^\r\n]+)/i);
+            const mimeType = (mimeMatch ? mimeMatch[1] : "audio/mp4").trim().toLowerCase();
+            return resolve({ buffer: body, mimeType });
+          }
+        }
+        pos = next;
+      }
+      reject(new Error("FILE_PART_NOT_FOUND"));
+    });
+  });
+}
+
+app.post("/api/upload/audio", async (req, res) => {
+  try {
+    let buffer = null;
+    let mimeType = "audio/mp4";
+
+    const ct = String(req.headers["content-type"] || "").toLowerCase();
+    if (ct.includes("multipart/form-data")) {
+      const part = await extractMultipartAudio(req);
+      buffer = part.buffer;
+      mimeType = part.mimeType;
+    } else if (req.body && typeof req.body.dataUrl === "string") {
+      const m = req.body.dataUrl.match(/^data:(audio\/[a-z0-9.+-]+);base64,(.+)$/i);
+      if (!m) return res.status(400).json({ ok: false, error: "INVALID_AUDIO_DATA_URL" });
+      mimeType = m[1].toLowerCase();
+      buffer = Buffer.from(m[2], "base64");
+    }
+
+    if (!buffer || !buffer.length) {
+      return res.status(400).json({ ok: false, error: "EMPTY_AUDIO_FILE" });
+    }
+    if (buffer.length > MAX_AUDIO_BYTES) {
+      return res.status(413).json({ ok: false, error: "AUDIO_TOO_LARGE" });
+    }
+
+    const baseMime = mimeType.split(";")[0].trim();
+    const ext = ALLOWED_AUDIO_MIMES.get(baseMime) || "m4a";
+    const audioId = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${ext}`;
+    const filePath = path.join(AUDIO_UPLOADS_DIR, audioId);
+
+    fs.writeFileSync(filePath, buffer);
+    const url = `/api/uploads/audio/${audioId}`;
+
+    return res.json({
+      ok: true,
+      audioId,
+      url,
+      mimeType: baseMime,
+      size: buffer.length
+    });
+  } catch (err) {
+    return res.status(400).json({ ok: false, error: err?.message || "UPLOAD_FAILED" });
+  }
+});
+
+function serveAudioFile(req, res) {
+  const safeName = path.basename(String(req.params.id || ""));
+  if (!safeName || safeName !== String(req.params.id || "")) {
+    return res.status(400).json({ ok: false, error: "INVALID_AUDIO_ID" });
+  }
+  const filePath = path.join(AUDIO_UPLOADS_DIR, safeName);
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({ ok: false, error: "AUDIO_NOT_FOUND" });
+  }
+
+  const stat = fs.statSync(filePath);
+  const ext = path.extname(safeName).toLowerCase().replace(".", "");
+  const mimeMap = {
+    m4a: "audio/mp4",
+    mp4: "audio/mp4",
+    aac: "audio/aac",
+    mp3: "audio/mpeg",
+    webm: "audio/webm",
+    ogg: "audio/ogg",
+    wav: "audio/wav"
+  };
+  const contentType = mimeMap[ext] || "audio/mp4";
+
+  res.setHeader("Content-Type", contentType);
+  res.setHeader("Accept-Ranges", "bytes");
+  res.setHeader("Cache-Control", "public, max-age=3600");
+
+  if (req.method === "HEAD") {
+    res.setHeader("Content-Length", stat.size);
+    return res.status(200).end();
+  }
+
+  const range = req.headers.range;
+  if (range) {
+    const parts = String(range).replace(/bytes=/, "").split("-");
+    const start = Math.max(0, parseInt(parts[0], 10) || 0);
+    const end = parts[1] ? Math.min(stat.size - 1, parseInt(parts[1], 10)) : stat.size - 1;
+    if (start > end || start >= stat.size) {
+      return res.status(416).end();
+    }
+    res.status(206);
+    res.setHeader("Content-Range", `bytes ${start}-${end}/${stat.size}`);
+    res.setHeader("Content-Length", end - start + 1);
+    return fs.createReadStream(filePath, { start, end }).pipe(res);
+  }
+
+  res.setHeader("Content-Length", stat.size);
+  return fs.createReadStream(filePath).pipe(res);
+}
+
+app.head("/api/uploads/audio/:id", serveAudioFile);
+app.get("/api/uploads/audio/:id", serveAudioFile);
+
 app.get("/api/health", (req, res) => {
   const started = Date.now();
+  const rtc = buildIceServers();
   res.json({
     ok: true,
     service: "SANAD-UNIFIED",
@@ -366,16 +584,19 @@ app.get("/api/health", (req, res) => {
     messagesCount: store.messages.length,
     wsClients: clients.size,
     onlineSanadIds: getOnlineSanadIds(),
+    turnConfigured: rtc.turnConfigured,
     radio: normalizeRadio(store.radio)
   });
 });
 
 app.get("/api/nodes/status", (req, res) => {
+  const { onlineIds, presence } = buildPresenceMap();
   res.json({
     ok: true,
     activeConnections: clients.size,
     wsClients: clients.size,
-    onlineSanadIds: getOnlineSanadIds(),
+    onlineSanadIds: onlineIds,
+    presence,
     contactsCount: store.contacts.length,
     messagesCount: store.messages.length,
     updatedAt: new Date().toISOString()
@@ -383,11 +604,7 @@ app.get("/api/nodes/status", (req, res) => {
 });
 
 app.get("/api/presence", (req, res) => {
-  const onlineIds = getOnlineSanadIds();
-  const presence = {};
-  for (const id of onlineIds) {
-    presence[id] = { online: true, ts: Date.now() };
-  }
+  const { onlineIds, presence } = buildPresenceMap();
   res.json({
     ok: true,
     onlineIds,
@@ -399,17 +616,21 @@ app.get("/api/presence", (req, res) => {
 app.post("/api/presence/ping", (req, res) => {
   const sanadId = cleanSanadCode(req.body?.sanadId || req.body?.peerId || "");
   if (sanadId) {
+    markSeen(sanadId);
     broadcastWs({
       type: "peer_presence",
       sanadId,
       peerId: sanadId,
       online: true,
+      lastSeen: Date.now(),
       ts: Date.now()
     });
   }
+  const { onlineIds, presence } = buildPresenceMap();
   res.json({
     ok: true,
-    onlineIds: getOnlineSanadIds()
+    onlineIds,
+    presence
   });
 });
 
@@ -424,6 +645,8 @@ app.get("/api/state", (req, res) => {
     return from === sanadId || to === sanadId;
   });
 
+  const { onlineIds, presence } = buildPresenceMap();
+
   res.json({
     ok: true,
     cards: store.contacts.slice(-500),
@@ -431,16 +654,19 @@ app.get("/api/state", (req, res) => {
     messages: messages.slice(-300),
     closedRooms: store.closedRooms,
     wsClients: clients.size,
-    onlineSanadIds: getOnlineSanadIds(),
+    onlineSanadIds: onlineIds,
+    presence,
     radio: normalizeRadio(store.radio)
   });
 });
 
 app.get("/api/contacts", (req, res) => {
+  const { onlineIds, presence } = buildPresenceMap();
   res.json({
     ok: true,
     contacts: store.contacts.slice(-500),
-    onlineSanadIds: getOnlineSanadIds()
+    onlineSanadIds: onlineIds,
+    presence
   });
 });
 
@@ -454,6 +680,7 @@ app.post("/api/contacts/verify", (req, res) => {
     ok: true,
     verified: Boolean(found),
     online: getOnlineSanadIds().includes(sanadCode),
+    lastSeen: lastSeenMap.get(sanadCode) || null,
     contact: found || null
   });
 });
@@ -524,7 +751,6 @@ app.post("/api/cards/reset", (req, res) => {
   res.json({ ok: true, reset: true });
 });
 
-// تفعيل داخلي داخل السيرفر بدون الحاجة لانتظار بريد خارجي
 const otpChallenges = new Map();
 
 function handleRequestOtp(req, res) {
@@ -613,6 +839,10 @@ app.post("/api/messages/send", (req, res) => {
   const threadId = String(req.body?.threadId || req.body?.groupId || "direct").trim() || "direct";
   const recipientPhone = cleanSanadCode(req.body?.recipientPhone || req.body?.to || "");
   const roomCode = String(req.body?.roomCode || "").trim().toUpperCase();
+  const deliveredRealtime = recipientPhone ? sendToSanadId(recipientPhone, {
+    type: "new_message",
+    message: null
+  }) : false;
 
   const message = {
     id: String(req.body?.id || ("m-" + Date.now() + "-" + crypto.randomBytes(3).toString("hex"))),
@@ -629,6 +859,8 @@ app.post("/api/messages/send", (req, res) => {
     attachName,
     attachmentName: attachName,
     deletedForAll: false,
+    delivered: Boolean(deliveredRealtime || getOnlineSanadIds().includes(recipientPhone)),
+    readAt: null,
     time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     timestamp: Date.now(),
     createdAt: new Date().toISOString()
@@ -645,7 +877,35 @@ app.post("/api/messages/send", (req, res) => {
     message
   });
 
-  res.json({ ok: true, message });
+  res.json({ ok: true, deliveredRealtime: message.delivered, message });
+});
+
+app.post("/api/messages/read", (req, res) => {
+  const readerId = cleanSanadCode(req.body?.readerId || req.body?.sanadId || "");
+  const messageIds = Array.isArray(req.body?.messageIds) ? req.body.messageIds.map(String) : [];
+  const readAt = Date.now();
+  let updatedCount = 0;
+
+  store.messages = store.messages.map((m) => {
+    const match = messageIds.length ? messageIds.includes(String(m.id)) : true;
+    const isTarget = !readerId || cleanSanadCode(m.recipientPhone || m.to || "") === readerId;
+    if (match && isTarget && !m.readAt) {
+      updatedCount += 1;
+      return { ...m, delivered: true, readAt };
+    }
+    return m;
+  });
+
+  if (updatedCount) scheduleSave();
+
+  broadcastWs({
+    type: "read_receipt",
+    readerId,
+    messageIds,
+    readAt
+  });
+
+  res.json({ ok: true, updatedCount, readAt });
 });
 
 function handleDeleteMessage(req, res) {
@@ -700,11 +960,24 @@ function handleDeleteMessage(req, res) {
 app.post("/api/messages/delete", handleDeleteMessage);
 app.post("/api/messages/action", handleDeleteMessage);
 
+function enqueueCallSignal(targetId, signal) {
+  const key = cleanSanadCode(targetId) || String(targetId || "").trim();
+  if (!key) return;
+  if (!store.callSignals || typeof store.callSignals !== "object") store.callSignals = {};
+  const now = Date.now();
+  const existing = Array.isArray(store.callSignals[key])
+    ? store.callSignals[key].filter((s) => s && now - Number(s.ts || 0) <= SIGNAL_TTL_MS)
+    : [];
+  existing.push({ ...signal, ts: now });
+  store.callSignals[key] = existing.slice(-100);
+}
+
 app.post("/api/calls/signal", (req, res) => {
   const signal = {
     action: String(req.body?.action || "start"),
     mode: String(req.body?.mode || "direct"),
     callKind: String(req.body?.callKind || req.body?.kind || "audio"),
+    callId: String(req.body?.callId || req.body?.sessionId || req.body?.roomCode || ""),
     from: cleanSanadCode(req.body?.from || ""),
     to: cleanSanadCode(req.body?.to || req.body?.targetPeerId || ""),
     roomCode: String(req.body?.roomCode || req.body?.sessionId || ""),
@@ -719,16 +992,29 @@ app.post("/api/calls/signal", (req, res) => {
     signal
   };
 
+  let deliveredWs = false;
   if (signal.to) {
-    const sentDirect = sendToSanadId(signal.to, payload);
-    if (!sentDirect) {
+    deliveredWs = sendToSanadId(signal.to, payload);
+    if (!deliveredWs) {
+      enqueueCallSignal(signal.to, signal);
       broadcastWs(payload);
     }
   } else {
     broadcastWs(payload);
   }
 
-  res.json({ ok: true, signal });
+  res.json({ ok: true, deliveredWs, queued: !deliveredWs, signal });
+});
+
+app.get("/api/calls/signals", (req, res) => {
+  const sanadId = cleanSanadCode(req.query?.sanadId || req.query?.cardNumber || "");
+  if (!sanadId || !store.callSignals || !Array.isArray(store.callSignals[sanadId])) {
+    return res.json({ ok: true, signals: [] });
+  }
+  const now = Date.now();
+  const signals = store.callSignals[sanadId].filter((s) => s && now - Number(s.ts || 0) <= SIGNAL_TTL_MS);
+  store.callSignals[sanadId] = [];
+  return res.json({ ok: true, signals });
 });
 
 app.get("/api/radio/state", (req, res) => {
@@ -841,12 +1127,14 @@ wss.on("connection", (ws) => {
   ws.isAlive = true;
 
   try {
+    const { onlineIds, presence } = buildPresenceMap();
     ws.send(
       JSON.stringify({
         type: "connected",
         radio: normalizeRadio(store.radio),
         wsClients: clients.size,
-        onlineSanadIds: getOnlineSanadIds()
+        onlineSanadIds: onlineIds,
+        presence
       })
     );
   } catch (_) {}
@@ -870,20 +1158,24 @@ wss.on("connection", (ws) => {
       const pid = cleanSanadCode(msg.sanadId || msg.peerId || msg.from || ws.sanadId || "");
       if (pid) {
         ws.sanadId = pid;
+        markSeen(pid);
         broadcastWs({
           type: "peer_presence",
           sanadId: pid,
           peerId: pid,
           online: true,
+          lastSeen: Date.now(),
           ts: Date.now()
         });
       }
       try {
+        const { onlineIds, presence } = buildPresenceMap();
         ws.send(
           JSON.stringify({
             type: "pong",
             ts: Date.now(),
-            onlineSanadIds: getOnlineSanadIds()
+            onlineSanadIds: onlineIds,
+            presence
           })
         );
       } catch (_) {}
@@ -896,25 +1188,40 @@ wss.on("connection", (ws) => {
       const isOnline = Boolean(nextId) && (msg.mode === undefined || msg.mode === "online");
 
       if (prevId && prevId !== nextId) {
+        markSeen(prevId);
         const stillHasPrev = Array.from(clients).some(
           (c) => c !== ws && c.readyState === 1 && cleanSanadCode(c.sanadId) === prevId
         );
         if (!stillHasPrev) {
-          broadcastWs({ type: "peer_presence", sanadId: prevId, peerId: prevId, online: false, ts: Date.now() });
+          broadcastWs({ type: "peer_presence", sanadId: prevId, peerId: prevId, online: false, lastSeen: Date.now(), ts: Date.now() });
         }
       }
 
       ws.sanadId = isOnline ? nextId : "";
       if (nextId) {
+        markSeen(nextId);
         broadcastWs({
           type: "peer_presence",
           sanadId: nextId,
           peerId: nextId,
           online: Boolean(isOnline),
+          lastSeen: Date.now(),
           ts: Date.now()
         });
         broadcastPresenceSnapshot();
       }
+      return;
+    }
+
+    if (msg.type === "read_receipt") {
+      const readerId = cleanSanadCode(msg.readerId || ws.sanadId || "");
+      const messageIds = Array.isArray(msg.messageIds) ? msg.messageIds.map(String) : [];
+      const readAt = Date.now();
+      store.messages = store.messages.map((m) =>
+        messageIds.includes(String(m.id)) ? { ...m, delivered: true, readAt } : m
+      );
+      scheduleSave();
+      broadcastWs({ type: "read_receipt", readerId, messageIds, readAt }, ws);
       return;
     }
 
@@ -938,6 +1245,7 @@ wss.on("connection", (ws) => {
       if (targetId) {
         const sent = sendToSanadId(targetId, outgoing, ws);
         if (!sent) {
+          enqueueCallSignal(targetId, outgoing);
           broadcastWs(outgoing, ws);
         }
       } else {
@@ -950,11 +1258,12 @@ wss.on("connection", (ws) => {
     const leftId = cleanSanadCode(ws.sanadId || "");
     clients.delete(ws);
     if (leftId) {
+      markSeen(leftId);
       const stillConnected = Array.from(clients).some(
         (c) => c.readyState === 1 && cleanSanadCode(c.sanadId) === leftId
       );
       if (!stillConnected) {
-        broadcastWs({ type: "peer_presence", sanadId: leftId, peerId: leftId, online: false, ts: Date.now() });
+        broadcastWs({ type: "peer_presence", sanadId: leftId, peerId: leftId, online: false, lastSeen: Date.now(), ts: Date.now() });
         broadcastPresenceSnapshot();
       }
     }
@@ -1000,5 +1309,6 @@ process.on("SIGTERM", () => {
 server.listen(PORT, () => {
   console.log(`SANAD Unified Server listening on port ${PORT}`);
   console.log(`Public dir: ${PUBLIC_DIR}`);
+  console.log(`Audio uploads dir: ${AUDIO_UPLOADS_DIR}`);
   console.log(`Data file: ${DATA_FILE}`);
 });

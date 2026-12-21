@@ -16,7 +16,9 @@
     pendingIce: new Map(), // callId -> RTCIceCandidateInit[]
     pcs: new Set(),
     inflightMsgIds: new Set(),
-    sentMsgIds: new Set()
+    sentMsgIds: new Set(),
+    remoteAudioTracks: new Map(), // callId/pc -> MediaStream
+    remoteVideoTracks: new Map()
   };
 
   function logEvent(type, detail = {}) {
@@ -38,18 +40,39 @@
       localStorage.getItem("sanad_active_code") ||
       localStorage.getItem("sanadCode") ||
       localStorage.getItem("sanad_active_number") ||
+      localStorage.getItem("sanadId") ||
       "";
     return digitsOnly(raw);
   }
 
+  function getAuthHeaders() {
+    const headers = {};
+    try {
+      const token =
+        localStorage.getItem("sanad_session_token") ||
+        localStorage.getItem("sanadToken") ||
+        "";
+      const sanadId = getActiveSanadId();
+      if (token) headers.Authorization = `Bearer ${token}`;
+      if (sanadId) headers["x-sanad-id"] = sanadId;
+    } catch (_) {}
+    return headers;
+  }
+
   async function fetchApi(path, init = {}) {
     let lastErr = null;
+    const mergedHeaders = {
+      ...getAuthHeaders(),
+      ...(init.headers || {})
+    };
+
     for (const base of API_BASES) {
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
       const timer = controller ? setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS) : null;
       try {
         const res = await fetch(base + path, {
           ...init,
+          headers: mergedHeaders,
           signal: init.signal || (controller ? controller.signal : undefined)
         });
         if (timer) clearTimeout(timer);
@@ -177,7 +200,7 @@
   window.addEventListener("focusout", () => setTimeout(unlockAndroidViewport, 180));
   window.addEventListener("pageshow", unlockAndroidViewport);
 
-  // 4) جلب ICE/TURN وتغليف RTCPeerConnection مع فصل الصوت عن الفيديو
+  // 4) جلب ICE/TURN وتغليف RTCPeerConnection مع فصل الصوت عن الفيديو وإعادة الاتصال
   async function loadRtcConfig() {
     try {
       const res = await fetchApi("/api/rtc/config", { cache: "no-store" });
@@ -225,37 +248,74 @@
   const NativePC = window.RTCPeerConnection;
   if (NativePC && !NativePC.__sanadWrapped) {
     function SanadPeerConnection(config = {}) {
+      const iceServers =
+        (Array.isArray(config?.iceServers) && config.iceServers.length
+          ? config.iceServers
+          : window.__SANAD_ICE_SERVERS__) || [
+          { urls: "stun:stun.l.google.com:19302" },
+          { urls: "stun:stun1.l.google.com:19302" }
+        ];
+
       const mergedConfig = {
+        iceTransportPolicy: "all",
+        bundlePolicy: "max-bundle",
+        rtcpMuxPolicy: "require",
         ...config,
-        iceServers:
-          (Array.isArray(config?.iceServers) && config.iceServers.length
-            ? config.iceServers
-            : window.__SANAD_ICE_SERVERS__) || [{ urls: "stun:stun.l.google.com:19302" }]
+        iceServers
       };
+
       const pc = new NativePC(mergedConfig);
       diag.pcs.add(pc);
+
+      const audioStream = new MediaStream();
+      const videoStream = new MediaStream();
+      let restartAttempts = 0;
 
       const cleanup = () => {
         diag.pcs.delete(pc);
         logEvent("pc_closed", { remaining: diag.pcs.size });
       };
+
       pc.addEventListener("connectionstatechange", () => {
         logEvent("pc_state", { state: pc.connectionState });
-        if (pc.connectionState === "closed" || pc.connectionState === "failed") cleanup();
+        if (pc.connectionState === "failed" && restartAttempts < 2 && typeof pc.restartIce === "function") {
+          restartAttempts += 1;
+          try {
+            pc.restartIce();
+            updateCallBanner("إعادة ضبط اتصال المكالمة...", "warn");
+          } catch (_) {}
+        }
+        if (pc.connectionState === "closed") cleanup();
       });
+
       pc.addEventListener("iceconnectionstatechange", () => {
         logEvent("ice_state", { state: pc.iceConnectionState });
+        if (pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") {
+          updateCallBanner("متصل — الصوت والفيديو نشطان", "ok");
+        }
       });
+
       pc.addEventListener("icegatheringstatechange", () => {
         logEvent("ice_gather", { state: pc.iceGatheringState });
       });
 
       pc.addEventListener("track", (ev) => {
-        const stream = ev.streams?.[0] || new MediaStream([ev.track]);
-        if (ev.track?.kind === "audio") {
+        const track = ev.track;
+        if (!track) return;
+
+        if (track.kind === "audio") {
+          const stream = ev.streams?.[0] || audioStream;
+          if (!ev.streams?.[0] && !audioStream.getTracks().includes(track)) {
+            audioStream.addTrack(track);
+          }
           ensureRemoteAudioElement(stream);
         }
-        if (ev.track?.kind === "video") {
+
+        if (track.kind === "video") {
+          const stream = ev.streams?.[0] || videoStream;
+          if (!ev.streams?.[0] && !videoStream.getTracks().includes(track)) {
+            videoStream.addTrack(track);
+          }
           attachRemoteVideoStream(stream);
         }
       });

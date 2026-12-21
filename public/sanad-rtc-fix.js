@@ -47,7 +47,7 @@
     return digitsOnly(raw);
   }
 
-  function getAuthHeaders() {
+  function getAuthHeaders(includeAuth = true) {
     const headers = {};
     try {
       const token =
@@ -55,7 +55,7 @@
         localStorage.getItem("sanadToken") ||
         "";
       const sanadId = getActiveSanadId();
-      if (token) headers.Authorization = `Bearer ${token}`;
+      if (includeAuth && token) headers.Authorization = `Bearer ${token}`;
       if (sanadId) headers["x-sanad-id"] = sanadId;
     } catch (_) {}
     return headers;
@@ -63,12 +63,14 @@
 
   async function fetchApi(path, init = {}) {
     let lastErr = null;
-    const mergedHeaders = {
-      ...getAuthHeaders(),
-      ...(init.headers || {})
-    };
 
-    for (const base of API_BASES) {
+    for (let i = 0; i < API_BASES.length; i++) {
+      const base = API_BASES[i];
+      const isSameOrigin = base === "" || base === window.location.origin;
+      const mergedHeaders = {
+        ...getAuthHeaders(isSameOrigin),
+        ...(init.headers || {})
+      };
       const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
       const timer = controller ? setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS) : null;
       try {
@@ -242,24 +244,26 @@
     audioEl.play?.().catch(() => {});
   }
 
+  function bindVideoPlayback(videoEl, stream, muted = true) {
+    if (!videoEl || !stream) return;
+    videoEl.playsInline = true;
+    videoEl.setAttribute("playsinline", "");
+    videoEl.autoplay = true;
+    videoEl.muted = muted;
+    if (videoEl.srcObject !== stream) videoEl.srcObject = stream;
+    const tryPlay = () => videoEl.play?.().catch(() => {});
+    videoEl.addEventListener("loadedmetadata", tryPlay, { once: true });
+    tryPlay();
+  }
+
   function attachLocalVideoStream(stream) {
     const localVideo = document.querySelector("#localVideo, [data-role='local-video'], video.local");
-    if (!localVideo || !stream) return;
-    localVideo.playsInline = true;
-    localVideo.setAttribute("playsinline", "");
-    localVideo.muted = true;
-    if (localVideo.srcObject !== stream) localVideo.srcObject = stream;
-    localVideo.play?.().catch(() => {});
+    bindVideoPlayback(localVideo, stream, true);
   }
 
   function attachRemoteVideoStream(stream) {
     const remoteVideo = document.querySelector("#remoteVideo, [data-role='remote-video'], video.remote");
-    if (!remoteVideo || !stream) return;
-    remoteVideo.playsInline = true;
-    remoteVideo.setAttribute("playsinline", "");
-    remoteVideo.muted = true; // الصوت يُشغّل عبر #remoteAudio لتفادي الصدى وحجب التشغيل التلقائي
-    if (remoteVideo.srcObject !== stream) remoteVideo.srcObject = stream;
-    remoteVideo.play?.().catch(() => {});
+    bindVideoPlayback(remoteVideo, stream, true); // الصوت يُشغّل عبر #remoteAudio لتفادي الصدى وحجب التشغيل التلقائي
   }
 
   async function acquireMediaSafe(wantVideo = false) {

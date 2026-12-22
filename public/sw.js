@@ -1,6 +1,9 @@
 /* Service Worker — SANAD / سَنَد (public/sw.js) */
-const CACHE_VERSION = 'sanad-sw-v9';
-const CACHE_NAME = CACHE_VERSION;
+const CACHE_VERSION = 'sanad-sw-v10';
+const CORE_CACHE_NAME = `${CACHE_VERSION}-core`;
+const RUNTIME_CACHE_NAME = `${CACHE_VERSION}-runtime`;
+const ACTIVE_CACHES = new Set([CORE_CACHE_NAME, RUNTIME_CACHE_NAME]);
+const NAV_TIMEOUT_MS = 6500;
 
 const CORE_ASSETS = [
   '/',
@@ -35,6 +38,10 @@ const BYPASS_PREFIXES = [
 
 const MEDIA_EXT_RE = /\.(mp4|webm|m3u8|mpd|aac|ogg|opus|mp3|wav|m4a)(\?|$)/i;
 
+function isSanadCacheKey(key) {
+  return typeof key === 'string' && (key.startsWith('sanad-') || key.includes('cache'));
+}
+
 function shouldBypassRequest(url, request) {
   if (!url || url.origin !== self.location.origin) return true;
   if (request.headers.get('range')) return true;
@@ -46,7 +53,13 @@ function shouldBypassRequest(url, request) {
 }
 
 async function cachePutSafe(cacheName, requestOrUrl, response) {
-  if (!response || !response.ok || response.status === 206 || response.type !== 'basic' || response.redirected) {
+  if (
+    !response ||
+    !response.ok ||
+    response.status === 206 ||
+    response.type !== 'basic' ||
+    response.redirected
+  ) {
     return;
   }
   try {
@@ -55,11 +68,32 @@ async function cachePutSafe(cacheName, requestOrUrl, response) {
   } catch (_) {}
 }
 
+function fetchWithTimeout(request, timeoutMs = NAV_TIMEOUT_MS) {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = setTimeout(() => {
+    if (controller) controller.abort();
+  }, timeoutMs);
+
+  const req = controller
+    ? new Request(request, { cache: 'no-store', signal: controller.signal })
+    : new Request(request, { cache: 'no-store' });
+
+  return fetch(req).finally(() => clearTimeout(timer));
+}
+
+async function matchAnyCache(requestOrUrl) {
+  return (
+    (await caches.match(requestOrUrl, { cacheName: CORE_CACHE_NAME })) ||
+    (await caches.match(requestOrUrl, { cacheName: RUNTIME_CACHE_NAME })) ||
+    (await caches.match(requestOrUrl))
+  );
+}
+
 /* 1. التثبيت */
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
-      .open(CACHE_NAME)
+      .open(CORE_CACHE_NAME)
       .then((cache) =>
         Promise.allSettled(
           CORE_ASSETS.map((asset) =>
@@ -81,7 +115,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME && (key.startsWith('sanad-') || key.includes('cache')))
+            .filter((key) => !ACTIVE_CACHES.has(key) && isSanadCacheKey(key))
             .map((key) => caches.delete(key))
         )
       )
@@ -103,19 +137,27 @@ self.addEventListener('message', (event) => {
 
   if (data.type === 'CLEAR_SANAD_CACHE') {
     event.waitUntil(
-      caches.keys().then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => key.startsWith('sanad-') || key === CACHE_NAME)
-            .map((key) => caches.delete(key))
+      caches
+        .keys()
+        .then((keys) =>
+          Promise.all(keys.filter((key) => isSanadCacheKey(key)).map((key) => caches.delete(key)))
         )
-      )
+        .then(() => {
+          if (event.ports && event.ports[0]) {
+            event.ports[0].postMessage({ cleared: true, version: CACHE_VERSION });
+          }
+        })
     );
     return;
   }
 
   if (data.type === 'GET_SW_VERSION' && event.ports && event.ports[0]) {
-    event.ports[0].postMessage({ version: CACHE_VERSION, coreCount: CORE_ASSETS.length });
+    event.ports[0].postMessage({
+      version: CACHE_VERSION,
+      coreCache: CORE_CACHE_NAME,
+      runtimeCache: RUNTIME_CACHE_NAME,
+      coreCount: CORE_ASSETS.length
+    });
   }
 });
 
@@ -127,22 +169,25 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (shouldBypassRequest(url, request)) return;
 
-  // التنقل والصفحات: شبكة أولاً مع الرجوع للكاش
+  // التنقل والصفحات: شبكة مع مهلة زمنية ثم الرجوع للكاش
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(new Request(request, { cache: 'no-store' }))
+      fetchWithTimeout(request, NAV_TIMEOUT_MS)
         .then((response) => {
-          cachePutSafe(CACHE_NAME, '/index.html', response);
-          if (url.pathname !== '/index.html') {
-            cachePutSafe(CACHE_NAME, request, response);
+          if (response && response.ok) {
+            if (url.pathname === '/' || url.pathname === '/index.html') {
+              cachePutSafe(CORE_CACHE_NAME, '/index.html', response);
+            } else {
+              cachePutSafe(RUNTIME_CACHE_NAME, request, response);
+            }
           }
           return response;
         })
         .catch(async () => {
           const cachedPage =
-            (await caches.match(request)) ||
-            (await caches.match('/client.html')) ||
-            (await caches.match('/index.html'));
+            (await matchAnyCache(request)) ||
+            (await matchAnyCache('/client.html')) ||
+            (await matchAnyCache('/index.html'));
           return (
             cachedPage ||
             new Response('SANAD Offline', {
@@ -155,13 +200,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // الملفات الثابتة داخل public: كاش أولاً مع تحديث خلفي بدون كاش متقادم
+  // الملفات الثابتة داخل public: كاش أولاً مع تحديث خلفي آمن
   event.respondWith(
-    caches.match(request).then((cached) => {
+    matchAnyCache(request).then((cached) => {
       const networkFetch = fetch(new Request(request, { cache: 'no-store' }))
         .then((response) => {
           if (response && response.status === 200) {
-            cachePutSafe(CACHE_NAME, request, response);
+            const targetCache = CORE_ASSETS.includes(url.pathname)
+              ? CORE_CACHE_NAME
+              : RUNTIME_CACHE_NAME;
+            cachePutSafe(targetCache, request, response);
           }
           return response;
         })
@@ -220,31 +268,50 @@ self.addEventListener('notificationclick', (event) => {
 
   const notifData = event.notification.data || {};
   const action = event.action || '';
-  const candidateUrl = new URL(notifData.url || '/', self.location.origin);
-  const targetUrl =
-    candidateUrl.origin === self.location.origin
-      ? candidateUrl.href
-      : `${self.location.origin}/`;
+  let targetUrl = `${self.location.origin}/`;
+
+  try {
+    const candidateUrl = new URL(notifData.url || '/', self.location.origin);
+    if (candidateUrl.origin === self.location.origin) {
+      targetUrl = candidateUrl.href;
+    }
+  } catch (_) {}
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
       for (const client of clients) {
-        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
-          await client.focus();
+        if (client.url.startsWith(self.location.origin)) {
+          if ('focus' in client) {
+            try {
+              await client.focus();
+            } catch (_) {}
+          }
+
+          const messagePayload = {
+            type:
+              action === 'reject-call'
+                ? 'SANAD_REJECT_CALL'
+                : action === 'accept-call'
+                  ? 'SANAD_ACCEPT_CALL'
+                  : 'SANAD_OPEN_THREAD',
+            peer: notifData.peer || '',
+            msgId: notifData.msgId || '',
+            callId: notifData.callId || '',
+            kind: notifData.kind || 'message',
+            action,
+            url: targetUrl
+          };
+
           if ('postMessage' in client) {
-            let msgType = 'SANAD_OPEN_THREAD';
-            if (action === 'reject-call') msgType = 'SANAD_REJECT_CALL';
-            else if (action === 'accept-call') msgType = 'SANAD_ACCEPT_CALL';
-            client.postMessage({
-              type: msgType,
-              peer: notifData.peer || '',
-              msgId: notifData.msgId || '',
-              callId: notifData.callId || '',
-              kind: notifData.kind || 'message',
-              action
-            });
-          } else if (client.url !== targetUrl && 'navigate' in client) {
-            client.navigate(targetUrl).catch(() => null);
+            try {
+              client.postMessage(messagePayload);
+            } catch (_) {}
+          }
+
+          if (action !== 'reject-call' && client.url !== targetUrl && 'navigate' in client) {
+            try {
+              await client.navigate(targetUrl);
+            } catch (_) {}
           }
           return client;
         }
@@ -255,5 +322,27 @@ self.addEventListener('notificationclick', (event) => {
       }
       return null;
     })
+  );
+});
+
+/* 7. تجدد اشتراك الإشعارات */
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) =>
+      Promise.all(
+        clients.map((client) => {
+          if ('postMessage' in client) {
+            try {
+              client.postMessage({
+                type: 'SANAD_PUSH_SUBSCRIPTION_CHANGED',
+                oldEndpoint: event.oldSubscription ? event.oldSubscription.endpoint : '',
+                newEndpoint: event.newSubscription ? event.newSubscription.endpoint : ''
+              });
+            } catch (_) {}
+          }
+          return null;
+        })
+      )
+    )
   );
 });

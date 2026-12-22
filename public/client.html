@@ -243,8 +243,10 @@
 
   <nav class="dock"><div class="dock-in" id="dock"></div></nav>
 
-  <script src="/sanad-sync-api.js"></script>
-  <script src="/sanad-server-bridge.js"></script>
+  <script src="/sanad-sync-api.js" defer></script>
+  <script src="/sanad-server-bridge.js" defer></script>
+  <script src="/sanad-rtc-fix.js" defer></script>
+  <script src="/sanad-audio-engine.js" defer></script>
   <script>
     "use strict";
 
@@ -482,8 +484,15 @@
     function startRadio(stationId = S.stationId) {
       S.stationId = stationId || "sanad";
       S.radioOn = true;
+      const url = resolveStreamUrl(S.stationId);
+      if (window.SanadRtcDiag && typeof window.SanadRtcDiag.attachLiveStreamSafe === "function") {
+        window.SanadRtcDiag.attachLiveStreamSafe(radioAudio, url);
+        save(); render();
+        toast("متصل بالبث المباشر");
+        return;
+      }
       radioAudio.pause();
-      radioAudio.src = resolveStreamUrl(S.stationId);
+      radioAudio.src = url;
       radioAudio.play().then(() => {
         save(); render();
         toast("متصل بالبث المباشر");
@@ -648,6 +657,16 @@
         text: wire, plainText: text, time: nowTime(), synced: false, read: false, reactions: {}
       };
       S.messages.push(msg); save(); render();
+      if (window.SanadRtcDiag && typeof window.SanadRtcDiag.sendMessageSafe === "function") {
+        const res = await window.SanadRtcDiag.sendMessageSafe(ws, msg, async (m) => {
+          const r = await apiPost("/api/messages/send", {
+            id: m.id, threadId: to, from: m.from, to, text: m.text, encrypted: true
+          }, true);
+          return r;
+        });
+        if (res?.ok) { msg.synced = true; save(); render(); }
+        return;
+      }
       sendWs({ type: "new_message", message: msg });
       const r = await apiPost("/api/messages/send", {
         id: msg.id, threadId: to, from: msg.from, to, text: msg.text, encrypted: true
@@ -671,6 +690,19 @@
       await apiPost("/api/messages/delete", { id, messageId: id, from: S.myNum }, false);
     }
 
+    function playVoiceNote(src, btnEl) {
+      if (!src) return;
+      if (window.SanadAudioEngine && typeof window.SanadAudioEngine.playVoiceMessage === "function") {
+        window.SanadAudioEngine.playVoiceMessage(src).then((res) => {
+          if (!res?.ok) toast("تعذر تشغيل المقطع الصوتي");
+        });
+      }
+      if (btnEl && btnEl.dataset.audioId) {
+        const audio = document.getElementById(btnEl.dataset.audioId);
+        if (audio) audio.play?.().catch(() => {});
+      }
+    }
+
     function notifyTyping() {
       const to = clean(S.peerNum);
       if (!to || !S.myNum) return;
@@ -691,8 +723,12 @@
       }
       if (rem && remoteStream) {
         rem.srcObject = remoteStream;
+        rem.muted = true;
         rem.playsInline = true;
         rem.play().catch(() => {});
+      }
+      if (remoteStream && window.SanadAudioEngine && typeof window.SanadAudioEngine.attachCallAudioStream === "function") {
+        window.SanadAudioEngine.attachCallAudioStream(remoteStream);
       }
       if (window.SanadHotfix && typeof window.SanadHotfix.hardenAllCallVideos === "function") {
         window.SanadHotfix.hardenAllCallVideos();
@@ -709,36 +745,72 @@
     }
 
     async function ensurePeerConnection(peer, kind) {
-      if (pc) return pc;
+      if (pc && pc.connectionState !== "closed") return pc;
+      pc = null;
       pendingRemoteIce = [];
       pc = new RTCPeerConnection({ iceServers: ICE });
       remoteStream = new MediaStream();
+
+      if (window.SanadRtcDiag && typeof window.SanadRtcDiag.registerCallSession === "function") {
+        window.SanadRtcDiag.registerCallSession({
+          callId: S.call.callId || `call_${clean(S.myNum)}_${clean(peer)}`,
+          peerId: peer,
+          kind,
+          pc
+        });
+      }
+
       pc.ontrack = (ev) => {
         if (ev.streams && ev.streams[0]) {
-          ev.streams[0].getTracks().forEach(tr => remoteStream.addTrack(tr));
-        } else if (ev.track) {
+          ev.streams[0].getTracks().forEach(tr => {
+            if (!remoteStream.getTracks().includes(tr)) remoteStream.addTrack(tr);
+          });
+        } else if (ev.track && !remoteStream.getTracks().includes(ev.track)) {
           remoteStream.addTrack(ev.track);
         }
         bindMediaElements();
       };
+
       pc.onicecandidate = (ev) => {
         if (ev.candidate) {
           const callId = S.call.callId || `call_${clean(S.myNum)}_${clean(peer)}`;
-          sendWs({
-            type: "call_signal",
-            signal: { action: "candidate", callId, callKind: kind, from: S.myNum, to: peer, candidate: ev.candidate }
-          });
+          sendSignal({ action: "candidate", callId, callKind: kind, from: S.myNum, to: peer, candidate: ev.candidate });
         }
       };
+
       try {
-        localStream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-          video: kind === "video" ? { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } } : false
-        });
-        localStream.getTracks().forEach(tr => pc.addTrack(tr, localStream));
+        if (window.SanadAudioEngine && typeof window.SanadAudioEngine.acquireCallStream === "function") {
+          localStream = await window.SanadAudioEngine.acquireCallStream({ video: kind === "video" });
+        } else {
+          localStream = await navigator.mediaDevices.getUserMedia({
+            audio: true,
+            video: kind === "video" ? { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } } : false
+          });
+        }
+        if (localStream) {
+          localStream.getTracks().forEach(tr => pc.addTrack(tr, localStream));
+          if (window.SanadRtcDiag && typeof window.SanadRtcDiag.registerCallSession === "function") {
+            window.SanadRtcDiag.registerCallSession({
+              callId: S.call.callId || `call_${clean(S.myNum)}_${clean(peer)}`,
+              peerId: peer,
+              kind,
+              pc,
+              localStream
+            });
+          }
+        }
       } catch (_) {}
+
       bindMediaElements();
       return pc;
+    }
+
+    async function sendSignal(signal) {
+      if (window.SanadRtcDiag && typeof window.SanadRtcDiag.sendSignalSafe === "function") {
+        await window.SanadRtcDiag.sendSignalSafe(ws, signal, 1);
+        return;
+      }
+      sendWs({ type: "call_signal", signal });
     }
 
     async function startCall(kind, target) {
@@ -754,10 +826,7 @@
       try {
         const offer = await conn.createOffer();
         await conn.setLocalDescription(offer);
-        sendWs({
-          type: "call_signal",
-          signal: { action: "offer", callId, mode: "direct", callKind: kind, from: S.myNum, to: peer, sdp: offer }
-        });
+        await sendSignal({ action: "offer", callId, mode: "direct", callKind: kind, from: S.myNum, to: peer, sdp: offer });
       } catch (_) {}
     }
 
@@ -777,24 +846,30 @@
       }
       const kind = (sig.callKind || sig.kind) === "video" ? "video" : "audio";
       const conn = await ensurePeerConnection(from, kind);
+      if (window.SanadRtcDiag && typeof window.SanadRtcDiag.handleIncomingSignal === "function") {
+        await window.SanadRtcDiag.handleIncomingSignal(conn, sig);
+      }
       if (sig.action === "offer" && sig.sdp) {
         S.peerNum = from;
         S.call = { active: true, kind, target: from, callId: sig.callId || "", muted: false, status: "مكالمة واردة..." };
         document.body.classList.add("sanad-in-call");
         S.tab = "calls";
         render();
-        await conn.setRemoteDescription(new RTCSessionDescription(sig.sdp));
-        await flushPendingIce();
-        const ans = await conn.createAnswer();
-        await conn.setLocalDescription(ans);
-        S.call.status = "متصل";
-        sendWs({
-          type: "call_signal",
-          signal: { action: "answer", callId: sig.callId || "", callKind: kind, from: S.myNum, to: from, sdp: ans }
-        });
-        render();
+        if (conn.signalingState === "have-remote-offer" || conn.signalingState === "stable") {
+          if (!conn.currentRemoteDescription) {
+            await conn.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+          }
+          await flushPendingIce();
+          const ans = await conn.createAnswer();
+          await conn.setLocalDescription(ans);
+          S.call.status = "متصل";
+          await sendSignal({ action: "answer", callId: sig.callId || "", callKind: kind, from: S.myNum, to: from, sdp: ans });
+          render();
+        }
       } else if (sig.action === "answer" && sig.sdp) {
-        await conn.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+        if (conn.signalingState === "have-local-offer") {
+          await conn.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+        }
         await flushPendingIce();
         S.call.status = "متصل";
         render();
@@ -807,25 +882,38 @@
       }
     }
 
+    window.onSanadCallSignals = (sig) => { handleCallSignal(sig); };
+
     function toggleMute() {
-      if (!localStream) return;
       S.call.muted = !S.call.muted;
-      localStream.getAudioTracks().forEach(t => { t.enabled = !S.call.muted; });
+      if (window.SanadAudioEngine && typeof window.SanadAudioEngine.setMicMuted === "function") {
+        window.SanadAudioEngine.setMicMuted(S.call.muted);
+      } else if (localStream) {
+        localStream.getAudioTracks().forEach(t => { t.enabled = !S.call.muted; });
+      }
       render();
     }
 
     function endCall(sendEnd = true) {
       pendingRemoteIce = [];
-      if (pc) { try { pc.close(); } catch (_) {} pc = null; }
-      if (localStream) localStream.getTracks().forEach(t => t.stop());
-      if (remoteStream) remoteStream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
-      localStream = null; remoteStream = null;
       const t = S.call.target;
       const callId = S.call.callId;
+      if (window.SanadRtcDiag && typeof window.SanadRtcDiag.releaseCallSession === "function" && callId) {
+        window.SanadRtcDiag.releaseCallSession(callId);
+      }
+      if (window.SanadAudioEngine && typeof window.SanadAudioEngine.releaseCallAudio === "function") {
+        window.SanadAudioEngine.releaseCallAudio();
+      } else {
+        if (pc) { try { pc.close(); } catch (_) {} }
+        if (localStream) localStream.getTracks().forEach(t => t.stop());
+      }
+      pc = null;
+      if (remoteStream) remoteStream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
+      localStream = null; remoteStream = null;
       S.call = { active: false, kind: "audio", target: "", callId: "", muted: false, status: "" };
       document.body.classList.remove("sanad-in-call");
       if (sendEnd && t) {
-        sendWs({ type: "call_signal", signal: { action: "end", callId, mode: "direct", from: S.myNum, to: t } });
+        sendSignal({ action: "end", callId, mode: "direct", from: S.myNum, to: t });
       }
       render();
     }
@@ -944,7 +1032,12 @@
             const rx = m.reactions ? Object.values(m.reactions).join(" ") : "";
             const mid = safeId(m.id);
             const audioUrl = m.audioUrl || m.audioDataUrl || "";
-            const audioHtml = audioUrl ? `<div style="margin-top:6px;"><audio controls preload="metadata" src="${esc(audioUrl)}" style="max-width:240px;height:34px;"></audio></div>` : "";
+            const audioHtml = audioUrl
+              ? `<div style="margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                   <audio id="aud_${mid}" controls preload="metadata" src="${esc(audioUrl)}" style="max-width:210px;height:34px;"></audio>
+                   <button type="button" class="btn mini sec" data-audio-id="aud_${mid}" onclick="playVoiceNote('${esc(audioUrl)}',this)">▶</button>
+                 </div>`
+              : "";
             const attachHtml = m.attachName ? `<div class="muted" style="margin-top:4px;">📎 ${esc(m.attachName)}</div>` : "";
             return `
               <div class="msg ${out ? "out" : "in"}">
@@ -1013,7 +1106,7 @@
             ${S.call.status ? `<div class="muted">${esc(S.call.status)}</div>` : ""}
             <div class="video-grid">
               <video id="localVideo" data-local-video="1" autoplay muted playsinline webkit-playsinline></video>
-              <video id="remoteVideo" autoplay playsinline webkit-playsinline></video>
+              <video id="remoteVideo" autoplay muted playsinline webkit-playsinline></video>
             </div>
           </div></div>
         `;
@@ -1152,6 +1245,6 @@
     render();
     initWs();
   </script>
-  <script src="/sanad-hotfix.js"></script>
+  <script src="/sanad-hotfix.js" defer></script>
 </body>
 </html>

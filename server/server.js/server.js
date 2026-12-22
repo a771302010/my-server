@@ -31,6 +31,7 @@ const MAX_WS_BYTES = 512 * 1024;
 const MAX_STORED_MESSAGES = Number(process.env.MAX_STORED_MESSAGES || 5000);
 const CALL_RING_TIMEOUT_MS = Number(process.env.CALL_RING_TIMEOUT_MS || 45_000);
 const PRESENCE_TTL_MS = 90_000;
+const ACTIVITY_TTL_MS = 8_000;
 const OTP_LENGTH = 6;
 const SUPPORT_LINE = "88885059";
 const LEGACY_SUPPORT_LINES = new Set(["88888888", "88885050"]);
@@ -41,7 +42,7 @@ const ADMIN_ACCESS_KEY = String(
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
 const STRICT_VERIFICATION = String(process.env.SANAD_STRICT_VERIFICATION || "true").toLowerCase() !== "false";
 const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
-const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.14.0-sanad");
+const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.14.1-sanad");
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -711,6 +712,7 @@ function requireAdminToken(req, res, next) {
 const requireCardAuthIfEnabled = (req, res, next) => (!REQUIRE_CARD_AUTH || !(ADMIN_ACCESS_KEY || API_TOKEN) ? next() : requireAdminToken(req, res, next));
 const getVerifiedWsSender = (boundId, rawFrom) => normalizePeerId(boundId) || (STRICT_VERIFICATION ? "" : normalizePeerId(rawFrom));
 const normalizePresence = (val) => (["online", "stealth", "invisible", "offline"].includes(val) ? val : "online");
+const normalizeActivityState = (val) => (["typing", "recording", "idle"].includes(String(val || "").toLowerCase()) ? String(val).toLowerCase() : "idle");
 
 function requireVerifiedClient({ minLevel = "otp", allowSupportBypass = true } = {}) {
   const rank = { none: 0, otp: 1, card: 2, kyc_admin: 3 };
@@ -914,6 +916,7 @@ const pendingCallSignals = new Map();
 const activeCalls = new Map();
 const pendingIceByCall = new Map();
 const recentCallPushDedup = new Map();
+const peerActivityState = new Map(); // peerId -> { state: "typing"|"recording"|"idle", to: string, updatedAt: number }
 
 function queueIceCandidate(callId, to, candidate) {
   if (!callId || !to || !candidate) return;
@@ -974,6 +977,11 @@ function pruneExpiredMessages() {
   }
   for (const [k, ts] of recentCallPushDedup.entries()) {
     if (now - ts > 60_000) recentCallPushDedup.delete(k);
+  }
+  for (const [peerId, act] of peerActivityState.entries()) {
+    if (!act || now - Number(act.updatedAt || 0) > ACTIVITY_TTL_MS) {
+      peerActivityState.delete(peerId);
+    }
   }
   if (changed) persistStore();
 }
@@ -1464,12 +1472,32 @@ const lastActivityMap = new Map();
 
 function markPeerActivity(peerId) { const norm = normalizePeerId(peerId); if (norm) lastActivityMap.set(norm, Date.now()); }
 
+function getPeerActivitySnapshot(peerId) {
+  const norm = normalizePeerId(peerId);
+  const act = peerActivityState.get(norm);
+  if (!act) return { activity: "idle", activityTo: "" };
+  if (Date.now() - Number(act.updatedAt || 0) > ACTIVITY_TTL_MS) {
+    peerActivityState.delete(norm);
+    return { activity: "idle", activityTo: "" };
+  }
+  return { activity: act.state, activityTo: act.to || "" };
+}
+
 function setPeerPresenceRecord({ sanadId, mode = "online", platform = "mobile", ts = Date.now() }) {
   const norm = normalizePeerId(sanadId) || String(sanadId || "").trim();
   if (!norm) return null;
   const key = normalizeTargetKey(norm);
   const validMode = ["online", "offline", "stealth", "invisible"].includes(mode) ? mode : "online";
-  const record = { sanadId: norm, mode: validMode, platform: String(platform || "mobile"), lastSeen: Number(ts) || Date.now(), updatedAt: new Date(Number(ts) || Date.now()).toISOString() };
+  const act = getPeerActivitySnapshot(norm);
+  const record = {
+    sanadId: norm,
+    mode: validMode,
+    activity: act.activity,
+    activityTo: act.activityTo,
+    platform: String(platform || "mobile"),
+    lastSeen: Number(ts) || Date.now(),
+    updatedAt: new Date(Number(ts) || Date.now()).toISOString()
+  };
   store.peerPresence[key] = record;
   return record;
 }
@@ -1479,8 +1507,17 @@ function getPresenceSnapshotList() {
   return Object.values(store.peerPresence || {}).map((rec) => {
     const activeBySocket = isPeerOnline(rec.sanadId);
     const freshPing = now - (rec.lastSeen || 0) < PRESENCE_TTL_MS;
-    const effectiveMode = (rec.mode === "stealth" || rec.mode === "invisible") ? rec.mode : ((activeBySocket || freshPing) && rec.mode === "online" ? "online" : "offline");
-    return { ...rec, mode: effectiveMode };
+    const effectiveMode = (rec.mode === "stealth" || rec.mode === "invisible")
+      ? rec.mode
+      : ((activeBySocket || freshPing) && rec.mode === "online" ? "online" : "offline");
+    const act = getPeerActivitySnapshot(rec.sanadId);
+    return {
+      ...rec,
+      mode: effectiveMode,
+      online: effectiveMode === "online",
+      activity: effectiveMode === "online" ? act.activity : "idle",
+      activityTo: effectiveMode === "online" ? act.activityTo : ""
+    };
   });
 }
 
@@ -1664,6 +1701,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   const to = normalizePeerId(body.to || body.recipientPhone || body.toNumber || body.threadId || "");
   if (!from || !to) return { ok: false, error: "invalid_parties" };
   markPeerActivity(from);
+  peerActivityState.delete(from);
   setPeerPresenceRecord({ sanadId: from, mode: "online", platform: "mobile", ts: Date.now() });
   if (isSpamBurst(from, to)) return { ok: false, error: "anti_spam_throttled" };
 
@@ -1772,9 +1810,10 @@ function buildAdminAnalytics() {
     const active = Array.from(set).filter((e) => e.ws && e.ws.readyState === 1);
     if (!active.length) continue;
     const c = store.contacts[sanadId];
+    const act = getPeerActivitySnapshot(sanadId);
     onlineList.push({
       sanadId, name: c?.name || sanadId, tier: c?.tier || "GUEST",
-      presence: getClientPresence(sanadId), connections: active.length
+      presence: getClientPresence(sanadId), activity: act.activity, activityTo: act.activityTo, connections: active.length
     });
   }
   const byTier = {}, byCountry = {};
@@ -1921,10 +1960,38 @@ app.post("/api/calls/signal", requireVerifiedClient({ minLevel: "otp" }), rateLi
 });
 
 /* Presence & Push Endpoints */
+app.get("/api/presence/status", (req, res) => {
+  pruneExpiredMessages();
+  const targetId = normalizePeerId(req.query?.sanadId || req.query?.peer || "");
+  if (targetId) {
+    const act = getPeerActivitySnapshot(targetId);
+    const presence = getClientPresence(targetId);
+    const online = presence === "online";
+    const key = normalizeTargetKey(targetId);
+    const rec = store.peerPresence[key] || null;
+    return res.json({
+      ok: true,
+      sanadId: targetId,
+      presence,
+      online,
+      activity: online ? act.activity : "idle",
+      activityTo: online ? act.activityTo : "",
+      lastSeen: rec?.lastSeen || lastActivityMap.get(targetId) || null
+    });
+  }
+  res.json({ ok: true, presence: getPresenceSnapshotList() });
+});
+
 app.post("/api/presence/update", rateLimit({ windowMs: 60_000, max: 120, keyPrefix: "presence" }), (req, res) => {
   const sanadId = String(req.body?.sanadId || "").trim();
   if (!sanadId) return res.status(400).json({ ok: false, error: "missing_sanadId" });
   markPeerActivity(sanadId);
+  const norm = normalizePeerId(sanadId);
+  if (req.body?.activity !== undefined) {
+    const actState = normalizeActivityState(req.body.activity);
+    if (actState === "idle") peerActivityState.delete(norm);
+    else peerActivityState.set(norm, { state: actState, to: String(req.body?.activityTo || "").trim(), updatedAt: Date.now() });
+  }
   const rec = setPeerPresenceRecord({ sanadId, mode: req.body?.mode || "online", platform: req.body?.platform || "mobile", ts: Date.now() });
   persistStore();
   if (rec?.mode === "online") broadcast({ type: "presence_ping", ...rec }, null, { skipInvisible: true });
@@ -2283,7 +2350,19 @@ app.post("/api/cards/issue", requireCardAuthIfEnabled, requireVerifiedClient({ m
 /* Contacts, Messages, Calls, Support, AI */
 app.get("/api/contacts/directory", (req, res) => {
   const owner = normalizePeerId(req.query?.sanadId || ""), ownerBook = owner ? (store.users[owner]?.addressBook || {}) : {};
-  const contacts = Object.values(store.contacts).map((c) => ({ ...c, name: ownerBook[c.code]?.name || c.name, online: isPeerOnline(c.code), presence: getClientPresence(c.code), vcardUrl: `/api/contacts/${encodeURIComponent(c.code)}/vcard` }));
+  const contacts = Object.values(store.contacts).map((c) => {
+    const presence = getClientPresence(c.code);
+    const act = getPeerActivitySnapshot(c.code);
+    return {
+      ...c,
+      name: ownerBook[c.code]?.name || c.name,
+      online: presence === "online",
+      presence,
+      activity: presence === "online" ? act.activity : "idle",
+      activityTo: presence === "online" ? act.activityTo : "",
+      vcardUrl: `/api/contacts/${encodeURIComponent(c.code)}/vcard`
+    };
+  });
   res.json({ ok: true, contacts, groups: store.groups, rooms: store.rooms });
 });
 app.post("/api/contacts/upsert", (req, res) => {
@@ -2656,11 +2735,21 @@ wss.on("connection", (ws, req) => {
         pendingCallSignals.delete(boundId);
         persistStore();
         if (presence === "online") {
-          broadcast({ type: "presence_update", sanadId: boundId, presence: "online", online: true }, null, { skipInvisible: true });
+          broadcast({ type: "presence_update", sanadId: boundId, presence: "online", online: true, activity: "idle" }, null, { skipInvisible: true });
         }
       }
       const rtc = buildIceServersConfig(profile);
-      ws.send(JSON.stringify({ type: "registered", sanadId: boundId, presence, online: presence === "online", networkProfile: profile, rtc, iceServers: rtc.iceServers, layout: LAYOUT_SAFE_CONFIG }));
+      ws.send(JSON.stringify({
+        type: "registered",
+        sanadId: boundId,
+        presence,
+        online: presence === "online",
+        networkProfile: profile,
+        rtc,
+        iceServers: rtc.iceServers,
+        layout: LAYOUT_SAFE_CONFIG,
+        presenceSnapshot: getPresenceSnapshotList()
+      }));
       return;
     }
 
@@ -2674,9 +2763,14 @@ wss.on("connection", (ws, req) => {
       }
       if (targetId) {
         markPeerActivity(targetId);
+        if (data.activity !== undefined) {
+          const actState = normalizeActivityState(data.activity);
+          if (actState === "idle") peerActivityState.delete(targetId);
+          else peerActivityState.set(targetId, { state: actState, to: normalizePeerId(data.activityTo || ""), updatedAt: Date.now() });
+        }
         const rec = setPeerPresenceRecord({ sanadId: targetId, mode: presence, platform: data.platform || "mobile", ts: Date.now() });
         if (presence === "online") {
-          broadcast({ type: "presence_update", sanadId: targetId, presence, ...rec }, null, { skipInvisible: true });
+          broadcast({ type: "presence_update", sanadId: targetId, presence, online: true, ...rec }, null, { skipInvisible: true });
         }
       }
       return;
@@ -2692,7 +2786,24 @@ wss.on("connection", (ws, req) => {
     }
 
     if (data.type === "key_exchange") { const from = getVerifiedWsSender(boundId, data.from), to = normalizePeerId(data.to); if (from && to && data.pubKey) broadcast({ type: "key_exchange", from, to, pubKey: data.pubKey }, [to]); return; }
-    if (data.type === "typing") { const from = getVerifiedWsSender(boundId, data.from), to = normalizePeerId(data.to); if (from && to && from !== to && clientEntry?.presence === "online") broadcast({ type: "typing", from, to, active: Boolean(data.active) }, [to]); return; }
+    if (data.type === "typing") {
+      const from = getVerifiedWsSender(boundId, data.from);
+      const rawTo = String(data.to || "").trim();
+      if (!from || !rawTo || from === rawTo || clientEntry?.presence !== "online") return;
+      const isGroup = isGroupOrRoomId(rawTo);
+      const to = isGroup ? rawTo : normalizePeerId(rawTo);
+      if (!to) return;
+      const requestedState = normalizeActivityState(data.activity || data.state || (data.active === false ? "idle" : "typing"));
+      const active = data.active === false ? false : (requestedState !== "idle");
+      const activity = active ? requestedState : "idle";
+      markPeerActivity(from);
+      if (active) peerActivityState.set(from, { state: activity, to, updatedAt: Date.now() });
+      else peerActivityState.delete(from);
+      const targets = isGroup ? getGroupOrRoomMembers(to).filter((m) => m !== from) : [to];
+      const payload = { type: "typing", from, to, active, activity, state: activity, ts: Date.now() };
+      if (targets.length) broadcast(payload, targets);
+      return;
+    }
     if (data.type === "read_receipt") {
       const from = getVerifiedWsSender(boundId, data.from), to = normalizePeerId(data.to), msgId = String(data.id || "");
       const msg = msgId ? messagesById.get(msgId) : null;
@@ -2716,7 +2827,8 @@ wss.on("connection", (ws, req) => {
     if (data.type === "reaction_update") {
       const id = String(data.id || "").trim();
       const msg = messagesById.get(id);
-      if (msg) {
+      const actor = getVerifiedWsSender(boundId, data.from);
+      if (msg && actor) {
         msg.reactions = data.reactions && typeof data.reactions === "object" ? data.reactions : {};
         persistStore();
         broadcast({ type: "reaction_update", id, reactions: msg.reactions, to: data.to || msg.to }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
@@ -2800,8 +2912,9 @@ wss.on("connection", (ws, req) => {
       onlineClients.get(boundId).delete(clientEntry);
       if (!onlineClients.get(boundId).size) {
         onlineClients.delete(boundId);
+        peerActivityState.delete(boundId);
         const rec = setPeerPresenceRecord({ sanadId: boundId, mode: "offline", ts: Date.now() });
-        if (rec) broadcast({ type: "presence_update", sanadId: boundId, presence: "offline", online: false }, null, { skipInvisible: true });
+        if (rec) broadcast({ type: "presence_update", sanadId: boundId, presence: "offline", online: false, activity: "idle" }, null, { skipInvisible: true });
       }
     }
   });

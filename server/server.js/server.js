@@ -35,7 +35,7 @@ const ADMIN_ACCESS_KEY = String(
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
 const STRICT_VERIFICATION = String(process.env.SANAD_STRICT_VERIFICATION || "true").toLowerCase() !== "false";
 const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
-const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.16.0-sanad");
+const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.17.0-sanad-ai");
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -192,6 +192,7 @@ const LAYOUT_SAFE_CONFIG = {
   androidNoFreezeVideo: true,
   preventScrollBounce: true,
   deterministicRouteLock: true,
+  aiAssistantEnabled: true,
   composerComfort: {
     autoGrowTextarea: true,
     keepFocusOnSend: true,
@@ -1281,6 +1282,7 @@ async function sendWebPushToPeer(targetId, notif) {
   const subs = Array.isArray(store.pushSubscriptions[norm]) ? store.pushSubscriptions[norm] : [];
   const alive = []; let sent = 0, pruned = 0;
   if (pushEnabled && subs.length) {
+    const isCall = notif.kind === "call";
     const payload = JSON.stringify({
       title: notif.title || "منظومة سند",
       body: notif.body || "وصلك تحديث جديد",
@@ -1288,18 +1290,19 @@ async function sendWebPushToPeer(targetId, notif) {
       callKind: notif.callKind || "",
       callId: notif.callId || "",
       ring: Boolean(notif.ring),
+      requireInteraction: isCall,
       from: notif.from || "",
       fromName: notif.fromName || "",
       peer: notif.threadId || notif.from || "",
       threadId: notif.threadId || notif.from || "",
       url: (notif.threadId || notif.from) ? `./?peer=${encodeURIComponent(notif.threadId || notif.from)}` : "./",
-      tag: notif.kind === "call" ? `sanad-call-${notif.callId || notif.from || norm}` : `sanad-msg-${notif.threadId || notif.from || "general"}`,
+      tag: isCall ? `sanad-call-${notif.callId || notif.from || norm}` : `sanad-msg-${notif.threadId || notif.from || "general"}`,
       ts: notif.ts || Date.now()
     });
     for (const sub of subs) {
       if (!sub?.endpoint) continue;
       try {
-        await webpush.sendNotification(sub, payload, { TTL: notif.kind === "call" ? 45 : 300, urgency: notif.kind === "call" ? "high" : "normal" });
+        await webpush.sendNotification(sub, payload, { TTL: isCall ? 45 : 300, urgency: isCall ? "high" : "normal" });
         alive.push(sub); sent++;
       } catch (err) {
         if ([404, 410].includes(Number(err?.statusCode || 0))) pruned++;
@@ -1381,7 +1384,7 @@ const allowedOrigins = String(process.env.ALLOWED_ORIGINS || "").split(",").map(
 const isOriginAllowed = (origin) => (!origin || !allowedOrigins.length || allowedOrigins.includes(origin));
 
 app.use(cors({ origin: (origin, cb) => (isOriginAllowed(origin) ? cb(null, true) : cb(new Error("cors_blocked"))) }));
-app.use(express.json({ limit: "120mb" }));
+app.use(express.json({ limit: "35mb" }));
 app.use((err, _req, res, next) => {
   if (err && err.type === "entity.parse.failed") return res.status(400).json({ ok: false, error: "invalid_json" });
   next(err);
@@ -1461,9 +1464,9 @@ function handleManifest(_req, res) {
     lang: "ar",
     dir: "rtl",
     icons: [
-      { src: "/icon-192.png?v=20261221", sizes: "192x192", type: "image/png", purpose: "any maskable" },
-      { src: "/icon-512.png?v=20261221", sizes: "512x512", type: "image/png", purpose: "any maskable" },
-      { src: "/icon.svg?v=20261221", sizes: "any", type: "image/svg+xml", purpose: "any" }
+      { src: "/icon-192.png?v=20261222", sizes: "192x192", type: "image/png", purpose: "any maskable" },
+      { src: "/icon-512.png?v=20261222", sizes: "512x512", type: "image/png", purpose: "any maskable" },
+      { src: "/icon.svg?v=20261222", sizes: "any", type: "image/svg+xml", purpose: "any" }
     ]
   });
 }
@@ -1673,6 +1676,8 @@ function applyCallLifecycle(sig) {
       if (!cur || !["ringing", "ringing_confirmed", "queued"].includes(cur.state)) return;
       activeCalls.delete(callId);
       pendingCallSignals.delete(sig.to);
+      pendingIceByCall.delete(`${callId}:${sig.from}`);
+      pendingIceByCall.delete(`${callId}:${sig.to}`);
       if (!cur.logged) {
         cur.logged = true;
         appendCallLog({ callId, from: sig.from, to: sig.to, direction: "outgoing", kind: callKind, status: "missed" });
@@ -1696,6 +1701,7 @@ function applyCallLifecycle(sig) {
     pendingCallSignals.delete(sig.from);
     pendingCallSignals.delete(sig.to);
     flushIceCandidates(callId, sig.from, [sig.to]);
+    flushIceCandidates(callId, sig.to, [sig.from]);
     return;
   }
 
@@ -2463,19 +2469,38 @@ app.post("/api/support/ticket", rateLimit({ windowMs: 60_000, max: 15, keyPrefix
 app.post("/api/support/tickets", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "tickets" }), handleSupportTicket);
 
 async function handleAi(req, res) {
-  const prompt = String(req.body?.prompt || "").trim(), mode = String(req.body?.mode || "general");
-  if (!prompt) return res.json({ ok: true, reply: "مساعد سند جاهز." });
+  const prompt = String(req.body?.prompt || "").trim().slice(0, 4000);
+  const mode = String(req.body?.mode || "general").slice(0, 40);
+  const history = Array.isArray(req.body?.history) ? req.body.history.slice(-6) : [];
+  if (!prompt) return res.json({ ok: true, reply: "مساعد سند الذكي جاهز لخدمتك." });
   const geminiKey = process.env.GEMINI_API_KEY;
   if (geminiKey && typeof fetch === "function") {
     try {
       const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 12000);
+      const contents = [
+        ...history
+          .filter((h) => h && typeof h.text === "string" && h.text.trim())
+          .map((h) => ({
+            role: h.role === "assistant" || h.role === "model" ? "model" : "user",
+            parts: [{ text: String(h.text).slice(0, 2000) }]
+          })),
+        { role: "user", parts: [{ text: prompt }] }
+      ];
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: `أنت مساعد منظومة سند (${mode}).` }] }, contents: [{ parts: [{ text: prompt }] }] }),
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: `أنت مساعد منظومة سَنَد الذكي (${mode}). أجب بوضوح ودقة وباللغة العربية.` }] },
+          contents
+        }),
         signal: controller.signal
       });
       clearTimeout(timer);
-      if (r.ok) { const data = await r.json(), text = data?.candidates?.[0]?.content?.parts?.[0]?.text; if (text) return res.json({ ok: true, reply: text.trim(), provider: "gemini" }); }
+      if (r.ok) {
+        const data = await r.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) return res.json({ ok: true, reply: text.trim(), provider: "gemini" });
+      }
     } catch (_) {}
   }
   res.json({ ok: true, reply: `SANAD AI: تم استلام طلبك "${prompt}".`, provider: "local-assist" });
@@ -2510,7 +2535,7 @@ function handleRadioStream(stationKey, req, res) {
   const meta = RADIO_LIVE_META[key] || RADIO_LIVE_META.quran;
   const preferLive = String(process.env.RADIO_PREFER_LIVE || "true").toLowerCase() !== "false";
   const quranUpstream = process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || RADIO_LIVE_META.quran.defaultUpstream || "";
-  const sanadUpstream = process.env.RADIO_SANAD_URL || "";
+  const sanadUpstream = process.env.RADIO_SANAD_URL || RADIO_LIVE_META.sanad.defaultUpstream || "";
   const net = detectNetworkProfile(req);
 
   res.setHeader("Content-Type", "audio/mpeg");
@@ -2580,7 +2605,7 @@ app.get("/api/radio/frequencies", (_req, res) => res.json({ ok: true, frequencie
 app.get("/api/radio/diagnostics", (_req, res) => {
   const catalog = readRadioCatalog();
   const quranUpstream = String(process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || RADIO_LIVE_META.quran.defaultUpstream || "").trim();
-  const sanadUpstream = String(process.env.RADIO_SANAD_URL || "").trim();
+  const sanadUpstream = String(process.env.RADIO_SANAD_URL || RADIO_LIVE_META.sanad.defaultUpstream || "").trim();
   res.json({
     ok: true, activeStation: catalog.activeStation, localFallbackCount: catalog.localFallbackCount,
     quranUpstreamConfigured: Boolean(quranUpstream && isValidHttpUrl(quranUpstream)),

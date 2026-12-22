@@ -42,16 +42,16 @@ const ADMIN_ACCESS_KEY = String(
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
 const STRICT_VERIFICATION = String(process.env.SANAD_STRICT_VERIFICATION || "true").toLowerCase() !== "false";
 const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
-const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.14.2-sanad");
+const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.14.3-sanad");
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
 const VAPID_SUBJECT = String(process.env.VAPID_SUBJECT || "mailto:support@sanad.local").trim();
 
 const ROOT_DIR = path.resolve(__dirname, "..");
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, "data");
 const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
-const AUDIO_UPLOAD_DIR = process.env.AUDIO_UPLOAD_DIR || path.join(UPLOADS_DIR, "audio");
+const AUDIO_UPLOAD_DIR = process.env.AUDIO_UPLOAD_DIR ? path.resolve(process.env.AUDIO_UPLOAD_DIR) : path.join(UPLOADS_DIR, "audio");
 const STORE_FILE = path.join(DATA_DIR, "sanad-store.json");
 const ADMIN_DIR = path.join(__dirname, "admin");
 
@@ -1745,7 +1745,6 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
 
   const isGroup = isGroupOrRoomId(to);
   const scope = classifyThreadScope(to, body.scope);
-  let membershipChanged = false;
   if (isGroup) {
     const ch = store.groups.find((g) => g.id === to);
     if (ch && ch.kind === "channel") {
@@ -1755,10 +1754,10 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
     const members = getGroupOrRoomMembers(to);
     if (!members.includes(from) && from !== SUPPORT_LINE) {
       const grp = store.groups.find((g) => g.id === to);
-      if (grp) { grp.members.push(from); membershipChanged = true; }
+      if (grp) grp.members.push(from);
       else {
         const room = store.rooms.find((r) => r.code === to);
-        if (room) { room.members = room.members || []; room.members.push(from); membershipChanged = true; }
+        if (room) { room.members = room.members || []; room.members.push(from); }
       }
     }
   }
@@ -2431,11 +2430,11 @@ app.post("/api/messages/send", requireVerifiedClient({ minLevel: "otp" }), rateL
   if (result.error) return res.status(400).json({ ok: false, error: result.error });
   res.json({ ok: true, deliveredRealtime: result.delivered, ...result });
 });
-app.post("/api/messages/ack", (req, res) => {
+app.post("/api/messages/ack", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
   const id = String(req.body?.id || "").trim();
   const mode = req.body?.status === "read" || req.body?.deliveryStatus === "read" ? "read" : "delivered";
   const status = mode === "read" ? "👁" : "✓✓";
-  const actorId = normalizePeerId(req.body?.actorId || req.body?.from || "");
+  const actorId = req.verifiedActor?.id || normalizePeerId(req.body?.actorId || req.body?.from || "");
   const msg = messagesById.get(id);
   if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
   msg.status = status;
@@ -2446,10 +2445,10 @@ app.post("/api/messages/ack", (req, res) => {
   }
   res.json({ ok: true, id, status, deliveryStatus: mode });
 });
-app.post("/api/messages/edit", (req, res) => {
+app.post("/api/messages/edit", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
   const id = String(req.body?.id || "").trim();
   const text = String(req.body?.text ?? "").trim().slice(0, 8000);
-  const editorId = normalizePeerId(req.headers["x-sanad-id"] || req.body?.editorId || req.body?.from || "");
+  const editorId = req.verifiedActor?.id || normalizePeerId(req.headers["x-sanad-id"] || req.body?.editorId || req.body?.from || "");
   const msg = messagesById.get(id);
   if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
   if (editorId && normalizePeerId(msg.from) !== editorId) return res.status(403).json({ ok: false, error: "forbidden_edit_not_sender" });
@@ -2458,9 +2457,9 @@ app.post("/api/messages/edit", (req, res) => {
   broadcast({ type: "edit_message", id, text: msg.text, to: msg.to, edited: true }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
   res.json({ ok: true, message: msg });
 });
-app.post("/api/messages/delete", (req, res) => {
+app.post("/api/messages/delete", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
   const id = String(req.body?.id || "").trim();
-  const actorId = normalizePeerId(req.headers["x-sanad-id"] || req.body?.actorId || req.body?.from || "");
+  const actorId = req.verifiedActor?.id || normalizePeerId(req.headers["x-sanad-id"] || req.body?.actorId || req.body?.from || "");
   const msg = messagesById.get(id);
   const to = msg?.to || "";
   if (!msg) return res.status(404).json({ ok: false, error: "not_found" });

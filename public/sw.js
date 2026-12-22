@@ -1,5 +1,5 @@
 /* Service Worker — SANAD / سَنَد (public/sw.js) */
-const CACHE_VERSION = 'sanad-sw-v10';
+const CACHE_VERSION = 'sanad-sw-v11';
 const CORE_CACHE_NAME = `${CACHE_VERSION}-core`;
 const RUNTIME_CACHE_NAME = `${CACHE_VERSION}-runtime`;
 const ACTIVE_CACHES = new Set([CORE_CACHE_NAME, RUNTIME_CACHE_NAME]);
@@ -8,11 +8,13 @@ const NAV_TIMEOUT_MS = 6500;
 const CORE_ASSETS = [
   '/',
   '/index.html',
+  '/sanad-client-shell.html',
   '/client.html',
   '/admin.html',
   '/manifest.webmanifest',
   '/icon.svg',
   '/icon-192.png',
+  '/icon-512.png',
   '/apple-touch-icon.png',
   '/manifest-client.json',
   '/manifest-owner.json',
@@ -24,6 +26,19 @@ const CORE_ASSETS = [
   '/sanad-hotfix.js',
   '/sanad-tabs.css'
 ];
+
+const NETWORK_FIRST_PATHS = new Set([
+  '/',
+  '/index.html',
+  '/sanad-client-shell.html',
+  '/client.html',
+  '/sw.js',
+  '/sanad-hotfix.js',
+  '/sanad-runtime-fix.js',
+  '/sanad-rtc-fix.js',
+  '/sanad-server-bridge.js',
+  '/sanad-sync-api.js'
+]);
 
 const BYPASS_PREFIXES = [
   '/api/',
@@ -186,6 +201,7 @@ self.addEventListener('fetch', (event) => {
         .catch(async () => {
           const cachedPage =
             (await matchAnyCache(request)) ||
+            (await matchAnyCache('/sanad-client-shell.html')) ||
             (await matchAnyCache('/client.html')) ||
             (await matchAnyCache('/index.html'));
           return (
@@ -196,6 +212,21 @@ self.addEventListener('fetch', (event) => {
             })
           );
         })
+    );
+    return;
+  }
+
+  // ملفات التشغيل الحساسة: شبكة أولاً لضمان عدم بقاء إصدار قديم يربك المكالمات
+  if (NETWORK_FIRST_PATHS.has(url.pathname)) {
+    event.respondWith(
+      fetchWithTimeout(request, NAV_TIMEOUT_MS)
+        .then((response) => {
+          if (response && response.status === 200) {
+            cachePutSafe(CORE_CACHE_NAME, url.pathname, response);
+          }
+          return response;
+        })
+        .catch(async () => (await matchAnyCache(request)) || new Response('', { status: 504 }))
     );
     return;
   }
@@ -220,7 +251,7 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-/* 5. الإشعارات الفورية */
+/* 5. الإشعارات الفورية والرنين */
 self.addEventListener('push', (event) => {
   if (!event.data) return;
 
@@ -233,23 +264,27 @@ self.addEventListener('push', (event) => {
 
   const peer = String(payload.peer || payload.from || '').trim();
   const kind = payload.kind || 'message';
+  const isCall = kind === 'call';
 
   const options = {
-    body: payload.body || 'لديك إشعار جديد',
+    body: payload.body || (isCall ? 'مكالمة واردة — اضغط للرد' : 'لديك إشعار جديد'),
     icon: payload.icon || '/icon-192.png',
     badge: payload.badge || '/icon-192.png',
-    tag: payload.tag || (peer ? `sanad-${peer}` : 'sanad-alert'),
+    tag: payload.tag || (isCall ? `sanad-call-${payload.callId || peer || 'ring'}` : (peer ? `sanad-${peer}` : 'sanad-alert')),
     renotify: true,
+    silent: false,
+    vibrate: isCall ? [500, 250, 500, 250, 500] : [200, 100, 200],
     data: {
       url: payload.url || (peer ? `/?peer=${encodeURIComponent(peer)}` : '/'),
       peer,
       msgId: payload.msgId || '',
       callId: payload.callId || '',
+      callKind: payload.callKind || 'audio',
       kind
     }
   };
 
-  if (kind === 'call') {
+  if (isCall) {
     options.requireInteraction = true;
     options.actions = [
       { action: 'accept-call', title: '📞 رد' },
@@ -297,6 +332,7 @@ self.addEventListener('notificationclick', (event) => {
             peer: notifData.peer || '',
             msgId: notifData.msgId || '',
             callId: notifData.callId || '',
+            callKind: notifData.callKind || 'audio',
             kind: notifData.kind || 'message',
             action,
             url: targetUrl
@@ -325,7 +361,31 @@ self.addEventListener('notificationclick', (event) => {
   );
 });
 
-/* 7. تجدد اشتراك الإشعارات */
+/* 7. إغلاق الإشعار */
+self.addEventListener('notificationclose', (event) => {
+  const notifData = event.notification?.data || {};
+  if (notifData.kind !== 'call') return;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) =>
+      Promise.all(
+        clients.map((client) => {
+          if (client.url.startsWith(self.location.origin) && 'postMessage' in client) {
+            try {
+              client.postMessage({
+                type: 'SANAD_CALL_NOTIFICATION_DISMISSED',
+                peer: notifData.peer || '',
+                callId: notifData.callId || ''
+              });
+            } catch (_) {}
+          }
+          return null;
+        })
+      )
+    )
+  );
+});
+
+/* 8. تجدد اشتراك الإشعارات */
 self.addEventListener('pushsubscriptionchange', (event) => {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) =>

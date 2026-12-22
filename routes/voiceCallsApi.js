@@ -3,7 +3,7 @@
 
 const path = require("path");
 
-const MODULE_VERSION = "20.3.0-sanad";
+const MODULE_VERSION = "20.4.0-sanad";
 const DEFAULT_CALLS_LIMIT = 50;
 const MAX_CALLS_LIMIT = 200;
 const SIGNAL_TTL_MS = 180_000;
@@ -182,12 +182,28 @@ function normalizeCallStatus(rawStatus, fallback = "ended") {
 function normalizeSignalAction(rawAction) {
   const a = String(rawAction || "candidate").trim().toLowerCase();
   if (a === "ice") return "candidate";
+  if (a === "hold_on") return "hold";
+  if (a === "hold_off") return "unhold";
+  if (a === "mute_on") return "mute";
+  if (a === "mute_off") return "unmute";
   return a || "candidate";
 }
 
 function pruneExpiredSignals(list, now = Date.now()) {
   if (!Array.isArray(list)) return [];
   return list.filter((item) => item && now - Number(item.ts || 0) <= SIGNAL_TTL_MS);
+}
+
+function pruneAllCallSignals(now = Date.now()) {
+  if (!state.callSignals || typeof state.callSignals !== "object") return;
+  for (const key of Object.keys(state.callSignals)) {
+    const pruned = pruneExpiredSignals(state.callSignals[key], now);
+    if (pruned.length === 0) {
+      delete state.callSignals[key];
+    } else {
+      state.callSignals[key] = pruned.slice(-MAX_SIGNALS_PER_KEY);
+    }
+  }
 }
 
 function withTimeout(promiseOrValue, timeoutMs = SESSION_LOOKUP_TIMEOUT_MS) {
@@ -277,12 +293,22 @@ function enqueueCallSignal(targetCard, signal) {
   const key = normalizeSignalKey(targetCard);
   if (!key) return;
   const now = Date.now();
+  pruneAllCallSignals(now);
   const existing = pruneExpiredSignals(state.callSignals[key], now);
   existing.push({
     ...signal,
     ts: now
   });
   state.callSignals[key] = existing.slice(-MAX_SIGNALS_PER_KEY);
+}
+
+function dequeueCallSignals(targetCard, now = Date.now()) {
+  const key = normalizeSignalKey(targetCard);
+  if (!key) return [];
+  pruneAllCallSignals(now);
+  const current = pruneExpiredSignals(state.callSignals[key], now);
+  delete state.callSignals[key];
+  return current;
 }
 
 function buildTurnCapabilitySummary(headers) {
@@ -342,6 +368,7 @@ async function handleVoiceCallsApi({
       return reply(200, {
         ok: true,
         version: MODULE_VERSION,
+        serverTime: Date.now(),
         ...summary
       });
     }
@@ -363,9 +390,14 @@ async function handleVoiceCallsApi({
       }
 
       const action = normalizeSignalAction(body && body.action);
-      const callKind = String((body && (body.callKind || body.callType)) || "audio").toLowerCase() === "video" ? "video" : "audio";
+      const callKind =
+        String((body && (body.callKind || body.callType)) || "audio").toLowerCase() === "video"
+          ? "video"
+          : "audio";
+      const callId = String((body && body.callId) || "").trim();
+
       enqueueCallSignal(target, {
-        callId: String((body && body.callId) || ""),
+        callId,
         from: auth.actorCard,
         to: target,
         action,
@@ -387,7 +419,14 @@ async function handleVoiceCallsApi({
         persistStateSafe();
       }
 
-      return reply(200, { ok: true, queued: true, action, version: MODULE_VERSION });
+      return reply(200, {
+        ok: true,
+        queued: true,
+        action,
+        callId,
+        serverTime: Date.now(),
+        version: MODULE_VERSION
+      });
     }
 
     if (pathname === "/api/client/calls/signals" && method === "GET") {
@@ -399,10 +438,14 @@ async function handleVoiceCallsApi({
       });
       if (!auth.ok) return reply(auth.status, auth.payload);
 
-      const key = auth.actorCard;
-      const current = pruneExpiredSignals(state.callSignals[key]);
-      state.callSignals[key] = [];
-      return reply(200, { ok: true, signals: current, version: MODULE_VERSION });
+      const now = Date.now();
+      const current = dequeueCallSignals(auth.actorCard, now);
+      return reply(200, {
+        ok: true,
+        signals: current,
+        serverTime: now,
+        version: MODULE_VERSION
+      });
     }
 
     if (!voiceCallService) {
@@ -467,9 +510,9 @@ async function handleVoiceCallsApi({
         });
       }
 
-      const rawCalleeCard = normalizeCard(body && body.calleeCard);
-      const calleeCard = isValidSanadCard(rawCalleeCard) ? rawCalleeCard : "";
       const calleeTarget = String((body && body.calleeTarget) || "").trim();
+      const rawCalleeCard = normalizeCard((body && body.calleeCard) || calleeTarget);
+      const calleeCard = isValidSanadCard(rawCalleeCard) ? rawCalleeCard : "";
       const channel = String((body && body.channel) || "").trim();
 
       if (calleeCard && calleeCard === callerCard) {

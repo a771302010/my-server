@@ -263,6 +263,8 @@
       tab: "chats",
       chatView: "list",
       myNum: "",
+      sessionToken: "",
+      verification: null,
       holderName: "حساب Sanad",
       holderCountry: "اليمن",
       holderEmail: "",
@@ -290,11 +292,12 @@
     };
 
     const PERSIST_KEYS = [
-      "myNum", "holderName", "holderCountry", "holderEmail", "plan",
+      "myNum", "sessionToken", "verification", "holderName", "holderCountry", "holderEmail", "plan",
       "voucherCode", "contacts", "messages", "pendingQueue", "stationId", "theme"
     ];
 
-    let ws = null, reconnectDelay = 1500, pc = null, localStream = null, remoteStream = null, typingTimer = null;
+    let ws = null, reconnectTimer = null, reconnectDelay = 1500, pc = null, localStream = null, remoteStream = null, typingTimer = null;
+    let pendingRemoteIce = [], syncingNow = false;
     const radioAudio = new Audio();
     radioAudio.preload = "none";
 
@@ -306,6 +309,7 @@
       return s;
     };
     const valid88 = (v) => /^88\d{4,12}$/.test(clean(v));
+    const safeId = (v) => String(v || "").replace(/[^A-Za-z0-9_-]/g, "");
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     const nowTime = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -356,10 +360,17 @@
       return hit ? hit.name : c;
     }
 
+    function authHeaders() {
+      const h = { "Content-Type": "application/json" };
+      if (S.sessionToken) h["Authorization"] = `Bearer ${S.sessionToken}`;
+      if (S.myNum) h["X-Sanad-Id"] = clean(S.myNum);
+      return h;
+    }
+
     async function apiGet(path) {
       for (const base of API_BASES) {
         try {
-          const r = await fetch(base + path);
+          const r = await fetch(base + path, { headers: S.sessionToken ? { Authorization: `Bearer ${S.sessionToken}` } : {} });
           if (r.ok) return await r.json().catch(() => null);
         } catch (_) {}
       }
@@ -371,10 +382,17 @@
         try {
           const r = await fetch(base + path, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: authHeaders(),
             body: JSON.stringify(body)
           });
           if (r.ok) return await r.json().catch(() => ({ ok: true }));
+          if (r.status === 401 || r.status === 403) {
+            const errJson = await r.json().catch(() => ({}));
+            if (errJson?.needsReverification) {
+              toast("يلزم التحقق من الحساب أو إعادة تفعيل OTP");
+              return errJson;
+            }
+          }
         } catch (_) {}
       }
       if (queue) { S.pendingQueue.push({ path, body }); save(); }
@@ -387,36 +405,42 @@
       S.pendingQueue = [];
       for (const it of batch) {
         const r = await apiPost(it.path, it.body, false);
-        if (!r) S.pendingQueue.push(it);
+        if (!r || r.needsReverification) S.pendingQueue.push(it);
       }
       save();
     }
 
     async function syncDirectoryAndMessages() {
-      const dir = await apiGet("/api/contacts/directory");
-      if (Array.isArray(dir?.contacts) && dir.contacts.length) {
-        const map = new Map(S.contacts.map(c => [clean(c.code), c]));
-        for (const c of dir.contacts) {
-          const code = clean(c.code);
-          if (code) map.set(code, { code, name: c.name || code });
+      if (syncingNow) return;
+      syncingNow = true;
+      try {
+        const dir = await apiGet("/api/contacts/directory");
+        if (Array.isArray(dir?.contacts) && dir.contacts.length) {
+          const map = new Map(S.contacts.map(c => [clean(c.code), c]));
+          for (const c of dir.contacts) {
+            const code = clean(c.code);
+            if (code) map.set(code, { code, name: c.name || code });
+          }
+          S.contacts = Array.from(map.values());
         }
-        S.contacts = Array.from(map.values());
-      }
-      if (S.myNum) {
-        const sync = await apiGet(`/api/messages/sync?sanadId=${encodeURIComponent(clean(S.myNum))}`);
-        if (Array.isArray(sync?.messages) && sync.messages.length) {
-          const seen = new Set(S.messages.map(m => m.id));
-          for (const m of sync.messages) {
-            if (!m?.id || seen.has(m.id)) continue;
-            const seed = ["dm", clean(m.from), clean(m.to)].sort().join(":");
-            m.plainText = await decryptText(m.text, seed);
-            S.messages.push(m);
-            seen.add(m.id);
+        if (S.myNum) {
+          const sync = await apiGet(`/api/messages/sync?sanadId=${encodeURIComponent(clean(S.myNum))}`);
+          if (Array.isArray(sync?.messages) && sync.messages.length) {
+            const seen = new Set(S.messages.map(m => m.id));
+            for (const m of sync.messages) {
+              if (!m?.id || seen.has(m.id)) continue;
+              const seed = ["dm", clean(m.from), clean(m.to)].sort().join(":");
+              m.plainText = await decryptText(m.text, seed);
+              S.messages.push(m);
+              seen.add(m.id);
+            }
           }
         }
+        save();
+        render();
+      } finally {
+        syncingNow = false;
       }
-      save();
-      render();
     }
 
     /* Live Radio Engine */
@@ -447,6 +471,12 @@
       try { radioAudio.pause(); radioAudio.removeAttribute("src"); radioAudio.load(); } catch (_) {}
       save(); render();
     }
+
+    radioAudio.addEventListener("error", () => {
+      if (S.radioOn) {
+        setTimeout(() => { if (S.radioOn) startRadio(S.stationId); }, 2500);
+      }
+    });
 
     /* E2EE AES-GCM */
     function bytesToB64(arr) {
@@ -490,12 +520,28 @@
       const r = await apiPost("/api/auth/otp", { channel: "email", target }, false);
       S.otpSent = true;
       render();
-      toast(r?.delivery || "تم إرسال رمز التحقق");
+      const devHint = r?.devOtp ? ` (${r.devOtp})` : "";
+      toast((r?.delivery || "تم إرسال رمز التحقق") + devHint);
     }
 
     async function issueCard(planId, otpInput) {
       if (!S.holderName.trim() || !S.holderCountry.trim() || !S.holderEmail.trim()) {
         return toast("أكمل الاسم والدولة والبريد الإلكتروني");
+      }
+      const otpCode = String(otpInput || "").trim();
+      if (otpCode) {
+        const vr = await apiPost("/api/auth/verify-otp", {
+          target: S.holderEmail.trim(),
+          email: S.holderEmail.trim(),
+          code: otpCode,
+          fullName: S.holderName.trim(),
+          countryCode: "YE",
+          planId
+        }, false);
+        if (vr?.ok && vr.sessionToken) {
+          S.sessionToken = vr.sessionToken;
+          S.verification = vr.verification || { verified: true, level: "otp" };
+        }
       }
       const r = await apiPost("/api/cards/issue", {
         ownerCode: S.myNum || "account",
@@ -503,7 +549,7 @@
         fullName: S.holderName.trim(),
         country: S.holderCountry.trim(),
         contact: S.holderEmail.trim(),
-        otp: String(otpInput || "").trim()
+        otp: otpCode
       }, false);
 
       if (r?.ok && r.card) {
@@ -527,6 +573,7 @@
       if (r?.ok && r.activeCode) {
         S.myNum = r.activeCode;
         S.voucherCode = voucherCode;
+        if (r.sessionToken) S.sessionToken = r.sessionToken;
         save(); regWs(); render();
         toast("تم تفعيل البطاقة: " + S.myNum);
       } else {
@@ -587,14 +634,14 @@
         hit.reactions = Object.assign({}, hit.reactions || {}, { [S.myNum || "me"]: emoji });
         save(); render();
       }
-      sendWs({ type: "message_reaction", id, emoji, from: S.myNum });
+      sendWs({ type: "reaction_update", id, reactions: hit?.reactions || {}, to: hit?.to || S.peerNum, from: S.myNum });
     }
 
     async function deleteMsg(id) {
       S.messages = S.messages.filter(m => m.id !== id);
       save(); render();
-      sendWs({ type: "delete_message", id });
-      await apiPost("/api/messages/delete", { id }, false);
+      sendWs({ type: "delete_message", id, from: S.myNum });
+      await apiPost("/api/messages/delete", { id, from: S.myNum }, false);
     }
 
     function notifyTyping() {
@@ -625,8 +672,18 @@
       }
     }
 
+    async function flushPendingIce() {
+      if (!pc || !pc.remoteDescription || !pendingRemoteIce.length) return;
+      const list = [...pendingRemoteIce];
+      pendingRemoteIce = [];
+      for (const c of list) {
+        try { await pc.addIceCandidate(new RTCIceCandidate(c)); } catch (_) {}
+      }
+    }
+
     async function ensurePeerConnection(peer, kind) {
       if (pc) return pc;
+      pendingRemoteIce = [];
       pc = new RTCPeerConnection({ iceServers: ICE });
       remoteStream = new MediaStream();
       pc.ontrack = (ev) => {
@@ -700,6 +757,7 @@
         S.tab = "calls";
         render();
         await conn.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+        await flushPendingIce();
         const ans = await conn.createAnswer();
         await conn.setLocalDescription(ans);
         S.call.status = "متصل";
@@ -710,10 +768,15 @@
         render();
       } else if (sig.action === "answer" && sig.sdp) {
         await conn.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+        await flushPendingIce();
         S.call.status = "متصل";
         render();
       } else if ((sig.action === "candidate" || sig.action === "ice") && sig.candidate) {
-        try { await conn.addIceCandidate(new RTCIceCandidate(sig.candidate)); } catch (_) {}
+        if (conn.remoteDescription) {
+          try { await conn.addIceCandidate(new RTCIceCandidate(sig.candidate)); } catch (_) {}
+        } else {
+          pendingRemoteIce.push(sig.candidate);
+        }
       }
     }
 
@@ -725,8 +788,10 @@
     }
 
     function endCall(sendEnd = true) {
+      pendingRemoteIce = [];
       if (pc) { try { pc.close(); } catch (_) {} pc = null; }
       if (localStream) localStream.getTracks().forEach(t => t.stop());
+      if (remoteStream) remoteStream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
       localStream = null; remoteStream = null;
       const t = S.call.target;
       const callId = S.call.callId;
@@ -740,15 +805,28 @@
 
     /* WebSocket */
     function sendWs(p) { if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(p)); } catch (_) {} } }
-    function regWs() { sendWs({ type: "register_sanad", sanadId: S.myNum || "", presence: "online" }); }
+    function regWs() {
+      sendWs({
+        type: "register_sanad",
+        sanadId: S.myNum || "",
+        sessionToken: S.sessionToken || "",
+        presence: "online"
+      });
+    }
 
     function initWs() {
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
       try {
         const proto = location.protocol === "https:" ? "wss:" : "ws:";
         const host = location.host || "my-server-t0s5.onrender.com";
         ws = new WebSocket(`${proto}//${host}/ws`);
         ws.onopen = () => { S.wsOn = true; reconnectDelay = 1500; regWs(); flushQueue(); syncDirectoryAndMessages(); renderHdr(); };
-        ws.onclose = () => { S.wsOn = false; renderHdr(); setTimeout(initWs, reconnectDelay); reconnectDelay = Math.min(12000, reconnectDelay * 1.4); };
+        ws.onclose = () => {
+          S.wsOn = false; ws = null; renderHdr();
+          reconnectTimer = setTimeout(initWs, reconnectDelay);
+          reconnectDelay = Math.min(12000, reconnectDelay * 1.4);
+        };
         ws.onmessage = async (ev) => {
           const p = JSON.parse(ev.data || "null");
           if (!p) return;
@@ -834,16 +912,18 @@
             const out = clean(m.from) === me;
             const mark = out ? (m.read ? "✓✓" : m.synced ? "✓" : "…") : "";
             const rx = m.reactions ? Object.values(m.reactions).join(" ") : "";
+            const mid = safeId(m.id);
+            const audioHtml = m.audioUrl ? `<div style="margin-top:6px;"><audio controls preload="metadata" src="${esc(m.audioUrl)}" style="max-width:240px;height:34px;"></audio></div>` : "";
             return `
               <div class="msg ${out ? "out" : "in"}">
-                <div class="bubble">${esc(m.plainText || m.text)}</div>
+                <div class="bubble">${esc(m.plainText || m.text)}${audioHtml}</div>
                 <div class="msg-meta">
                   <span>${esc(m.time || "")}</span>
                   <span>${mark}</span>
                   ${rx ? `<span>${esc(rx)}</span>` : ""}
                   <span class="msg-actions">
-                    <button type="button" onclick="sendReaction('${esc(m.id)}','👍')">👍</button>
-                    ${out ? `<button type="button" onclick="deleteMsg('${esc(m.id)}')">🗑</button>` : ""}
+                    <button type="button" onclick="sendReaction('${mid}','👍')">👍</button>
+                    ${out ? `<button type="button" onclick="deleteMsg('${mid}')">🗑</button>` : ""}
                   </span>
                 </div>
               </div>`;
@@ -859,7 +939,10 @@
       if (S.tab === "chats") {
         view.innerHTML = `<div class="group-box">${
           S.contacts.length
-            ? S.contacts.map(c => `<div class="item-row" onclick="S.peerNum='${esc(c.code)}';S.chatView='thread';render();"><div class="item-left"><span class="avatar">${esc(c.name[0] || "8")}</span><div style="min-width:0;"><div class="item-title">${esc(c.name)}</div><div class="item-sub">${esc(c.code)}</div></div></div><span class="nav-chevron" data-nav="enter" data-arrow-base="right">›</span></div>`).join("")
+            ? S.contacts.map(c => {
+                const code = clean(c.code);
+                return `<div class="item-row" onclick="S.peerNum='${code}';S.chatView='thread';render();"><div class="item-left"><span class="avatar">${esc((c.name || "8")[0])}</span><div style="min-width:0;"><div class="item-title">${esc(c.name)}</div><div class="item-sub">${esc(code)}</div></div></div><span class="nav-chevron" data-nav="enter" data-arrow-base="right">›</span></div>`;
+              }).join("")
             : `<div class="group-pad muted">لا توجد محادثات بعد. أضف جهة اتصال من تبويب «الجهات».</div>`
         }</div>`;
         syncArrows();
@@ -871,7 +954,10 @@
           ${S.addOpen ? `<div class="group-box"><div class="group-pad"><input class="inp" placeholder="الاسم" value="${esc(S.newName)}" oninput="S.newName=this.value;" /><div class="row"><input class="inp" placeholder="رقم 88" value="${esc(S.newNum)}" oninput="S.newNum=clean(this.value);this.value=S.newNum;" style="flex:1;" /><button type="button" class="btn pri" onclick="saveContact(S.newName,S.newNum)">حفظ</button></div></div></div>` : ""}
           <div class="group-box">${
             S.contacts.length
-              ? S.contacts.map(c => `<div class="item-row" onclick="S.peerNum='${esc(c.code)}';S.tab='chats';S.chatView='thread';render();"><div class="item-left"><span class="avatar">${esc(c.name[0] || "8")}</span><div style="min-width:0;"><div class="item-title">${esc(c.name)}</div><div class="item-sub">${esc(c.code)}</div></div></div><button type="button" class="icon-btn" aria-label="اتصال" onclick="event.stopPropagation();startCall('audio','${esc(c.code)}')">📞</button></div>`).join("")
+              ? S.contacts.map(c => {
+                  const code = clean(c.code);
+                  return `<div class="item-row" onclick="S.peerNum='${code}';S.tab='chats';S.chatView='thread';render();"><div class="item-left"><span class="avatar">${esc((c.name || "8")[0])}</span><div style="min-width:0;"><div class="item-title">${esc(c.name)}</div><div class="item-sub">${esc(code)}</div></div></div><button type="button" class="icon-btn" aria-label="اتصال" onclick="event.stopPropagation();startCall('audio','${code}')">📞</button></div>`;
+                }).join("")
               : `<div class="group-pad muted">اضغط + لإضافة رقم 88.</div>`
           }</div>
         `;
@@ -923,7 +1009,7 @@
               </div>
             </div>
             <div class="row">
-              ${S.stations.map(st => `<button type="button" class="btn mini ${st.id === S.stationId ? "pri" : "sec"}" onclick="startRadio('${esc(st.id)}')">${esc(st.name)}</button>`).join("")}
+              ${S.stations.map(st => `<button type="button" class="btn mini ${st.id === S.stationId ? "pri" : "sec"}" onclick="startRadio('${safeId(st.id)}')">${esc(st.name)}</button>`).join("")}
             </div>
           </div></div>
         `;
@@ -953,7 +1039,7 @@
             <input id="otpInp" class="inp" placeholder="رمز OTP" style="max-width:150px;" />
           </div>
           <div class="row">
-            ${PLANS.map(p => `<button type="button" class="btn mini ${p.id === "vip10" ? "gold" : "sec"}" onclick="issueCard('${p.id}',document.getElementById('otpInp')?.value)">${p.prefix} (${p.price})</button>`).join("")}
+            ${PLANS.map(p => `<button type="button" class="btn mini ${p.id === "vip10" ? "gold" : "sec"}" onclick="issueCard('${safeId(p.id)}',document.getElementById('otpInp')?.value)">${p.prefix} (${p.price})</button>`).join("")}
           </div>
           <div class="row">
             <input id="voucherInp" class="inp" placeholder="كود تفعيل بطاقة (SND-...)" value="${esc(S.voucherCode)}" style="flex:1;" />
@@ -984,6 +1070,17 @@
     });
     msgInp.addEventListener("focus", () => document.body.classList.add("kb-open"));
     msgInp.addEventListener("blur", () => document.body.classList.remove("kb-open"));
+
+    if (window.visualViewport) {
+      const updateKbOffset = () => {
+        const vv = window.visualViewport;
+        const offset = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+        document.documentElement.style.setProperty("--sanad-kb-offset", `${offset}px`);
+        document.body.classList.toggle("sanad-keyboard-open", offset > 80);
+      };
+      window.visualViewport.addEventListener("resize", updateKbOffset);
+      window.visualViewport.addEventListener("scroll", updateKbOffset);
+    }
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {

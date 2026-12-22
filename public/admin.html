@@ -432,6 +432,7 @@
       'use strict';
 
       const SUPPORT_LINE = '88885059';
+      const CLIENT_KEY = 'sanad_clean_v2';
       const TIER_PREFIX = {
         TIER_1_VIP_10: '8888',
         TIER_2_5: '885',
@@ -442,6 +443,35 @@
 
       let pollTimeoutId = null;
       let isProbing = false;
+
+      const getSavedSession = () => {
+        try {
+          return JSON.parse(localStorage.getItem(CLIENT_KEY) || 'null') || {};
+        } catch (_) {
+          return {};
+        }
+      };
+
+      const buildHeaders = (extra = {}) => {
+        const sess = getSavedSession();
+        const h = Object.assign({ 'Content-Type': 'application/json' }, extra);
+        if (sess.sessionToken) h['Authorization'] = `Bearer ${sess.sessionToken}`;
+        if (sess.myNum) h['X-Sanad-Id'] = String(sess.myNum).replace(/[^\d]/g, '');
+        return h;
+      };
+
+      const fetchWithTimeout = async (url, opts = {}, timeoutMs = 8000) => {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+        try {
+          if (window.SanadServerBridge && typeof window.SanadServerBridge.fetch === 'function') {
+            return await window.SanadServerBridge.fetch(url, Object.assign({}, opts, ctrl ? { signal: ctrl.signal } : {}));
+          }
+          return await fetch(url, Object.assign({}, opts, ctrl ? { signal: ctrl.signal } : {}));
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      };
 
       const setLed = (el, stateClass, labelText) => {
         if (!el) return;
@@ -511,9 +541,11 @@
 
         try {
           const [healthRes, stateRes, contactsRes] = await Promise.all([
-            fetch('/health', { cache: 'no-store' }).catch(() => null),
-            fetch('/api/state', { cache: 'no-store' }),
-            fetch('/api/contacts', { cache: 'no-store' }).catch(() => null)
+            fetchWithTimeout('/health', { cache: 'no-store' }).catch(() => null),
+            fetchWithTimeout('/api/state', { cache: 'no-store' }),
+            fetchWithTimeout('/api/contacts', { cache: 'no-store' })
+              .then((r) => (r && r.ok ? r : fetchWithTimeout('/api/contacts/directory', { cache: 'no-store' })))
+              .catch(() => null)
           ]);
           if (!stateRes.ok) throw new Error('bad status');
 
@@ -530,9 +562,13 @@
           );
           setLed(latEl, elapsedMs < 900 ? 'green' : 'amber', `${elapsedMs} ms`);
 
-          const cards = Array.isArray(contactsData.contacts) ? contactsData.contacts : [];
+          const cards = Array.isArray(contactsData.contacts)
+            ? contactsData.contacts
+            : (Array.isArray(stateData.contacts) ? stateData.contacts : []);
           const messages = Array.isArray(stateData.messages) ? stateData.messages : [];
-          const onlineCount = Array.isArray(stateData.onlineIds) ? stateData.onlineIds.length : 0;
+          const onlineCount = Array.isArray(stateData.onlineIds)
+            ? stateData.onlineIds.length
+            : Number(stateData.onlineCount || 0);
           const radioLive = Boolean(stateData.radio && stateData.radio.live);
 
           document.getElementById('statCards').textContent = String(cards.length);
@@ -561,7 +597,7 @@
           return;
         }
         box.innerHTML = cards.slice(0, 25).map((c) => {
-          const rawNum = c.sanadCode || c.cardNumber || c.protocolCode || '';
+          const rawNum = c.sanadCode || c.code || c.cardNumber || c.protocolCode || '';
           const num = clean88(rawNum) || rawNum;
           return `
             <div class="item-row">
@@ -569,19 +605,34 @@
                 <strong class="ltr">${esc(num)}</strong> • <span>${esc(c.name || c.subscriberName || '')}</span>
                 <div style="color:#94a3b8;font-size:11px;">${esc(c.tier || '')} (${esc(c.country || c.countryCode || 'GLOBAL')})</div>
               </div>
-              <span style="color:#5eead4;font-weight:700;">${c.permanent ? 'دائم' : 'نشط'}</span>
+              <div class="row" style="margin-top:0;">
+                <button type="button" class="sec" data-copy-code="${esc(num)}" style="padding:4px 8px;font-size:11px;">نسخ</button>
+                <span style="color:#5eead4;font-weight:700;">${c.permanent ? 'دائم' : 'نشط'}</span>
+              </div>
             </div>
           `;
         }).join('');
+
+        box.querySelectorAll('[data-copy-code]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const val = btn.getAttribute('data-copy-code') || '';
+            try {
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(val);
+                setLog(`تم نسخ رقم البطاقة: ${val}`);
+              }
+            } catch (_) {}
+          });
+        });
       };
 
       const deleteMessageFromBoth = async (msgId) => {
         if (!msgId) return;
         try {
-          const res = await fetch('/api/messages/delete', {
+          const res = await fetchWithTimeout('/api/messages/delete', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ messageId: msgId })
+            headers: buildHeaders(),
+            body: JSON.stringify({ id: msgId, messageId: msgId })
           });
           const data = await res.json().catch(() => ({}));
           if (res.ok && data && data.ok) {
@@ -606,7 +657,7 @@
         box.innerHTML = visibleMsgs.slice(-25).reverse().map((m) => `
           <div class="item-row">
             <div style="min-width:0;flex:1;">
-              <strong>${esc(m.senderId || m.senderName || 'مستخدم')}</strong>:
+              <strong>${esc(m.senderId || m.from || m.senderName || 'مستخدم')}</strong>:
               <span>${esc(m.text || ((m.audioUrl || m.audioDataUrl) ? '[رسالة صوتية]' : (m.attachName ? `[مرفق: ${m.attachName}]` : '[مرفق]')))}</span>
             </div>
             <button type="button" class="danger" data-del-msg="${esc(m.id)}" style="padding:5px 10px;font-size:11px;">حذف</button>
@@ -626,9 +677,9 @@
         const sanadCode = clean88(raw);
         if (!sanadCode) return;
         try {
-          const res = await fetch('/api/contacts/verify', {
+          const res = await fetchWithTimeout('/api/contacts/verify', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: buildHeaders(),
             body: JSON.stringify({ sanadCode })
           });
           const data = await res.json().catch(() => ({}));
@@ -647,10 +698,10 @@
         const sanadCode = generate88Number(tier, customInp ? customInp.value : '');
 
         try {
-          const res = await fetch('/api/contacts/upsert', {
+          const res = await fetchWithTimeout('/api/contacts/upsert', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sanadCode, name, tier, country: 'YE', source: 'admin_portal' })
+            headers: buildHeaders(),
+            body: JSON.stringify({ sanadCode, name, tier, country: 'YE', permanent: true, source: 'admin_portal' })
           });
           const data = await res.json().catch(() => ({}));
           if (res.ok && data && data.ok !== false) {
@@ -669,7 +720,10 @@
       document.getElementById('resetCardsBtn')?.addEventListener('click', async () => {
         if (!window.confirm('تأكيد تصفير البيانات والإرسالات المسجلة على الخادم؟')) return;
         try {
-          const res = await fetch('/api/system/reset', { method: 'POST' });
+          const res = await fetchWithTimeout('/api/system/reset', {
+            method: 'POST',
+            headers: buildHeaders()
+          });
           const data = await res.json().catch(() => ({}));
           setLog(JSON.stringify(data, null, 2));
           await probeServer();
@@ -683,12 +737,13 @@
         const text = (inp && inp.value ? inp.value : '').trim();
         if (!text) return;
         try {
-          const res = await fetch('/api/messages/send', {
+          const res = await fetchWithTimeout('/api/messages/send', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: buildHeaders(),
             body: JSON.stringify({
               threadId: 'channel:admin',
               senderId: SUPPORT_LINE,
+              from: SUPPORT_LINE,
               text
             })
           });
@@ -709,9 +764,9 @@
         const prompt = (document.getElementById('aiPromptInp')?.value || '').trim() ||
           'فحص الجاهزية الكاملة لصفحة الإدارة والبروتوكول';
         try {
-          const res = await fetch('/api/ai/chat', {
+          const res = await fetchWithTimeout('/api/ai/chat', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: buildHeaders(),
             body: JSON.stringify({ prompt, mode: 'chat', lang: 'ar', sanadId: SUPPORT_LINE })
           });
           const data = await res.json().catch(() => ({}));
@@ -782,6 +837,8 @@
           probeServer();
         }
       });
+
+      window.addEventListener('pagehide', clearPollTimer);
 
       probeServer();
     })();

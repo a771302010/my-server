@@ -141,95 +141,22 @@
     .keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
     .key { height: 44px; border-radius: 13px; border: 1px solid rgba(229, 198, 155, 0.35); background: var(--surface-2); color: var(--text); font-size: 18px; font-weight: 900; cursor: pointer; }
 
-    /* ===== تنسيق تبويب المكالمات بأسلوب واتساب ===== */
-    .wa-calls-actions {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 8px;
-      margin-bottom: 4px;
-    }
-    .wa-calls-act-btn {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 11px 6px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      color: var(--text);
-      font-family: var(--font);
-      font-size: 11px;
-      font-weight: 800;
-      cursor: pointer;
-      box-shadow: var(--bubble-shadow);
-      transition: transform 0.12s ease, background 0.15s ease;
-    }
+    .wa-calls-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 4px; }
+    .wa-calls-act-btn { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 11px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--text); font-family: var(--font); font-size: 11px; font-weight: 800; cursor: pointer; box-shadow: var(--bubble-shadow); transition: transform 0.12s ease, background 0.15s ease; }
     .wa-calls-act-btn:active { transform: scale(0.96); }
-    .wa-calls-act-ico {
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--accent);
-      display: grid;
-      place-items: center;
-      font-size: 17px;
-    }
-    .wa-calls-act-btn.primary .wa-calls-act-ico {
-      background: linear-gradient(145deg, #2563eb, #1d4ed8);
-      color: #fff;
-      border-color: transparent;
-    }
-    .wa-calls-act-btn.gold .wa-calls-act-ico {
-      background: linear-gradient(145deg, #e5c69b, #b68349);
-      color: #16130e;
-      border-color: transparent;
-    }
-    .wa-call-log-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 11px 13px;
-      border-bottom: 1px solid rgba(214, 174, 122, 0.10);
-      cursor: pointer;
-    }
+    .wa-calls-act-ico { width: 40px; height: 40px; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--border); color: var(--accent); display: grid; place-items: center; font-size: 17px; }
+    .wa-calls-act-btn.primary .wa-calls-act-ico { background: linear-gradient(145deg, #2563eb, #1d4ed8); color: #fff; border-color: transparent; }
+    .wa-calls-act-btn.gold .wa-calls-act-ico { background: linear-gradient(145deg, #e5c69b, #b68349); color: #16130e; border-color: transparent; }
+    .wa-call-log-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 13px; border-bottom: 1px solid rgba(214, 174, 122, 0.10); cursor: pointer; }
     .wa-call-log-row:last-child { border-bottom: none; }
     .wa-call-log-row:hover, .wa-call-log-row:active { background: var(--surface-2); }
     .wa-call-name.missed { color: #f87171; }
-    .wa-call-meta {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 11.5px;
-      color: var(--muted);
-    }
-    .wa-call-arrow {
-      font-weight: 900;
-      font-size: 12px;
-    }
+    .wa-call-meta { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted); }
+    .wa-call-arrow { font-weight: 900; font-size: 12px; }
     .wa-call-arrow.missed { color: #f87171; }
     .wa-call-arrow.ok { color: var(--french-online); }
-    .wa-call-quick-btns {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-    .wa-call-icon-btn {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      color: var(--accent);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-    }
+    .wa-call-quick-btns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .wa-call-icon-btn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-2); color: var(--accent); display: grid; place-items: center; cursor: pointer; }
     .wa-call-icon-btn.video { color: var(--french-online); }
 
     .dial-popover { position: fixed; inset-inline-end: 12px; bottom: 86px; z-index: 92; width: min(315px, calc(100vw - 24px)); background: var(--surface); border: 1px solid var(--accent); border-radius: 20px; padding: 12px; display: none; flex-direction: column; gap: 9px; box-shadow: 0 12px 32px rgba(0,0,0,0.45); }
@@ -244,7 +171,7 @@
     .voucher-box { background: var(--bg); border: 1px dashed var(--accent); border-radius: 13px; padding: 11px; display: flex; flex-direction: column; gap: 5px; }
     .voucher-code { font-size: 18px; font-weight: 900; color: var(--accent); letter-spacing: 1px; }
     .otp-box { background: linear-gradient(145deg, rgba(214,174,122,0.14), var(--surface-2)); border: 1.5px solid var(--accent); border-radius: 13px; padding: 11px; display: flex; flex-direction: column; gap: 5px; }
-    .otp-code-big { font-size: 22px; font-weight: 900; letter-spacing: 4px; color: var(--accent); text-align: center; background: var(--bg); border: 1px dashed var(--accent); border-radius: 9px; padding: 7px 10px; }
+    .otp-code-big { font-size: 22px; font-weight: 900; letter-spacing: 6px; color: var(--accent); text-align: center; background: var(--bg); border: 1px dashed var(--accent); border-radius: 9px; padding: 7px 10px; }
     .auth-banner { background: rgba(217,75,75,0.1); border: 1px solid rgba(217,75,75,0.34); color: #e06666; border-radius: 12px; padding: 8px 11px; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .info-banner { background: var(--accent-soft); border: 1px solid var(--border); color: var(--accent); border-radius: 12px; padding: 7px 11px; font-size: 11.5px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .faq-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
@@ -321,8 +248,9 @@
     .typing-bar.recording { color: #f87171; }
     .rec-pill { display: inline-flex; align-items: center; gap: 5px; color: #f87171; font-size: 13px; font-weight: 800; padding: 0 3px; white-space: nowrap; }
     .rec-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); animation: pulse 1s infinite; }
-    .rec-wave { display: inline-flex; align-items: center; gap: 2px; height: 22px; width: 96px; }
-    .rec-wave span { flex: 1; border-radius: 999px; background: var(--french-online); height: 5px; transition: height .12s ease; }
+    .rec-wave { display: inline-flex; align-items: center; gap: 2px; height: 22px; width: 116px; }
+    .rec-wave span { flex: 1; border-radius: 999px; background: var(--french-online); height: 5px; transition: height .10s ease, opacity .15s ease; }
+    .voice-bar.paused .rec-wave span { opacity: 0.45; }
 
     .search-bar { flex-shrink: 0; padding: 5px 10px; background: var(--bg); display: none; }
     .search-bar.active { display: block; }
@@ -365,55 +293,18 @@
     .tab-btn .tab-ic { font-size: 19px; line-height: 1.05; }
     .tab-btn.active { color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px rgba(214, 174, 122, 0.28); }
 
-    /* ===== تحسين شريط شاشة المكالمة الجارية (أسلوب واتساب) ===== */
     .call-overlay { position: fixed; inset: 0; z-index: 102; background: radial-gradient(circle at 50% 25%, #16323a 0%, #091015 76%); display: none; flex-direction: column; justify-content: space-between; padding: max(18px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); color: #fff; }
     .call-overlay.active { display: flex; }
     .call-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .call-center { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
     .call-avatar-lg { width: 108px; height: 108px; border-radius: 50%; background: #263945; border: 2.5px solid var(--french-online); display: grid; place-items: center; font-size: 40px; }
     .group-peers-strip { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 520px; }
-    .call-controls-panel {
-      background: rgba(18, 27, 34, 0.96);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255,255,255,0.12);
-      border-radius: 28px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      box-shadow: 0 -6px 30px rgba(0, 0, 0, 0.45);
-    }
+    .call-controls-panel { background: rgba(18, 27, 34, 0.96); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.12); border-radius: 28px; padding: 14px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 -6px 30px rgba(0, 0, 0, 0.45); }
     .call-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-    .call-tile {
-      border: none;
-      border-radius: 18px;
-      background: rgba(255, 255, 255, 0.10);
-      color: #fff;
-      padding: 12px 6px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      font-family: var(--font);
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
-    }
+    .call-tile { border: none; border-radius: 18px; background: rgba(255, 255, 255, 0.10); color: #fff; padding: 12px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-family: var(--font); font-size: 11px; font-weight: 700; cursor: pointer; }
     .call-tile.on { background: #fff; color: #0b141a; }
     .call-hangup-row { display: flex; justify-content: center; }
-    .call-hangup-btn {
-      width: 66px;
-      height: 66px;
-      border-radius: 50%;
-      border: none;
-      cursor: pointer;
-      background: var(--danger);
-      color: #fff;
-      display: grid;
-      place-items: center;
-      box-shadow: 0 4px 18px rgba(220, 38, 38, 0.48);
-    }
+    .call-hangup-btn { width: 66px; height: 66px; border-radius: 50%; border: none; cursor: pointer; background: var(--danger); color: #fff; display: grid; place-items: center; box-shadow: 0 4px 18px rgba(220, 38, 38, 0.48); }
     .call-hangup-btn svg { transform: rotate(135deg); }
     .video-stage-full { position: relative; width: 100%; flex: 1; margin: 10px 0; border-radius: 20px; overflow: hidden; background: #05080f; border: 1px solid var(--border); }
     video.remote-main { width: 100%; height: 100%; object-fit: cover; display: block; background: #020609; }
@@ -503,7 +394,7 @@
         <div class="row" style="flex:1;justify-content:center;gap:7px;flex-wrap:nowrap;">
           <span class="rec-pill" id="recLivePill"><span class="rec-dot"></span><span id="recClock" class="ltr">00:00</span></span>
           <div class="rec-wave" id="recWave" aria-hidden="true">
-            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
           </div>
           <button type="button" class="voice-bar-btn" id="voicePauseBtn" data-action="voice-pause-toggle" title="إيقاف مؤقت / استئناف">❚❚</button>
           <button type="button" class="voice-bar-btn" id="voicePreviewPlayBtn" data-action="voice-preview-toggle" style="display:none;">▶</button>
@@ -697,16 +588,11 @@
   <script>
     (() => {
       "use strict";
-      const STORE_KEY = "sanad_global_unified_v129_merged";
+      const STORE_KEY = "sanad_global_unified_v130_pro";
       const LEGACY_KEYS = [
+        "sanad_global_unified_v129_merged",
         "sanad_global_unified_v128_merged",
         "sanad_global_unified_v127_merged",
-        "sanad_global_unified_v126_pro_fixed",
-        "sanad_global_unified_v125_audio_webrtc_fixed",
-        "sanad_global_unified_v124_merged",
-        "sanad_global_unified_v123_fixed",
-        "sanad_global_unified_v121_fixed",
-        "sanad_global_unified_v120_final",
         "sanad_compact_v1"
       ];
       const PRIMARY_API = "https://my-server-t0s5.onrender.com";
@@ -766,9 +652,45 @@
           e2e: "Encrypt Message (E2EE)", viewOnce: "View Once (Media/Text)", silent: "Silent Send",
           clear: "Clear", audioCall: "Call", videoCall: "Video", accept: "📞 Audio", acceptVid: "📹 Video", reject: "Reject",
           updateAvail: "Update ready for SANAD", updateNow: "Apply Now"
+        },
+        fr: {
+          sub: "Suite IA & Communication", notActive: "Inactif", accountBtn: "Compte",
+          chats: "Discussions", contacts: "Contacts", calls: "Appels", business: "Business", settings: "Paramètres",
+          writeMsg: "Message chiffré...", searchPh: "Rechercher...", sheetTitle: "Pièces jointes & Sécurité",
+          camera: "Caméra", gallery: "Photo / Vidéo", file: "Fichier", folder: "Dossier", location: "Position", cardShare: "Carte",
+          e2e: "Chiffrement (E2EE)", viewOnce: "Vue unique", silent: "Envoi silencieux",
+          clear: "Effacer", audioCall: "Appel", videoCall: "Vidéo", accept: "📞 Audio", acceptVid: "📹 Vidéo", reject: "Refuser",
+          updateAvail: "Mise à jour SANAD prête", updateNow: "Appliquer"
+        },
+        tr: {
+          sub: "İletişim ve Yapay Zeka", notActive: "Pasif", accountBtn: "Hesabım",
+          chats: "Sohbetler", contacts: "Kişiler", calls: "Aramalar", business: "İşletme", settings: "Ayarlar",
+          writeMsg: "Şifreli mesaj...", searchPh: "Ara...", sheetTitle: "Ekler ve Güvenlik",
+          camera: "Kamera", gallery: "Fotoğraf / Video", file: "Dosya", folder: "Klasör", location: "Konum", cardShare: "Kart",
+          e2e: "Uçtan Uca Şifreleme", viewOnce: "Tek Görünümlük", silent: "Sessiz Gönder",
+          clear: "Temizle", audioCall: "Ara", videoCall: "Görüntülü", accept: "📞 Sesli", acceptVid: "📹 Görüntülü", reject: "Reddet",
+          updateAvail: "SANAD güncellemesi hazır", updateNow: "Uygula"
+        },
+        ur: {
+          sub: "مواصلات اور اے آئی نظام", notActive: "غیر فعال", accountBtn: "میرا اکاؤنٹ",
+          chats: "چیٹس", contacts: "رابطے", calls: "کالز", business: "کاروبار", settings: "سیٹنگز",
+          writeMsg: "خفیہ پیغام...", searchPh: "تلاش کریں...", sheetTitle: "منسلکات اور تحفظ",
+          camera: "کیمرہ", gallery: "تصویر / ویڈیو", file: "فائل", folder: "فولڈر", location: "مقام", cardShare: "کارڈ",
+          e2e: "انکرپشن (E2EE)", viewOnce: "ایک بار دیکھیں", silent: "خاموش بھیجیں",
+          clear: "صاف", audioCall: "کال", videoCall: "ویڈیو", accept: "📞 آڈیو", acceptVid: "📹 ویڈیو", reject: "مسترد",
+          updateAvail: "SANAD اپ ڈیٹ تیار ہے", updateNow: "لاگو کریں"
+        },
+        fa: {
+          sub: "سامانه ارتباط و هوش مصنوعی", notActive: "غیرفعال", accountBtn: "حساب من",
+          chats: "گفتگوها", contacts: "مخاطبین", calls: "تماس‌ها", business: "کسب‌وکار", settings: "تنظیمات",
+          writeMsg: "پیام رمزنگاری‌شده...", searchPh: "جستجو...", sheetTitle: "پیوست‌ها و امنیت",
+          camera: "دوربین", gallery: "عکس / ویدیو", file: "فایل", folder: "پوشه", location: "مکان", cardShare: "کارت",
+          e2e: "رمزنگاری سرتاسری", viewOnce: "نمایش یک‌باره", silent: "ارسال بی‌صدا",
+          clear: "پاک کردن", audioCall: "تماس", videoCall: "ویدیو", accept: "📞 صوتی", acceptVid: "📹 ویدیویی", reject: "رد",
+          updateAvail: "به‌روزرسانی SANAD آماده است", updateNow: "اعمال"
         }
       };
-      const tr = (k) => (DICT[S.language] || DICT.en)?.[k] || DICT.ar[k] || k;
+      const tr = (k) => (DICT[S.language] || DICT.ar)?.[k] || DICT.ar[k] || k;
 
       const PLANS = [
         { id: "vip10", title: "الباقة السيادية VIP", desc: "8888 + أرقام سهلة ومميزة.", price: "$10", prefix: "8888" },
@@ -776,6 +698,11 @@
         { id: "plus3", title: "خط موثّق 3", desc: "883 + أرقام منظمة.", price: "$3",  prefix: "883" },
         { id: "lite2", title: "الخط الذكي 2", desc: "882 + أرقام منظمة.", price: "$2",  prefix: "882" },
         { id: "base1", title: "خط البداية 1", desc: "881 + أرقام منظمة.", price: "$1",  prefix: "881" }
+      ];
+      const AGENT_SHOPS = [
+        { id: "shop-taiz", name: "مركز سند المعتمد — تعز", city: "اليمن · تعز", status: "مفتوح", fee: "نقد / كاش" },
+        { id: "shop-sanaa", name: "وكيل أرقام سند — صنعاء", city: "اليمن · صنعاء", status: "مفتوح", fee: "نقد / كاش" },
+        { id: "shop-aden", name: "نقطة تفعيل سند — عدن", city: "اليمن · عدن", status: "مفتوح", fee: "نقد / كاش" }
       ];
       const TTL_OPTIONS = [{ sec: 0, label: "إيقاف" }, { sec: 86400, label: "24 ساعة" }, { sec: 604800, label: "7 أيام" }, { sec: 7776000, label: "90 يوماً" }];
       const MARKET_TICKERS = [
@@ -791,11 +718,11 @@
         tab: "chats", setBranch: "root", chatView: "list", chatFilter: "all",
         search: "", threadSearch: "", threadSearchOpen: false, peerNum: SUPPORT_CODE, focusMsgId: "", replyTo: null, editingId: "", selectedMsgId: "", forwardingMsgId: "",
         callTarget: SUPPORT_CODE, callScope: "personal", dial: "", keypadOpen: false, dialPopOpen: false,
-        wsOn: false, lastSyncTs: 0, myNum: "", myNumbers: [], issuedRegistry: [SUPPORT_CODE], subscriptions: [], plan: "", selectedPlanId: "vip10",
-        cardForm: { fullName: "", country: "اليمن", contact: "" }, lastIssuedCard: null, redeemInput: "", ticketDraft: "",
+        wsOn: false, lastSyncTs: 0, myNum: "", myNumbers: [], issuedRegistry: [SUPPORT_CODE], issuedVouchers: [], subscriptions: [], plan: "", selectedPlanId: "vip10",
+        cardForm: { fullName: "", country: "اليمن", contact: "", agentShop: "مركز سند المعتمد — تعز" }, lastIssuedCard: null, redeemInput: "", ticketDraft: "",
         e2eNext: true, viewOnceNext: false, silentDispatch: false,
         aiTranscribeNext: true, autoPlayNextVn: true,
-        recording: false, recPaused: false, recSec: 0, recPreviewUrl: "", recPreviewDur: "", recPreviewPlaying: false, recTranscript: "",
+        recording: false, recPaused: false, recSec: 0, recPreviewUrl: "", recPreviewDur: "", recPreviewPlaying: false, recTranscript: "", recWaveSamples: [],
         aiListening: false, pinCode: "", lockedPeers: {}, unlockedPeers: {}, archivedByPeer: {}, pinnedByPeer: {}, pinnedMsgIds: {},
         pendingRoomCode: "", pendingRoomAction: "open", unlockedRooms: {},
         themeMode: "auto", theme: "dark", chatBgPattern: "arabesque", fontSize: 16, language: "ar",
@@ -823,8 +750,16 @@
         aiDraft: "",
         call: { active: false, minimized: false, callId: "", kind: "audio", scope: "personal", target: "", statusText: "", muted: false, speaker: true, sec: 0, facing: "user", participants: [] },
         incomingOffer: null,
-        radioEnabledInSettings: false,
-        radio: { station: "sanad", sources: [PRIMARY_API + "/api/radio/stream/sanad", PRIMARY_API + "/api/radio/stream/quran"], activeSrc: "", playing: false, status: "READY", startedAt: 0 }
+        radioEnabledInSettings: true,
+        radio: {
+          station: "quran",
+          sources: [
+            "https://stream.radiojar.com/8s5u5tpdtwzuv",
+            PRIMARY_API + "/api/radio/stream/quran",
+            PRIMARY_API + "/api/radio/stream/sanad"
+          ],
+          activeSrc: "", playing: false, status: "READY", startedAt: 0
+        }
       };
 
       let ws = null, wsKeepAlive = null, pollTimer = null, signalPollTimer = null, reconnectTimer = null, reconnectDelay = 1000, toastTimer = null, notifHideTimer = null, incomingRingTimeout = null;
@@ -889,7 +824,6 @@
           if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
         } catch (_) {}
       }
-
       function apiHeaders(extra = {}) {
         const h = { "Content-Type": "application/json", "X-Sanad-Network": S.networkProfile || "auto", ...extra };
         const me = normPeer(S.myNum); if (me) h["X-Sanad-Id"] = me;
@@ -933,10 +867,10 @@
         if (idx >= 0) {
           const prev = S.messages[idx];
           S.messages[idx] = {
-            ...prev,
-            ...raw,
+            ...prev, ...raw,
             audioUrl: aud || prev.audioUrl || "",
             mediaUrl: med || prev.mediaUrl || "",
+            waveform: Array.isArray(raw.waveform) && raw.waveform.length ? raw.waveform : (prev.waveform || []),
             transcript: raw.transcript || prev.transcript || "",
             reactions: raw.reactions || prev.reactions || {},
             status: raw.status || prev.status || "✓✓",
@@ -948,11 +882,9 @@
             scope: isGroupMsg ? "group" : "personal",
             threadId: peerKey,
             kind: aud ? "audio" : (raw.kind || "text"),
-            audioUrl: aud,
-            mediaUrl: med,
-            ts,
-            reactions: raw.reactions || {},
-            status: raw.status || "✓✓"
+            audioUrl: aud, mediaUrl: med,
+            waveform: Array.isArray(raw.waveform) ? raw.waveform : [],
+            ts, reactions: raw.reactions || {}, status: raw.status || "✓✓"
           });
           if (from !== me && peerKey && !(S.tab === "chats" && S.chatView === "thread" && normPeer(S.peerNum) === peerKey)) {
             S.unreadByPeer[peerKey] = Number(S.unreadByPeer[peerKey] || 0) + 1;
@@ -1024,29 +956,18 @@
       function clearViewOnceTimers() { voTimers.forEach(t => clearTimeout(t)); voTimers.clear(); }
 
       function openLightbox(src, filename = "sanad_image.jpg") {
-        const safe = resolveMediaUrl(src);
-        if (!safe) return;
-        const modal = document.getElementById("lightboxModal");
-        const img = document.getElementById("lightboxImg");
-        const dl = document.getElementById("lightboxDownload");
+        const safe = resolveMediaUrl(src); if (!safe) return;
+        const modal = document.getElementById("lightboxModal"), img = document.getElementById("lightboxImg"), dl = document.getElementById("lightboxDownload");
         if (!modal || !img || !dl) return;
-        img.src = safe; dl.href = safe; dl.download = filename || "sanad_image.jpg";
-        modal.classList.add("open");
+        img.src = safe; dl.href = safe; dl.download = filename || "sanad_image.jpg"; modal.classList.add("open");
       }
-      function closeLightbox() {
-        const modal = document.getElementById("lightboxModal");
-        const img = document.getElementById("lightboxImg");
-        if (modal) modal.classList.remove("open");
-        if (img) img.removeAttribute("src");
-      }
-
+      function closeLightbox() { const modal = document.getElementById("lightboxModal"), img = document.getElementById("lightboxImg"); if (modal) modal.classList.remove("open"); if (img) img.removeAttribute("src"); }
       function openThreadTarget(peer, msgId = "") {
         const target = normPeer(peer); if (!target) return;
         if (isRoomCode(target) && !isRoomAuthorized(target)) { requestRoomAccess(target, "open", () => openThreadTarget(target, msgId)); return; }
         ensureContactMeta(target, target);
         S.peerNum = target; S.focusMsgId = String(msgId || ""); S.replyTo = null; S.editingId = ""; S.threadSearchOpen = false;
-        S.tab = "chats"; S.chatView = "thread";
-        delete S.unreadByPeer[target]; syncAppBadge(); save(); scheduleRender(true);
+        S.tab = "chats"; S.chatView = "thread"; delete S.unreadByPeer[target]; syncAppBadge(); save(); scheduleRender(true);
       }
 
       function copyToClipboard(text, msg = "تم النسخ") {
@@ -1054,9 +975,7 @@
         if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(() => toast(msg)).catch(() => fallbackCopy(text, msg));
         else fallbackCopy(text, msg);
       }
-      function fallbackCopy(text, msg) {
-        try { const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); toast(msg); } catch (_) {}
-      }
+      function fallbackCopy(text, msg) { try { const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); toast(msg); } catch (_) {} }
       function downloadContactVcf(code) {
         const c = getContact(code), name = c?.name || code || "SANAD", phone = normPeer(code) || code;
         const vcf = ["BEGIN:VCARD","VERSION:3.0",`FN:${name}`,`TEL;TYPE=CELL:${phone}`,`NOTE:SANAD ID ${phone}`,"END:VCARD"].join("\r\n");
@@ -1124,8 +1043,8 @@
 
       function buildSnapshot(full = true) {
         return {
-          schema: "sanad_backup_v2", exportedAt: new Date().toISOString(),
-          myNum: S.myNum, myNumbers: S.myNumbers, issuedRegistry: S.issuedRegistry, subscriptions: S.subscriptions,
+          schema: "sanad_backup_v3", exportedAt: new Date().toISOString(),
+          myNum: S.myNum, myNumbers: S.myNumbers, issuedRegistry: S.issuedRegistry, issuedVouchers: S.issuedVouchers, subscriptions: S.subscriptions,
           plan: S.plan || S.selectedPlanId, selectedPlanId: S.selectedPlanId, cardForm: S.cardForm, lastIssuedCard: S.lastIssuedCard,
           presenceMode: S.presenceMode, pinCode: S.pinCode, lockedPeers: S.lockedPeers, archivedByPeer: S.archivedByPeer,
           pinnedByPeer: S.pinnedByPeer, pinnedMsgIds: S.pinnedMsgIds, unlockedRooms: S.unlockedRooms,
@@ -1156,7 +1075,7 @@
         let data = null; try { data = JSON.parse(rawText); } catch (_) { return toast("ملف JSON غير صالح"); }
         if (!data || typeof data !== "object") return toast("بنية JSON غير مدعومة");
         if (mode === "replace") {
-          for (const k of ["messages","contacts","groups","rooms","callLogs","myNumbers","issuedRegistry"]) if (Array.isArray(data[k])) S[k] = data[k];
+          for (const k of ["messages","contacts","groups","rooms","callLogs","myNumbers","issuedRegistry","issuedVouchers"]) if (Array.isArray(data[k])) S[k] = data[k];
         } else {
           if (Array.isArray(data.messages)) { const ids = new Set(S.messages.map(m => m.id)); for (const m of data.messages) if (m?.id && !ids.has(m.id)) S.messages.push(m); }
           if (Array.isArray(data.contacts)) S.contacts = [...S.contacts, ...data.contacts];
@@ -1169,6 +1088,7 @@
           if (Array.isArray(data.callLogs)) { const cIds = new Set(S.callLogs.map(c => c.id)); for (const c of data.callLogs) if (c?.id && !cIds.has(c.id)) S.callLogs.push(c); }
           if (Array.isArray(data.myNumbers)) { const exist = new Set(S.myNumbers.map(n => normalize88(n.code))); for (const n of data.myNumbers) { const nc = normalize88(n?.code); if (valid88(nc) && !exist.has(nc)) S.myNumbers.push({ ...n, code: nc }); } }
           if (Array.isArray(data.issuedRegistry)) S.issuedRegistry = Array.from(new Set([...S.issuedRegistry, ...data.issuedRegistry.map(normalize88).filter(valid88)]));
+          if (Array.isArray(data.issuedVouchers)) { const seenV = new Set(S.issuedVouchers.map(v => v.voucherCode)); for (const v of data.issuedVouchers) if (v?.voucherCode && !seenV.has(v.voucherCode)) S.issuedVouchers.push(v); }
         }
         if (data.myNum && valid88(normalize88(data.myNum))) S.myNum = normalize88(data.myNum);
         for (const k of ["profile","priv","notif","lowBw"]) if (data[k]) S[k] = { ...S[k], ...data[k] };
@@ -1215,7 +1135,7 @@
         for (const k of ["myNum","plan","selectedPlanId","redeemInput","ticketDraft","pinCode","themeMode","theme","chatBgPattern","fontSize","language","networkProfile","presenceMode","lastSyncTs","callTarget","radioEnabledInSettings","aiDraft","aiTranscribeNext","autoPlayNextVn"]) {
           if (d[k] !== undefined && d[k] !== null && typeof d[k] !== "function") S[k] = d[k];
         }
-        for (const k of ["myNumbers","issuedRegistry","subscriptions","contacts","groups","rooms","messages","callLogs","pendingQueue","aiMsgs"]) {
+        for (const k of ["myNumbers","issuedRegistry","issuedVouchers","subscriptions","contacts","groups","rooms","messages","callLogs","pendingQueue","aiMsgs"]) {
           if (Array.isArray(d[k])) S[k] = d[k];
         }
         for (const k of ["lockedPeers","archivedByPeer","pinnedByPeer","pinnedMsgIds","unlockedRooms","disappearByPeer","unreadByPeer","lastActivityByPeer"]) {
@@ -1232,7 +1152,7 @@
         try {
           let d = await loadIdbSnapshot();
           if (!d) { let raw = localStorage.getItem(STORE_KEY); if (!raw) for (const k of LEGACY_KEYS) { const v = localStorage.getItem(k); if (v) { raw = v; break; } } d = raw ? JSON.parse(raw) : null; }
-          if (d) { mergeSnapshotSafe(d); S.unlockedPeers = {}; S.typingByPeer = {}; S.recordingByPeer = {}; S.replyTo = null; S.editingId = ""; S.selectedMsgId = ""; S.forwardingMsgId = ""; S.recording = false; S.recPaused = false; S.recPreviewUrl = ""; S.recPreviewPlaying = false; S.recTranscript = ""; S.incomingOffer = null; }
+          if (d) { mergeSnapshotSafe(d); S.unlockedPeers = {}; S.typingByPeer = {}; S.recordingByPeer = {}; S.replyTo = null; S.editingId = ""; S.selectedMsgId = ""; S.forwardingMsgId = ""; S.recording = false; S.recPaused = false; S.recPreviewUrl = ""; S.recPreviewPlaying = false; S.recTranscript = ""; S.recWaveSamples = []; S.incomingOffer = null; }
         } catch (_) {}
         if (!Array.isArray(S.messages)) S.messages = []; if (!Array.isArray(S.contacts)) S.contacts = [];
         if (!Array.isArray(S.groups)) S.groups = []; if (!Array.isArray(S.rooms)) S.rooms = [];
@@ -1259,18 +1179,18 @@
         let code = "";
         if (pl.id === "vip10") for (const t of vipEasy) { const c = "8888" + t; if (!used.has(c)) { code = c; break; } }
         else if (pl.id === "pro5") for (const t of proEasy) { const c = "8885" + t; if (!used.has(c)) { code = c; break; } }
-        for (let g = 0; g < 400 && (!code || used.has(code)); g++) {
+        for (let g = 0; g < 600 && (!code || used.has(code)); g++) {
           const need = Math.max(1, 8 - pl.prefix.length);
           code = (pl.prefix + String(Math.floor(Math.random() * Math.pow(10, need))).padStart(need, "0")).slice(0, 8);
         }
         S.issuedRegistry.push(code); return code;
       }
-      function registerOwnedNumber(code, planId = S.selectedPlanId) {
+      function registerOwnedNumber(code, planId = S.selectedPlanId, viaAgent = "") {
         const norm = normalize88(code); if (!valid88(norm)) return "";
         S.myNum = norm; S.plan = planId; if (!S.issuedRegistry.includes(norm)) S.issuedRegistry.push(norm);
         const pl = PLANS.find(x => x.id === planId) || PLANS[0];
-        if (!S.myNumbers.some(x => x.code === norm) && S.myNumbers.length < MAX_NUMBERS) S.myNumbers.unshift({ code: norm, planId: pl.id, label: pl.title, price: pl.price });
-        S.subscriptions.unshift({ id: "sub_" + Date.now(), title: pl.title, price: pl.price, code: norm, date: new Date().toLocaleDateString("ar") });
+        if (!S.myNumbers.some(x => x.code === norm) && S.myNumbers.length < MAX_NUMBERS) S.myNumbers.unshift({ code: norm, planId: pl.id, label: pl.title, price: pl.price, viaAgent });
+        S.subscriptions.unshift({ id: "sub_" + Date.now(), title: pl.title, price: pl.price, code: norm, viaAgent: viaAgent || "مباشر", date: new Date().toLocaleDateString("ar") });
         if (S.rooms[0]) S.rooms[0].allowedMembers = Array.from(new Set([...(S.rooms[0].allowedMembers || []), norm]));
         return norm;
       }
@@ -1302,56 +1222,37 @@
               if (isCallApi && !callAlreadyConnected) setCallDiag("تم إرسال الدعوة — بانتظار رد الطرف الآخر");
               return json;
             }
-            if (isCallApi && !callAlreadyConnected) setCallDiag(`تعذر إرسال الدعوة (${r.status})`);
           } catch (_) {}
         }
         if (isCallApi && !callAlreadyConnected) setCallDiag("جاري إعادة المحاولة عبر الاتصال المباشر...");
-        if (queue && body?.id && !S.pendingQueue.some(q => q.body?.id === body.id)) {
-          S.pendingQueue.push({ path: p, body });
-          save();
-        }
+        if (queue && body?.id && !S.pendingQueue.some(q => q.body?.id === body.id)) { S.pendingQueue.push({ path: p, body }); save(); }
         return null;
       }
       async function uploadAudioOrMedia(payload, isAudio = false) {
-        if (isAudio) {
-          const rAudio = await apiPost("/api/upload/audio", payload, false);
-          if (rAudio?.url) return rAudio;
-        }
+        if (isAudio) { const rAudio = await apiPost("/api/upload/audio", payload, false); if (rAudio?.url) return rAudio; }
         return await apiPost("/api/uploads", payload, false);
       }
       async function uploadAudioBlobReliable(blob, fileName) {
         try {
           if (typeof FormData !== "undefined" && blob) {
             const headers = { "X-Sanad-Network": S.networkProfile || "auto" };
-            const me = normPeer(S.myNum);
-            if (me) headers["X-Sanad-Id"] = me;
+            const me = normPeer(S.myNum); if (me) headers["X-Sanad-Id"] = me;
             for (const endpoint of ["/api/upload/audio", "/api/uploads"]) {
-              const fd = new FormData();
-              fd.append("kind", "audio");
-              fd.append("file", blob, fileName);
+              const fd = new FormData(); fd.append("kind", "audio"); fd.append("file", blob, fileName);
               for (const base of API_BASES) {
                 const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
                 const t = ctrl ? setTimeout(() => ctrl.abort(), 8500) : null;
                 try {
                   const resp = await fetch(`${base}${endpoint}`, { method: "POST", headers, body: fd, ...(ctrl ? { signal: ctrl.signal } : {}) });
                   if (t) clearTimeout(t);
-                  if (resp.ok) {
-                    const data = await resp.json().catch(() => null);
-                    if (data?.url) return resolveMediaUrl(data.url);
-                  }
+                  if (resp.ok) { const data = await resp.json().catch(() => null); if (data?.url) return resolveMediaUrl(data.url); }
                 } catch (_) { if (t) clearTimeout(t); }
               }
             }
           }
         } catch (_) {}
-
         if (blob && blob.size <= INLINE_DATAURL_LIMIT) {
-          const dataUrl = await new Promise((resolve) => {
-            const fr = new FileReader();
-            fr.onload = () => resolve(String(fr.result || ""));
-            fr.onerror = () => resolve("");
-            fr.readAsDataURL(blob);
-          });
+          const dataUrl = await new Promise((resolve) => { const fr = new FileReader(); fr.onload = () => resolve(String(fr.result || "")); fr.onerror = () => resolve(""); fr.readAsDataURL(blob); });
           if (dataUrl) {
             const up = await uploadAudioOrMedia({ kind: "audio", name: fileName, dataUrl, mimeType: blob.type || "audio/webm" }, true);
             if (up?.url) return resolveMediaUrl(up.url);
@@ -1363,20 +1264,9 @@
       function uploadFileSmart(file, kind) {
         if (kind === "audio") return uploadAudioBlobReliable(file, file?.name || `voice_${Date.now()}.webm`).then(url => url ? { url } : null);
         if (typeof FormData === "undefined" || !file) return Promise.resolve(null);
-        const fd = new FormData();
-        fd.append("kind", kind);
-        fd.append("file", file, file.name);
-        const headers = { "X-Sanad-Network": S.networkProfile || "auto" };
-        const me = normPeer(S.myNum);
-        if (me) headers["X-Sanad-Id"] = me;
-        return Promise.allSettled(API_BASES.map(async (b) => {
-          const r = await fetch(b + "/api/uploads", { method: "POST", headers, body: fd });
-          if (!r.ok) throw new Error("upload_failed");
-          return await r.json();
-        })).then(results => {
-          const hit = results.find(x => x.status === "fulfilled" && x.value?.url);
-          return hit ? hit.value : null;
-        });
+        const fd = new FormData(); fd.append("kind", kind); fd.append("file", file, file.name);
+        const headers = { "X-Sanad-Network": S.networkProfile || "auto" }; const me = normPeer(S.myNum); if (me) headers["X-Sanad-Id"] = me;
+        return Promise.allSettled(API_BASES.map(async (b) => { const r = await fetch(b + "/api/uploads", { method: "POST", headers, body: fd }); if (!r.ok) throw new Error("upload_failed"); return await r.json(); })).then(results => results.find(x => x.status === "fulfilled" && x.value?.url)?.value || null);
       }
       function sendWs(p) { if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(p)); return true; } catch (_) {} } return false; }
       async function sendCallSignal(signal) {
@@ -1384,26 +1274,17 @@
         const wsOk = sendWs({ type: "call_signal", signal: payload });
         if (wsOk && signal.action === "candidate") return true;
         const httpRes = await apiPost("/api/calls/signal", payload, false);
-        if (wsOk && !httpRes?.ok) setCallDiag("تم إرسال الدعوة عبر الاتصال المباشر — بانتظار رد الطرف الآخر");
         return wsOk || Boolean(httpRes?.ok);
       }
       async function bootstrapClient() {
         const me = normPeer(S.myNum);
         const data = await apiGet(`/api/client/bootstrap${me ? `?sanadId=${encodeURIComponent(me)}&network=${encodeURIComponent(S.networkProfile)}` : ""}`);
-        if (data?.rtc?.iceServers?.length) {
-          rtcConfig = { iceServers: data.rtc.iceServers, iceTransportPolicy: data.rtc.iceTransportPolicy || "all", iceCandidatePoolSize: 6 };
-        }
+        if (data?.rtc?.iceServers?.length) rtcConfig = { iceServers: data.rtc.iceServers, iceTransportPolicy: data.rtc.iceTransportPolicy || "all", iceCandidatePoolSize: 6 };
       }
       async function flushPendingQueue() {
         if (!S.pendingQueue.length || !navigator.onLine) return;
         const copy = [...S.pendingQueue]; S.pendingQueue = [];
-        for (const item of copy) {
-          const res = await apiPost(item.path, item.body, false);
-          if (!res) S.pendingQueue.push(item);
-          else if (item.path === "/api/messages/send" && item.body?.id) {
-            upsertMessageUnified({ ...item.body, status: res.delivered ? "✓✓" : "✓" }, normPeer(S.myNum));
-          }
-        }
+        for (const item of copy) { const res = await apiPost(item.path, item.body, false); if (!res) S.pendingQueue.push(item); else if (item.path === "/api/messages/send" && item.body?.id) upsertMessageUnified({ ...item.body, status: res.delivered ? "✓✓" : "✓" }, normPeer(S.myNum)); }
         save(); scheduleRender();
       }
       async function syncFromServer() {
@@ -1429,10 +1310,7 @@
         }
         if (msgs?.messages?.length) { for (const m of msgs.messages) if (upsertMessageUnified(m, me)) changed = true; }
         if (forceSync?.messages?.length) { for (const m of forceSync.messages) if (upsertMessageUnified(m, me)) changed = true; }
-        if (calls?.calls?.length) {
-          const seenC = new Set(S.callLogs.map(x => x.id));
-          for (const c of calls.calls) if (c?.id && !seenC.has(c.id)) { S.callLogs.push(c); changed = true; }
-        }
+        if (calls?.calls?.length) { const seenC = new Set(S.callLogs.map(x => x.id)); for (const c of calls.calls) if (c?.id && !seenC.has(c.id)) { S.callLogs.push(c); changed = true; } }
         if (changed) { syncAppBadge(); save(); scheduleRender(S.tab === "chats" && S.chatView === "thread"); }
       }
 
@@ -1452,23 +1330,18 @@
       function stopRinging() { if (ringInterval) { clearInterval(ringInterval); ringInterval = null; } clearTimeout(incomingRingTimeout); incomingRingTimeout = null; }
 
       function syncCallAudioSinks() {
-        const host = document.getElementById("callAudioSinkHost");
-        if (!host) return;
+        const host = document.getElementById("callAudioSinkHost"); if (!host) return;
         const activeIds = new Set(remoteStreams.keys());
-        Array.from(host.querySelectorAll("audio[data-peer]")).forEach(el => {
-          if (!activeIds.has(el.dataset.peer)) { el.srcObject = null; el.remove(); }
-        });
+        Array.from(host.querySelectorAll("audio[data-peer]")).forEach(el => { if (!activeIds.has(el.dataset.peer)) { el.srcObject = null; el.remove(); } });
         remoteStreams.forEach((stream, peerId) => {
           let el = host.querySelector(`audio[data-peer="${safeCssAttr(peerId)}"]`);
           if (!el) { el = document.createElement("audio"); el.dataset.peer = peerId; el.autoplay = true; el.playsInline = true; host.appendChild(el); }
           if (el.srcObject !== stream) el.srcObject = stream;
-          el.muted = false;
-          el.volume = S.call.speaker ? 1.0 : 0.45;
+          el.muted = false; el.volume = S.call.speaker ? 1.0 : 0.45;
           if (typeof el.setSinkId === "function") el.setSinkId(S.call.speaker ? "default" : "").catch(() => {});
           el.play().catch(() => {});
         });
       }
-
       async function ensureLocalMedia(kind, facing = S.call.facing || "user") {
         const videoConstraints = { frameRate: { ideal: 20, max: 24 }, facingMode: facing };
         if (localStream) {
@@ -1494,9 +1367,9 @@
           syncCallAudioSinks(); renderCallOverlay();
         };
         conn.onconnectionstatechange = () => {
-          if (conn.connectionState === "connected") { setCallDiag("متصل الآن · مشفر E2EE"); syncCallAudioSinks(); }
-          else if (conn.connectionState === "disconnected") { setCallDiag("ضعف في الاتصال — جاري إعادة المحاولة..."); try { conn.restartIce?.(); } catch (_) {} }
-          else if (conn.connectionState === "failed") { setCallDiag("فشل الاتصال المباشر — يحتاج خادم TURN أو إعادة المحاولة"); try { conn.restartIce?.(); } catch (_) {} }
+          if (conn.connectionState === "connected") { stopRinging(); setCallDiag("متصل الآن · مشفر E2EE"); syncCallAudioSinks(); }
+          else if (conn.connectionState === "disconnected") { setCallDiag("ضعف في الشبكة — إعادة تهيئة ICE..."); try { conn.restartIce?.(); } catch (_) {} }
+          else if (conn.connectionState === "failed") { setCallDiag("إعادة محاولة الاتصال المباشر..."); try { conn.restartIce?.(); } catch (_) {} }
         };
         peerConnections.set(peerId, conn); return conn;
       }
@@ -1514,7 +1387,7 @@
         document.getElementById("incomingRing").classList.add("active");
         startRinging(true);
         showInAppNotification(caller, (sig.callKind || sig.kind) === "video" ? "مكالمة فيديو واردة..." : "مكالمة صوتية واردة...");
-        incomingRingTimeout = setTimeout(() => { if (!S.incomingOffer) return; S.callLogs.unshift({ id: "cm_" + Date.now(), peer: caller, kind: sig.kind || "audio", scope: sig.scope || "personal", time: nowTime(), missed: true }); save(); rejectIncomingCall(); }, 32000);
+        incomingRingTimeout = setTimeout(() => { if (!S.incomingOffer) return; S.callLogs.unshift({ id: "cm_" + Date.now(), peer: caller, kind: sig.kind || "audio", scope: sig.scope || "personal", time: nowTime(), missed: true }); save(); rejectIncomingCall(); }, 45000);
       }
       async function acceptIncomingCall(overrideKind = "") {
         unlockAudioSystem();
@@ -1560,13 +1433,8 @@
         if (S.call.kind === "video") {
           host.innerHTML = `<div class="video-stage-full"><video id="remVid" class="remote-main" autoplay playsinline></video><video id="locVid" class="local-pip" autoplay playsinline muted></video></div>${chips ? `<div class="group-peers-strip">${chips}</div>` : ""}`;
           const locVid = document.getElementById("locVid"); if (locVid && localStream) locVid.srcObject = localStream;
-          const remVid = document.getElementById("remVid");
-          const firstRem = remoteStreams.values().next().value;
-          if (remVid && firstRem) {
-            if (remVid.srcObject !== firstRem) remVid.srcObject = firstRem;
-            remVid.setAttribute("playsinline", "true");
-            remVid.play().catch(() => {});
-          }
+          const remVid = document.getElementById("remVid"); const firstRem = remoteStreams.values().next().value;
+          if (remVid && firstRem) { if (remVid.srcObject !== firstRem) remVid.srcObject = firstRem; remVid.setAttribute("playsinline", "true"); remVid.play().catch(() => {}); }
         } else {
           host.innerHTML = `<div class="call-center"><div class="call-avatar-lg">${esc((contactName(S.call.target)[0]||"س"))}</div><div class="pill ok">${S.call.scope === "group" ? "مكالمة جماعية مشفرة" : "مكالمة مباشرة مشفرة E2EE"}</div><div class="muted ltr">${esc(S.call.target)}</div>${chips ? `<div class="group-peers-strip">${chips}</div>` : ""}</div>`;
         }
@@ -1642,8 +1510,11 @@
       async function startRadioLive() {
         unlockAudioSystem();
         clearTimeout(radioRetryTimer); const a = document.getElementById("radioAudio");
-        const stUrl = S.radio.station === "quran" ? `${PRIMARY_API}/api/radio/stream/quran` : `${PRIMARY_API}/api/radio/stream/sanad`;
-        const list = Array.from(new Set([stUrl, ...(S.radio.sources || [])])); let idx = 0; S.radio.status = "CONNECTING"; scheduleRender();
+        const isQuran = S.radio.station === "quran";
+        const primaryUrl = isQuran ? "https://stream.radiojar.com/8s5u5tpdtwzuv" : `${PRIMARY_API}/api/radio/stream/sanad`;
+        const fallbackUrl = isQuran ? `${PRIMARY_API}/api/radio/stream/quran` : "https://stream.radiojar.com/8s5u5tpdtwzuv";
+        const list = Array.from(new Set([primaryUrl, fallbackUrl, ...(S.radio.sources || [])]));
+        let idx = 0; S.radio.status = "CONNECTING"; scheduleRender();
         const tryNext = () => {
           if (idx >= list.length) { S.radio.playing = false; S.radio.startedAt = 0; S.radio.status = "OFFLINE"; scheduleRender(); radioRetryTimer = setTimeout(() => { if (!S.radio.playing) startRadioLive(); }, 12000); return; }
           const url = list[idx++]; S.radio.activeSrc = url; a.onerror = tryNext; a.pause(); a.src = url;
@@ -1654,18 +1525,11 @@
       function stopRadioLive() { clearTimeout(radioRetryTimer); const a = document.getElementById("radioAudio"); a.pause(); a.removeAttribute("src"); a.load(); S.radio.playing = false; S.radio.startedAt = 0; S.radio.status = "STOPPED"; save(); scheduleRender(); }
 
       function updatePeerActivityUi(sender) {
-        const el = document.getElementById("typingBar");
-        const sub = document.getElementById("hdrSub");
-        const isRec = !!S.recordingByPeer[sender];
-        const isTyp = !!S.typingByPeer[sender];
+        const el = document.getElementById("typingBar"), sub = document.getElementById("hdrSub");
+        const isRec = !!S.recordingByPeer[sender], isTyp = !!S.typingByPeer[sender];
         const activeTxt = isRec ? `${contactName(sender)} يسجّل صوتاً الآن...` : (isTyp ? `${contactName(sender)} يكتب الآن...` : "");
-        if (el && S.tab === "chats" && S.chatView === "thread" && normPeer(S.peerNum) === sender) {
-          el.classList.toggle("recording", isRec);
-          el.textContent = activeTxt;
-        }
-        if (sub && S.tab === "chats" && S.chatView === "thread" && normPeer(S.peerNum) === sender) {
-          sub.textContent = activeTxt || `${isPeerOnline(sender) ? "● متصل" : "○ غير متصل"} · ${sender}`;
-        }
+        if (el && S.tab === "chats" && S.chatView === "thread" && normPeer(S.peerNum) === sender) { el.classList.toggle("recording", isRec); el.textContent = activeTxt; }
+        if (sub && S.tab === "chats" && S.chatView === "thread" && normPeer(S.peerNum) === sender) sub.textContent = activeTxt || `${isPeerOnline(sender) ? "● متصل" : "○ غير متصل"} · ${sender}`;
       }
 
       function initWs() {
@@ -1692,15 +1556,9 @@
             else if (p.type === "delete_message" && p.id) { S.messages = S.messages.filter(m => m.id !== p.id); save(); scheduleRender(); }
             else if (p.type === "edit_message" && p.id) { const m = S.messages.find(x => x.id === p.id); if (m) { m.text = p.text ?? m.text; m.edited = true; save(); scheduleRender(); } }
             else if (p.type === "reaction_update" && p.id && p.reactions) { const m = S.messages.find(x => x.id === p.id); if (m) { m.reactions = p.reactions; save(); scheduleRender(); } }
-            else if (p.type === "typing" && p.from && S.priv.typingIndicator) {
-              const sender = normPeer(p.from); if (getContact(sender)?.blocked) return;
-              S.typingByPeer[sender] = !!p.active;
-              updatePeerActivityUi(sender);
-            } else if (p.type === "recording" && p.from && S.priv.recordingIndicator) {
-              const sender = normPeer(p.from); if (getContact(sender)?.blocked) return;
-              S.recordingByPeer[sender] = !!p.active;
-              updatePeerActivityUi(sender);
-            } else if (p.type === "read_receipt" && p.id && S.priv.readReceipts) { const m = S.messages.find(x => x.id === p.id); if (m) { m.status = "👁"; save(); scheduleRender(); } }
+            else if (p.type === "typing" && p.from && S.priv.typingIndicator) { const sender = normPeer(p.from); if (getContact(sender)?.blocked) return; S.typingByPeer[sender] = !!p.active; updatePeerActivityUi(sender); }
+            else if (p.type === "recording" && p.from && S.priv.recordingIndicator) { const sender = normPeer(p.from); if (getContact(sender)?.blocked) return; S.recordingByPeer[sender] = !!p.active; updatePeerActivityUi(sender); }
+            else if (p.type === "read_receipt" && p.id && S.priv.readReceipts) { const m = S.messages.find(x => x.id === p.id); if (m) { m.status = "👁"; save(); scheduleRender(); } }
             else if (p.type === "new_message" && p.message?.id) {
               const m = { ...p.message };
               const me = normPeer(S.myNum), sender = normPeer(m.from), to = normPeer(m.to);
@@ -1727,7 +1585,7 @@
         } catch (_) {}
       }
 
-      async function sendPayload({ text = "", audioUrl = "", audioDur = "", transcript = "", mediaName = "", mediaUrl = "", mediaType = "", kind = "text", folderEntries = [], targetPeer = "", forwarded = false }) {
+      async function sendPayload({ text = "", audioUrl = "", audioDur = "", waveform = [], transcript = "", mediaName = "", mediaUrl = "", mediaType = "", kind = "text", folderEntries = [], targetPeer = "", forwarded = false }) {
         if (!S.myNum) { S.tab = "settings"; S.setBranch = "account"; scheduleRender(); return toast("فعّل حسابك أولاً"); }
         const to = normPeer(targetPeer || S.peerNum || SUPPORT_CODE); if (!to || getContact(to)?.blocked) return toast("هذا الطرف محظور");
         if (isRoomCode(to) && !isRoomAuthorized(to)) { requestRoomAccess(to, "open"); return; }
@@ -1742,7 +1600,7 @@
         const ttl = Number(S.disappearByPeer[to] || 0), replySnap = (!forwarded && S.replyTo) ? { id: S.replyTo.id, text: S.replyTo.text, from: S.replyTo.from } : null; if (!forwarded) S.replyTo = null;
         const msgId = (kind === "audio" ? "a_" : "m_") + Date.now() + "_" + Math.random().toString(36).slice(2, 6), ts = Date.now(), isViewOnce = !forwarded && !!S.viewOnceNext, grpObj = isGroup ? S.groups.find(g => g.id === to) : null;
         const resolvedAudio = resolveMediaUrl(audioUrl), resolvedMedia = resolveMediaUrl(mediaUrl);
-        const wireMsg = { id: msgId, scope: isGroup ? "group" : "personal", threadId: to, from: normPeer(S.myNum), to, members: grpObj?.members || undefined, kind, text: enc ? "" : text, transcript, enc, encrypted: Boolean(enc || (S.priv.e2eMessages && S.e2eNext && !isGroup)), forwarded: !!forwarded, replyTo: replySnap, reactions: {}, audioUrl: resolvedAudio, audioDur, mediaName, mediaUrl: resolvedMedia, mediaType, folderEntries, viewOnce: isViewOnce, openedOnce: false, silent: !!S.silentDispatch, status: "⏳", ttlSec: ttl, expiresAt: ttl > 0 ? ts + ttl * 1000 : 0, time: nowTime(), ts };
+        const wireMsg = { id: msgId, scope: isGroup ? "group" : "personal", threadId: to, from: normPeer(S.myNum), to, members: grpObj?.members || undefined, kind, text: enc ? "" : text, transcript, waveform: waveform.slice(0, 24), enc, encrypted: Boolean(enc || (S.priv.e2eMessages && S.e2eNext && !isGroup)), forwarded: !!forwarded, replyTo: replySnap, reactions: {}, audioUrl: resolvedAudio, audioDur, mediaName, mediaUrl: resolvedMedia, mediaType, folderEntries, viewOnce: isViewOnce, openedOnce: false, silent: !!S.silentDispatch, status: "⏳", ttlSec: ttl, expiresAt: ttl > 0 ? ts + ttl * 1000 : 0, time: nowTime(), ts };
         if (!forwarded) { S.viewOnceNext = false; document.getElementById("voSw")?.classList.remove("on"); }
         if (S.archivedByPeer[to]) delete S.archivedByPeer[to];
         upsertMessageUnified({ ...wireMsg, text }, normPeer(S.myNum));
@@ -1771,13 +1629,28 @@
         for (let i = 0; i < samples; i++) { const t = i / sr, env = Math.min(1, t * 8) * Math.min(1, (durationSec - t) * 6), freq = t < 0.7 ? 523.25 : (t < 1.4 ? 659.25 : 783.99); view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, Math.sin(2 * Math.PI * freq * t) * 0.35 * env)) * 32767, true); }
         return "data:audio/wav;base64," + bytesToBase64(new Uint8Array(buf));
       }
+
       function startWaveMeter(stream) {
         stopWaveMeter();
         try {
           unlockAudioSystem();
-          const src = audioCtx.createMediaStreamSource(stream); analyser = audioCtx.createAnalyser(); analyser.fftSize = 32; src.connect(analyser);
+          const src = audioCtx.createMediaStreamSource(stream); analyser = audioCtx.createAnalyser(); analyser.fftSize = 64; src.connect(analyser);
           const data = new Uint8Array(analyser.frequencyBinCount), bars = Array.from(document.querySelectorAll("#recWave span"));
-          const tick = () => { if (!S.recording || S.recPaused) return; analyser.getByteFrequencyData(data); bars.forEach((b, i) => { b.style.height = Math.max(4, Math.min(20, Math.round(((data[i % data.length] || 10) / 255) * 22))) + "px"; }); waveFrame = requestAnimationFrame(tick); };
+          const tick = () => {
+            if (!S.recording || S.recPaused) return;
+            analyser.getByteFrequencyData(data);
+            let sum = 0;
+            bars.forEach((b, i) => {
+              const v = data[i % data.length] || 8;
+              sum += v;
+              const h = Math.max(4, Math.min(21, Math.round((v / 255) * 22)));
+              b.style.height = h + "px";
+            });
+            const avg = Math.max(18, Math.min(98, Math.round((sum / Math.max(1, bars.length) / 255) * 100)));
+            S.recWaveSamples.push(avg);
+            if (S.recWaveSamples.length > 24) S.recWaveSamples.shift();
+            waveFrame = requestAnimationFrame(tick);
+          };
           tick();
         } catch (_) {}
       }
@@ -1788,8 +1661,7 @@
         try {
           liveSpeechRec = new SR();
           liveSpeechRec.lang = S.language === "en" ? "en-US" : "ar-SA";
-          liveSpeechRec.continuous = true;
-          liveSpeechRec.interimResults = true;
+          liveSpeechRec.continuous = true; liveSpeechRec.interimResults = true;
           liveSpeechRec.onresult = (ev) => {
             let txt = "";
             for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript + " ";
@@ -1801,7 +1673,8 @@
       function stopLiveSpeech() { if (liveSpeechRec) { try { liveSpeechRec.stop(); } catch (_) {} liveSpeechRec = null; } }
       function syncComposerActionBtn() {
         const inp = document.getElementById("msgInp"), btn = document.getElementById("micBtn"), vBar = document.getElementById("voiceBar"), cNorm = document.getElementById("composerNormal"), voiceActive = S.recording || !!S.recPreviewUrl;
-        if (vBar) vBar.classList.toggle("active", voiceActive); if (cNorm) cNorm.style.display = voiceActive ? "none" : "flex";
+        if (vBar) { vBar.classList.toggle("active", voiceActive); vBar.classList.toggle("paused", !!S.recPaused); }
+        if (cNorm) cNorm.style.display = voiceActive ? "none" : "flex";
         const clk = document.getElementById("recClock"); if (clk) clk.textContent = S.recording ? fmtSec(S.recSec) : (S.recPreviewDur || "00:00");
         const pauseBtn = document.getElementById("voicePauseBtn"); if (pauseBtn) { pauseBtn.style.display = S.recording ? "grid" : "none"; pauseBtn.textContent = S.recPaused ? "▶" : "❚❚"; }
         const prevBtn = document.getElementById("voicePreviewPlayBtn"); if (prevBtn) { prevBtn.style.display = S.recPreviewUrl ? "grid" : "none"; prevBtn.textContent = S.recPreviewPlaying ? "❚❚" : "▶"; }
@@ -1812,20 +1685,25 @@
       function clearVoicePreview() {
         if (previewAudio) { previewAudio.pause(); previewAudio = null; }
         if (typeof S.recPreviewUrl === "string" && S.recPreviewUrl.startsWith("blob:")) { try { URL.revokeObjectURL(S.recPreviewUrl); } catch (_) {} }
-        S.recPreviewPlaying = false; S.recPreviewUrl = ""; S.recPreviewDur = ""; S.recTranscript = ""; syncComposerActionBtn();
+        S.recPreviewPlaying = false; S.recPreviewUrl = ""; S.recPreviewDur = ""; S.recTranscript = ""; S.recWaveSamples = []; syncComposerActionBtn();
       }
       function stopVoiceRecorder(mode = "send") {
         recCancelFlag = mode === "cancel"; recStopToPreview = mode === "preview"; clearInterval(recTimer); stopWaveMeter(); stopLiveSpeech();
         if (S.myNum && S.peerNum && !isGroupOrRoomId(S.peerNum)) sendWs({ type: "recording", from: normPeer(S.myNum), to: normPeer(S.peerNum), active: false });
         if (rec && rec.state !== "inactive") { try { rec.stop(); } catch (_) {} } else { recStream?.getTracks().forEach(t => t.stop()); recStream = null; S.recording = false; S.recPaused = false; syncComposerActionBtn(); }
       }
-      function togglePauseVoice() { if (!rec || !S.recording) return; if (rec.state === "recording" && rec.pause) { rec.pause(); S.recPaused = true; stopWaveMeter(); stopLiveSpeech(); } else if (rec.state === "paused" && rec.resume) { rec.resume(); S.recPaused = false; if (recStream) startWaveMeter(recStream); startLiveSpeech(); } syncComposerActionBtn(); }
+      function togglePauseVoice() {
+        if (!rec || !S.recording) return;
+        if (rec.state === "recording" && rec.pause) { rec.pause(); S.recPaused = true; stopWaveMeter(); stopLiveSpeech(); document.querySelectorAll("#recWave span").forEach(s => { s.style.height = "5px"; }); }
+        else if (rec.state === "paused" && rec.resume) { rec.resume(); S.recPaused = false; if (recStream) startWaveMeter(recStream); startLiveSpeech(); }
+        syncComposerActionBtn();
+      }
       async function startOrStopVoice() {
         unlockAudioSystem();
         if (S.recording) { stopVoiceRecorder("send"); return; } clearVoicePreview();
         try {
           recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-          recChunks = []; recCancelFlag = false; recStopToPreview = false; S.recTranscript = "";
+          recChunks = []; recCancelFlag = false; recStopToPreview = false; S.recTranscript = ""; S.recWaveSamples = [];
           const mime = ["audio/webm;codecs=opus","audio/mp4","audio/ogg;codecs=opus","audio/webm"].find(m => MediaRecorder.isTypeSupported?.(m)) || "";
           rec = mime ? new MediaRecorder(recStream, { mimeType: mime }) : new MediaRecorder(recStream);
           S.recording = true; S.recPaused = false; S.recSec = 0; syncComposerActionBtn(); startWaveMeter(recStream); startLiveSpeech();
@@ -1834,15 +1712,16 @@
           rec.ondataavailable = e => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
           rec.onstop = async () => {
             stopLiveSpeech(); recStream?.getTracks().forEach(t => t.stop()); recStream = null; S.recording = false; S.recPaused = false; stopWaveMeter();
-            const dur = fmtSec(Math.max(1, S.recSec)), transcript = S.recTranscript; if (recCancelFlag || !recChunks.length) { syncComposerActionBtn(); return; }
+            const dur = fmtSec(Math.max(1, S.recSec)), transcript = S.recTranscript, wave = S.recWaveSamples.slice();
+            if (recCancelFlag || !recChunks.length) { syncComposerActionBtn(); return; }
             const blob = new Blob(recChunks, { type: rec.mimeType || "audio/webm" });
             const ext = blob.type.includes("mp4") ? "m4a" : (blob.type.includes("ogg") ? "ogg" : "webm");
             const fileName = `voice_${Date.now()}.${ext}`;
-            if (recStopToPreview) { S.recPreviewUrl = URL.createObjectURL(blob); S.recPreviewDur = dur; S.recTranscript = transcript; syncComposerActionBtn(); return; }
+            if (recStopToPreview) { S.recPreviewUrl = URL.createObjectURL(blob); S.recPreviewDur = dur; S.recTranscript = transcript; S.recWaveSamples = wave; syncComposerActionBtn(); return; }
             toast("جاري رفع الرسالة الصوتية...");
             const url = await uploadAudioBlobReliable(blob, fileName);
             if (!url) return toast("فشل رفع الرسالة الصوتية");
-            sendPayload({ kind: "audio", audioUrl: resolveMediaUrl(url), audioDur: dur, transcript });
+            sendPayload({ kind: "audio", audioUrl: resolveMediaUrl(url), audioDur: dur, waveform: wave, transcript });
           };
           rec.start(250);
         } catch (_) { stopLiveSpeech(); recStream?.getTracks().forEach(t => t.stop()); recStream = null; S.recording = false; S.recPaused = false; syncComposerActionBtn(); toast("الميكروفون غير متاح"); }
@@ -1850,22 +1729,21 @@
       async function sendRecordedPreview() {
         if (S.recording) { recStopToPreview = false; stopVoiceRecorder("send"); return; }
         if (!S.recPreviewUrl) return;
-        const url = S.recPreviewUrl, dur = S.recPreviewDur || "0:01", transcript = S.recTranscript;
-        S.recPreviewUrl = ""; S.recPreviewDur = ""; S.recTranscript = ""; S.recPreviewPlaying = false;
+        const url = S.recPreviewUrl, dur = S.recPreviewDur || "0:01", transcript = S.recTranscript, wave = S.recWaveSamples.slice();
+        S.recPreviewUrl = ""; S.recPreviewDur = ""; S.recTranscript = ""; S.recPreviewPlaying = false; S.recWaveSamples = [];
         if (previewAudio) { previewAudio.pause(); previewAudio = null; }
         syncComposerActionBtn();
         if (url.startsWith("blob:")) {
           try {
             toast("جاري رفع الرسالة الصوتية...");
-            const resp = await fetch(url);
-            const blob = await resp.blob();
+            const resp = await fetch(url); const blob = await resp.blob();
             const uploadedUrl = await uploadAudioBlobReliable(blob, `voice_${Date.now()}.webm`);
             try { URL.revokeObjectURL(url); } catch (_) {}
-            sendPayload({ kind: "audio", audioUrl: resolveMediaUrl(uploadedUrl), audioDur: dur, transcript });
+            sendPayload({ kind: "audio", audioUrl: resolveMediaUrl(uploadedUrl), audioDur: dur, waveform: wave, transcript });
             return;
           } catch (_) {}
         }
-        sendPayload({ kind: "audio", audioUrl: resolveMediaUrl(url), audioDur: dur, transcript });
+        sendPayload({ kind: "audio", audioUrl: resolveMediaUrl(url), audioDur: dur, waveform: wave, transcript });
       }
       function toggleVoicePreviewPlay() {
         unlockAudioSystem();
@@ -1884,10 +1762,7 @@
         const isOut = normPeer(msgObj?.from) === normPeer(S.myNum);
         if (msgObj?.viewOnce && !isOut && msgObj.openedOnce && activeAudioId !== msgId) return toast("تم العرض لمرة واحدة");
         if (activeAudioPlayer && activeAudioId === msgId) {
-          if (seekRatio !== null && activeAudioPlayer.duration && isFinite(activeAudioPlayer.duration)) {
-            activeAudioPlayer.currentTime = seekRatio * activeAudioPlayer.duration;
-            return;
-          }
+          if (seekRatio !== null && activeAudioPlayer.duration && isFinite(activeAudioPlayer.duration)) { activeAudioPlayer.currentTime = seekRatio * activeAudioPlayer.duration; return; }
           activeAudioPlayer.pause(); activeAudioPlayer = null; activeAudioId = ""; activeAudioProgress = 0; scheduleRender(); return;
         }
         if (activeAudioPlayer) { try { activeAudioPlayer.pause(); } catch (_) {} }
@@ -1930,9 +1805,11 @@
         else if (m.kind === "call_event") bodyHtml = `<div class="call-card"><div class="call-card-top"><div class="call-card-ico">${m.callKind==="video"?SVG_VIDEO:SVG_PHONE}</div><strong>${esc(m.text||"مكالمة")}</strong></div><button type="button" class="call-card-btn" data-call-peer="${esc(isOut?m.to:m.from)}">إعادة الاتصال</button></div>`;
         else if (audSrc || m.kind === "audio") {
           isAudio = true;
-          const playing = activeAudioId === m.id, bars = [45,70,35,85,55,95,40,75,60,90,45,65,80,50,70,40,85,60,45,75,58,82];
+          const playing = activeAudioId === m.id;
+          const fallbackBars = [45,70,35,85,55,95,40,75,60,90,45,65,80,50,70,40,85,60,45,75,58,82];
+          const bars = (Array.isArray(m.waveform) && m.waveform.length >= 10) ? m.waveform : fallbackBars;
           const activeCount = playing ? Math.round(activeAudioProgress * bars.length) : 0;
-          bodyHtml = `<div class="vn-box" data-vn-box="${esc(m.id)}"><button type="button" class="vn-play" data-play-vn="${esc(m.id)}" data-vn-url="${esc(audSrc)}">${playing?"❚❚":"▶"}</button><div class="vn-track-wrap"><div class="vn-bars" data-seek-vn="${esc(m.id)}" data-vn-url="${esc(audSrc)}">${bars.map((h,i)=>`<span class="${playing&&i<activeCount?"on":""}" style="height:${Math.max(4,Math.round(h*0.20))}px;"></span>`).join("")}</div><div class="vn-foot"><span class="muted ltr" data-vn-time style="font-size:10.5px;">${esc(m.audioDur || (audSrc ? "0:04" : "غير متوفر"))}</span><button type="button" class="vn-speed" data-action="cycle-speed">${audioSpeed}x</button></div></div><div class="vn-avatar-wrap"><div class="vn-avatar">${esc((contactName(m.from)[0]||"س"))}</div><span class="vn-mic-badge">${SVG_MIC_SM}</span></div></div>${m.transcript?`<div class="vn-transcript">✦ ${esc(m.transcript)}</div>`:""}`;
+          bodyHtml = `<div class="vn-box" data-vn-box="${esc(m.id)}"><button type="button" class="vn-play" data-play-vn="${esc(m.id)}" data-vn-url="${esc(audSrc)}">${playing?"❚❚":"▶"}</button><div class="vn-track-wrap"><div class="vn-bars" data-seek-vn="${esc(m.id)}" data-vn-url="${esc(audSrc)}">${bars.map((h,i)=>`<span class="${playing&&i<activeCount?"on":""}" style="height:${Math.max(4,Math.round(Number(h)*0.20))}px;"></span>`).join("")}</div><div class="vn-foot"><span class="muted ltr" data-vn-time style="font-size:10.5px;">${esc(m.audioDur || (audSrc ? "0:04" : "غير متوفر"))}</span><button type="button" class="vn-speed" data-action="cycle-speed">${audioSpeed}x</button></div></div><div class="vn-avatar-wrap"><div class="vn-avatar">${esc((contactName(m.from)[0]||"س"))}</div><span class="vn-mic-badge">${SVG_MIC_SM}</span></div></div>${m.transcript?`<div class="vn-transcript">✦ ${esc(m.transcript)}</div>`:""}`;
         } else {
           const isImg = src && (String(m.mediaType||"").startsWith("image/") || /\.(jpg|jpeg|png|gif|webp)(\?|$)/i.test(src));
           const isVid = src && (String(m.mediaType||"").startsWith("video/") || /\.(mp4|webm|mov)(\?|$)/i.test(src));
@@ -1950,11 +1827,11 @@
 
       function renderCardsGenerator() {
         const selected = PLANS.find(x => x.id === S.selectedPlanId) || PLANS[0], c = S.lastIssuedCard, cf = S.cardForm;
-        return `<div class="card"><div class="pad"><div class="row" style="justify-content:space-between;"><strong>إصدار بطاقة رقم سند</strong><span class="pill">${esc(selected.price)}</span></div><input class="inp" data-bind="cardForm.fullName" placeholder="الاسم الكامل" value="${esc(cf.fullName)}" /><div class="grid2 stack-sm"><input class="inp" data-bind="cardForm.country" placeholder="الدولة" value="${esc(cf.country)}" /><input class="inp" data-bind="cardForm.contact" placeholder="البريد أو الجوال" value="${esc(cf.contact)}" /></div><div class="plan-grid">${PLANS.map(pl => `<div class="plan-card ${S.selectedPlanId===pl.id?"selected":""}" data-select-plan="${pl.id}"><div class="row" style="justify-content:space-between;"><strong>${esc(pl.title)}</strong><span class="pill">${pl.price}</span></div><div class="muted">${esc(pl.desc)}</div></div>`).join("")}</div><button type="button" class="btn pri" data-action="issue-card">إصدار بطاقة (${selected.price})</button>${c?`<div class="voucher-box"><div class="row" style="justify-content:space-between;"><strong>${esc(c.holderName||"SANAD")}</strong><button type="button" class="btn sec mini" data-action="copy-voucher">نسخ</button></div><div class="voucher-code ltr">${esc(c.voucherCode)}</div><div class="muted ltr">${esc(c.sanadNumber)}</div></div>`:""}<div class="row"><input class="inp ltr" data-bind="redeemInput" placeholder="SND-88-XXXX" value="${esc(S.redeemInput)}" style="flex:1;" /><button type="button" class="btn pri" data-action="redeem-card">تفعيل الكود</button></div></div></div>`;
+        return `<div class="card"><div class="pad"><div class="row" style="justify-content:space-between;"><strong>إصدار بطاقة رقم سند (عدم تكرار مضمون)</strong><span class="pill">${esc(selected.price)}</span></div><div class="muted">يمكن إصدار البطاقة من مركز بيع/محل هواتف ودفعها نقداً دون بطاقة فيزا.</div><input class="inp" data-bind="cardForm.fullName" placeholder="الاسم الكامل" value="${esc(cf.fullName)}" /><div class="grid2 stack-sm"><input class="inp" data-bind="cardForm.country" placeholder="الدولة" value="${esc(cf.country)}" /><select data-bind="cardForm.agentShop">${AGENT_SHOPS.map(s=>`<option value="${esc(s.name)}" ${cf.agentShop===s.name?"selected":""}>${esc(s.name)}</option>`).join("")}</select></div><div class="plan-grid">${PLANS.map(pl => `<div class="plan-card ${S.selectedPlanId===pl.id?"selected":""}" data-select-plan="${pl.id}"><div class="row" style="justify-content:space-between;"><strong>${esc(pl.title)}</strong><span class="pill">${pl.price}</span></div><div class="muted">${esc(pl.desc)}</div></div>`).join("")}</div><button type="button" class="btn pri" data-action="issue-card">إصدار بطاقة (${selected.price})</button>${c?`<div class="voucher-box"><div class="row" style="justify-content:space-between;"><strong>${esc(c.holderName||"SANAD")} · ${esc(c.agentShop||"")}</strong><button type="button" class="btn sec mini" data-action="copy-voucher">نسخ</button></div><div class="voucher-code ltr">${esc(c.voucherCode)}</div><div class="muted ltr">${esc(c.sanadNumber)} · كود التفعيل: ${esc(c.pin4)}</div></div>`:""}<div class="row"><input class="inp ltr" data-bind="redeemInput" placeholder="SND-88-XXXX" value="${esc(S.redeemInput)}" style="flex:1;" /><button type="button" class="btn pri" data-action="redeem-card">تفعيل الكود</button></div></div></div>`;
       }
       function renderAccount() {
         const p = S.profile;
-        return `<div class="card"><div class="pad"><div class="row" style="justify-content:space-between;"><strong>أرقامي المسجّلة (${S.myNumbers.length}/${MAX_NUMBERS})</strong><span class="pill ${p.verified?"ok":""}">${p.verified?"موثّق":"بانتظار التفعيل"}</span></div>${S.myNumbers.length?`<div class="num-strip">${S.myNumbers.map(n=>`<button type="button" class="num-chip ltr ${n.code===S.myNum?"active":""}" data-switch-num="${esc(n.code)}">${esc(n.code)}</button>`).join("")}</div>`:""}<span class="step-badge">الخطوة 1: بيانات الهوية والشبكة</span><input class="inp" data-bind="profile.fullName" placeholder="الاسم الكامل" value="${esc(p.fullName)}" /><select data-bind="networkProfile"><option value="auto" ${S.networkProfile==="auto"?"selected":""}>تلقائي (AUTO)</option><option value="1x" ${S.networkProfile==="1x"?"selected":""}>شبكة ضعيفة 1x / 2G</option><option value="satellite" ${S.networkProfile==="satellite"?"selected":""}>أقمار صناعية (Starlink)</option><option value="cellular" ${S.networkProfile==="cellular"?"selected":""}>خلوي 3G/4G/5G</option></select><div class="grid2 stack-sm"><input class="inp" data-bind="profile.country" placeholder="الدولة" value="${esc(p.country)}" /><input class="inp ltr" data-bind="profile.email" placeholder="البريد الإلكتروني" value="${esc(p.email)}" /></div><details class="opt-box"><summary>بيانات إضافية (اختياري)</summary><div class="grid2 stack-sm"><input class="inp ltr" data-bind="profile.phone" placeholder="رقم الجوال" value="${esc(p.phone)}" /><input class="inp ltr" data-bind="profile.socialHandle" placeholder="@المعرّف" value="${esc(p.socialHandle)}" /></div></details><button type="button" class="btn pri" data-action="req-otp">طلب كود التوثيق</button>${p.otpSent?`<div class="otp-box"><div class="row" style="justify-content:space-between;"><strong style="color:var(--accent);font-size:12px;">تم توليد الكود وتعبئته تلقائياً</strong><button type="button" class="btn sec mini" data-action="copy-otp">نسخ</button></div><div class="otp-code-big ltr">${esc(p.otpSent)}</div></div>`:""}<div class="row"><input class="inp ltr" data-bind="profile.otpInput" placeholder="OTP" value="${esc(p.otpInput)}" style="flex:1;" /><button type="button" class="btn pri" data-action="verify-otp">تأكيد وتفعيل الحساب</button></div></div></div>`;
+        return `<div class="card"><div class="pad"><div class="row" style="justify-content:space-between;"><strong>أرقامي المسجّلة (${S.myNumbers.length}/${MAX_NUMBERS})</strong><span class="pill ${p.verified?"ok":""}">${p.verified?"موثّق":"بانتظار التفعيل"}</span></div>${S.myNumbers.length?`<div class="num-strip">${S.myNumbers.map(n=>`<button type="button" class="num-chip ltr ${n.code===S.myNum?"active":""}" data-switch-num="${esc(n.code)}">${esc(n.code)}</button>`).join("")}</div>`:""}<span class="step-badge">الخطوة 1: الهوية والتفعيل عبر مركز بيع أو مباشر</span><input class="inp" data-bind="profile.fullName" placeholder="الاسم الكامل" value="${esc(p.fullName)}" /><select data-bind="networkProfile"><option value="auto" ${S.networkProfile==="auto"?"selected":""}>تلقائي (AUTO)</option><option value="1x" ${S.networkProfile==="1x"?"selected":""}>شبكة ضعيفة 1x / 2G</option><option value="satellite" ${S.networkProfile==="satellite"?"selected":""}>أقمار صناعية (Starlink)</option><option value="cellular" ${S.networkProfile==="cellular"?"selected":""}>خلوي 3G/4G/5G</option></select><div class="grid2 stack-sm"><input class="inp" data-bind="profile.country" placeholder="الدولة" value="${esc(p.country)}" /><input class="inp ltr" data-bind="profile.email" placeholder="البريد الإلكتروني" value="${esc(p.email)}" /></div><details class="opt-box"><summary>بيانات إضافية (اختياري)</summary><div class="grid2 stack-sm"><input class="inp ltr" data-bind="profile.phone" placeholder="رقم الجوال" value="${esc(p.phone)}" /><input class="inp ltr" data-bind="profile.socialHandle" placeholder="@المعرّف" value="${esc(p.socialHandle)}" /></div></details><button type="button" class="btn pri" data-action="req-otp">توليد كود التفعيل (4 أرقام)</button>${p.otpSent?`<div class="otp-box"><div class="row" style="justify-content:space-between;"><strong style="color:var(--accent);font-size:12px;">كود التفعيل (4 أرقام) جاهز</strong><button type="button" class="btn sec mini" data-action="copy-otp">نسخ</button></div><div class="otp-code-big ltr">${esc(p.otpSent)}</div></div>`:""}<div class="row"><input class="inp ltr" data-bind="profile.otpInput" placeholder="••••" maxlength="4" value="${esc(p.otpInput)}" style="flex:1;" /><button type="button" class="btn pri" data-action="verify-otp">تأكيد وتفعيل الحساب</button></div></div></div>`;
       }
       function renderPrivacy() {
         const pr = S.priv, row = (k,t) => `<div class="row-item" data-priv="${k}"><strong>${t}</strong><div class="switch ${pr[k]?"on":""}"></div></div>`;
@@ -1978,18 +1855,18 @@
           if (b === "backup") return back + renderBackupPanel();
           if (b === "lab") return back + `<div class="card"><div class="pad"><button type="button" class="btn pri" data-action="gen-test-vn">🎙 توليد رسالة صوتية اختبارية (VN)</button><button type="button" class="btn sec" data-action="sim-incoming-call">📞 محاكاة مكالمة واردة</button><button type="button" class="btn sec" data-action="sim-incoming-group">👥 محاكاة مكالمة جماعية</button><button type="button" class="btn ok" data-action="sim-test-notif">🔔 إشعار اختباري</button></div></div>`;
           if (b === "support") return back + `<div class="card"><div class="pad"><div class="row" style="justify-content:space-between;"><strong>مركز الدعم وسنترال سند</strong><span class="pill ${S.wsOn?"ok":"live"}">${S.wsOn?"● متصل":"○ غير متصل"}</span></div><div class="grid2 stack-sm"><button type="button" class="btn pri" data-open-chat="${SUPPORT_CODE}">💬 مراسلة الدعم</button><button type="button" class="btn ok" data-call-peer="${SUPPORT_CODE}">${SVG_PHONE} سنترال سند</button></div><textarea class="inp" rows="2" data-bind="ticketDraft" placeholder="اكتب بلاغك...">${esc(S.ticketDraft)}</textarea><button type="button" class="btn sec" data-action="send-ticket">إرسال بلاغ</button></div></div>`;
-          if (b === "faq") return back + `<div class="card"><div class="pad"><div class="faq-item"><strong>ما الفرق بين حسابي والبطائق؟</strong><div class="muted">حسابي للهوية والشبكة، والبطائق لإصدار الأرقام والباقات.</div></div><div class="faq-item"><strong>كيف أحمي محادثاتي؟</strong><div class="muted">فعّل E2EE ورمز PIN والتمويه عند الخروج، واحفظ نسخة JSON.</div></div></div></div>`;
+          if (b === "faq") return back + `<div class="card"><div class="pad"><div class="faq-item"><strong>كيف يفعّل العميل رقمه دون بطاقة بنكية؟</strong><div class="muted">يشتري بطاقة/قسيمة من مركز بيع أو محل هواتف، ثم يفعّلها بكود التفعيل (4 أرقام) في حسابي.</div></div><div class="faq-item"><strong>كيف أحمي محادثاتي؟</strong><div class="muted">فعّل E2EE ورمز PIN والتمويه عند الخروج، واحفظ نسخة JSON.</div></div></div></div>`;
           if (b === "ttl") return back + `<div class="card">${S.contacts.map(c=>`<div class="row-item"><div><strong>${esc(c.name)}</strong><div class="muted ltr">${esc(c.code)}</div></div><select data-ttl-peer="${esc(c.code)}" style="max-width:120px;">${TTL_OPTIONS.map(o=>`<option value="${o.sec}" ${Number(S.disappearByPeer[c.code]||0)===o.sec?"selected":""}>${o.label}</option>`).join("")}</select></div>`).join("")}</div>`;
           if (b === "notifications") { const nf = S.notif, r = (k,t) => `<div class="row-item" data-notif="${k}"><strong>${t}</strong><div class="switch ${nf[k]?"on":""}"></div></div>`; return back + `<div class="card"><div class="pad"><button type="button" class="btn pri" data-action="enable-notif">🔔 تفعيل إشعارات النظام</button></div>${r("chats","الدردشات")}${r("groups","المجموعات")}${r("sound","الصوت")}${r("vibrate","الاهتزاز")}</div>`; }
           if (b === "lowbw") return back + `<div class="card"><div class="row-item" data-lowbw="mobile"><strong>بيانات الجوال</strong><div class="switch ${S.lowBw.mobile?"on":""}"></div></div><div class="row-item" data-lowbw="wifi"><strong>Wi-Fi</strong><div class="switch ${S.lowBw.wifi?"on":""}"></div></div></div>`;
           if (b === "appearance") return back + `<div class="card"><div class="pad"><div class="row"><button type="button" class="btn ${S.themeMode==="auto"?"pri":"sec"} mini" data-theme-mode="auto">تلقائي</button><button type="button" class="btn ${S.themeMode==="dark"?"pri":"sec"} mini" data-theme-mode="dark">ليلي</button><button type="button" class="btn ${S.themeMode==="light"?"pri":"sec"} mini" data-theme-mode="light">نهاري</button></div><label class="muted">خلفية شاشة الدردشة</label><div class="row"><button type="button" class="btn ${S.chatBgPattern==="arabesque"?"pri":"sec"} mini" data-bg-pattern="arabesque">زخرفة سند</button><button type="button" class="btn ${S.chatBgPattern==="dots"?"pri":"sec"} mini" data-bg-pattern="dots">نقاط ناعمة</button><button type="button" class="btn ${S.chatBgPattern==="none"?"pri":"sec"} mini" data-bg-pattern="none">سادة</button></div><select data-bind="language">${LANGUAGES.map(l=>`<option value="${l.code}" ${S.language===l.code?"selected":""}>${l.name}</option>`).join("")}</select><input type="range" min="14" max="21" value="${S.fontSize}" data-bind="fontSize" /></div></div>`;
-          if (b === "radio") return back + `<div class="radio-live-box"><div class="row" style="justify-content:space-between;"><div><strong>راديو سند — بث مباشر</strong><div class="muted">اختياري عبر الإعدادات</div></div><span class="pill ${S.radio.playing?"live":"ok"}">${S.radio.playing?S.radio.status:"READY"}</span></div><select id="stationSel"><option value="sanad" ${S.radio.station==="sanad"?"selected":""}>راديو سند</option><option value="quran" ${S.radio.station==="quran"?"selected":""}>إذاعة القرآن الكريم</option></select><div class="radio-controls"><button type="button" class="btn ok radio-btn-live" data-action="radio-play">▶ تشغيل البث</button><button type="button" class="btn danger radio-btn-live" data-action="radio-stop">■ إيقاف البث</button></div></div>`;
+          if (b === "radio") return back + `<div class="radio-live-box"><div class="row" style="justify-content:space-between;"><div><strong>راديو سند — بث مباشر متواصل</strong><div class="muted">القرآن الكريم وراديو سند مباشرة</div></div><span class="pill ${S.radio.playing?"live":"ok"}">${S.radio.playing?S.radio.status:"READY"}</span></div><select id="stationSel"><option value="quran" ${S.radio.station==="quran"?"selected":""}>إذاعة القرآن الكريم (بث مباشر)</option><option value="sanad" ${S.radio.station==="sanad"?"selected":""}>راديو سند (بث مباشر)</option></select><div class="radio-controls"><button type="button" class="btn ok radio-btn-live" data-action="radio-play">▶ تشغيل البث</button><button type="button" class="btn danger radio-btn-live" data-action="radio-stop">■ إيقاف البث</button></div></div>`;
           return back + renderBackupPanel() + `<div class="card"><div class="pad"><div class="muted">الرسائل: ${S.messages.length} · المكالمات: ${S.callLogs.length} · المعلّقة: ${S.pendingQueue.length}</div><div class="row"><button type="button" class="btn sec" data-action="sync-now">مزامنة</button><button type="button" class="btn sec" data-action="prune-now">TTL</button><button type="button" class="btn pri" data-action="check-update">تحديث</button><button type="button" class="btn danger" data-action="ask-reset">إعادة ضبط المصنع</button></div></div></div>`;
         }
         const groups = [
           { title: "الذكاء والهوية", items: [["ai","SANAD AI","مساعد ذكي"],["account","حسابي",`${S.myNumbers.length}/${MAX_NUMBERS}`],["cards","البطائق والاشتراكات","$1–$10"]] },
           { title: "الأمان والنسخ الاحتياطي", items: [["privacy","الخصوصية والأمان",S.pinCode?`PIN · ${S.presenceMode}`:S.presenceMode],["backup","تصدير واستيراد JSON","Backup"],["notifications","الإشعارات",S.notif.sound?"●":"○"],["ttl","رسائل المؤقت","24h / 7d / 90d"]] },
-          { title: "النظام والراديو", items: [["appearance","اللغات والمظهر",S.theme],["storage","البيانات والتخزين",`${S.messages.length}`],["lowbw","النطاق المنخفض",(S.lowBw.mobile||S.lowBw.wifi)?"●":"○"],["radio","راديو سند (اختياري)",S.radioEnabledInSettings?"مفعّل":"مخفي"]] },
+          { title: "النظام والراديو", items: [["appearance","اللغات والمظهر",S.theme],["storage","البيانات والتخزين",`${S.messages.length}`],["lowbw","النطاق المنخفض",(S.lowBw.mobile||S.lowBw.wifi)?"●":"○"],["radio","راديو سند والقرآن",S.radio.playing?"LIVE":"READY"]] },
           { title: "خدمة العملاء ومختبر الاختبار", items: [["lab","مختبر الاختبار","VN / CALL"],["support","الدعم وسنترال سند",SUPPORT_CODE],["faq","الأسئلة الشائعة","2"]] }
         ];
         const hero = `<div class="settings-hero"><div><strong>لوحة تحكم سَنَد المنظمة</strong><div class="muted">جميع الأقسام مدمجة ومحمية محلياً</div></div><div class="row"><button type="button" class="btn sec mini" data-action="export-json">⬇ JSON</button><button type="button" class="btn pri mini" data-branch="ai">✦ AI</button></div></div>`;
@@ -2101,369 +1978,227 @@
         }
         if (S.tab === "contacts") {
           const list = S.contacts.filter(c => !q || c.name.toLowerCase().includes(q) || c.code.includes(q) || (c.role||"").toLowerCase().includes(q));
-          view.innerHTML = `<div class="card"><div class="pad"><div class="grid2 stack-sm"><input id="cName" class="inp" placeholder="الاسم الكامل" /><input id="cRole" class="inp" placeholder="الصفة (اختياري)" /></div><div class="row"><input id="cNum" class="inp ltr" placeholder="88XXXXXX أو رقم الهاتف" maxlength="16" style="flex:1;" /><button type="button" class="btn pri" data-action="add-contact">حفظ جهة اتصال</button></div></div></div><div class="card">${list.map(c=>{ const showOn = !S.priv.hidePresence && !!c.online; return `<div class="row-item" data-open-chat="${esc(c.code)}"><div class="row"><div class="avatar-wrap"><span class="avatar ${showOn?"peer-online-ring":""}">${esc((c.name||"س")[0])}</span>${showOn?`<span class="online-badge peer-online-dot"></span>`:""}</div><div><strong>${c.fav?"★ ":""}${esc(c.name)}</strong><div class="muted ltr">${esc(c.code)}${c.role?" · "+esc(c.role):""}</div></div></div><div class="row"><button type="button" class="btn sec mini" data-vcf-peer="${esc(c.code)}">VCF</button><div class="wa-call-pill"><button type="button" data-call-peer="${esc(c.code)}">${SVG_PHONE}</button></div>${navArrowHtml()}</div></div>`; }).join("")}</div>`; return;
+          view.innerHTML = `<div class="card"><div class="pad"><div class="grid2 stack-sm"><input id="cName" class="inp" placeholder="الاسم الكامل" /><input id="cRole" class="inp" placeholder="الصفة (اختياري)" /></div><div class="row"><input id="cNum" class="inp ltr" placeholder="88XXXXXX أو رقم الهاتف" maxlength="16" style="flex:1;" /><button type="button" class="btn pri" data-action="add-contact">حفظ جهة اتصال</button></div></div></div><div class="card">${list.map(c=>{ const showOn = !S.priv.hidePresence && !!c.online; return `<div class="row-item" data-open-chat="${esc(c.code)}"><div class="row"><div class="avatar-wrap"><span class="avatar ${showOn?"peer-online-ring":""}">${esc((c.name||"س")[0])}</span>${showOn?`<span class="online-badge peer-online-dot"></span>`:""}</div><div><strong>${c.fav?"★ ":""}${esc(c.name)}</strong><div class="muted ltr">${esc(c.code)}${c.role?" · "+esc(c.role):""}</div></div></div><div class="row"><button type="button" class="btn ok mini" data-call-peer="${esc(c.code)}">${SVG_PHONE}</button><button type="button" class="btn sec mini" data-call-vid="${esc(c.code)}">${SVG_VIDEO}</button>${navArrowHtml()}</div></div>`; }).join("")||`<div class="pad muted">لا توجد جهات مطابقة</div>`}</div>`; return;
         }
         if (S.tab === "calls") {
-          const selected = getContact(S.callTarget) || S.contacts[0];
-          const grpOptions = S.groups.filter(g => g.kind === "group").map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join("");
-          const favContacts = S.contacts.filter(c => c.fav);
-          const chipList = (favContacts.length ? favContacts : S.contacts).slice(0, 10);
-          const quickChips = chipList.map(c => `<button type="button" class="quick-chip ${c.code===S.callTarget?"active":""}" data-select-call-target="${esc(c.code)}">${(!S.priv.hidePresence&&c.online)?`<span class="peer-online-dot" style="width:8px;height:8px;border:none;"></span>`:""}${esc(c.name)}</button>`).join("");
-          const grouped = groupCallLogs(S.callLogs.slice(0, 30));
-
-          view.innerHTML = `
-            <div class="wa-calls-actions">
-              <button type="button" class="wa-calls-act-btn primary" data-action="call-audio">
-                <span class="wa-calls-act-ico">${SVG_PHONE}</span>
-                <span>اتصال</span>
-              </button>
-              <button type="button" class="wa-calls-act-btn gold" data-action="call-video">
-                <span class="wa-calls-act-ico">${SVG_VIDEO}</span>
-                <span>فيديو</span>
-              </button>
-              <button type="button" class="wa-calls-act-btn" data-action="toggle-keypad">
-                <span class="wa-calls-act-ico">⌨</span>
-                <span>${S.keypadOpen ? "إخفاء اللوحة" : "لوحة الأرقام"}</span>
-              </button>
-              <button type="button" class="wa-calls-act-btn" data-action="toggle-dial-pop">
-                <span class="wa-calls-act-ico">🔢</span>
-                <span>منبثقة</span>
-              </button>
-            </div>
-
-            <div class="card">
-              <div class="pad">
-                <div class="row" style="justify-content:space-between;">
-                  <div class="row">
-                    <button type="button" class="btn ${S.callScope==="personal"?"pri":"sec"} mini" data-scope="personal">شخصية</button>
-                    <button type="button" class="btn ${S.callScope==="group"?"pri":"sec"} mini" data-scope="group">مجموعات وغرف</button>
-                  </div>
-                  <span class="pill ${(!S.priv.hidePresence&&selected?.online)?"ok":""}">${(!S.priv.hidePresence&&selected?.online)?"● متصل الآن":"جاهز"}</span>
-                </div>
-
-                ${S.callScope === "group" ? `
-                  <select id="grpCallSel">${grpOptions}</select>
-                  <div class="grid2">
-                    ${S.rooms.map(r => `<button type="button" class="btn sec mini" data-call-room="${esc(r.code)}">${isRoomAuthorized(r.code)?"🔓":"🔒"} ${esc(r.name || r.code)}</button>`).join("")}
-                  </div>
-                ` : `
-                  <div class="target-card">
-                    <div class="row" style="min-width:0;flex-wrap:nowrap;">
-                      <div class="avatar-wrap">
-                        <span class="avatar ${(!S.priv.hidePresence&&selected?.online)?"peer-online-ring":""}">${esc((selected?.name||"س")[0])}</span>
-                        ${(!S.priv.hidePresence&&selected?.online)?`<span class="online-badge peer-online-dot"></span>`:""}
-                      </div>
-                      <div style="min-width:0;">
-                        <strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(selected?.name||"دعم سند المباشر")}</strong>
-                        <div class="muted ltr">${esc(selected?.code||SUPPORT_CODE)}</div>
-                      </div>
-                    </div>
-                    <div class="wa-call-quick-btns">
-                      <button type="button" class="wa-call-icon-btn" data-action="call-audio" title="اتصال صوتي">${SVG_PHONE}</button>
-                      <button type="button" class="wa-call-icon-btn video" data-action="call-video" title="مكالمة فيديو">${SVG_VIDEO}</button>
-                    </div>
-                  </div>
-
-                  <div class="section-title" style="padding:2px 2px 0;">${favContacts.length ? "المفضّلة" : "جهات الاتصال السريعة"}</div>
-                  <div class="quick-strip">${quickChips}</div>
-
-                  ${S.keypadOpen ? `
-                    <div class="dial-display-box">
-                      <input id="dialFreeInp" class="dial-input-free ltr" type="tel" inputmode="tel" placeholder="اكتب الرقم بحرية..." value="${esc(S.dial)}" />
-                      <button type="button" class="btn sec mini" data-action="dial-back">⌫</button>
-                      <button type="button" class="btn danger mini" data-action="dial-clear">مسح</button>
-                    </div>
-                    <div class="keypad">
-                      ${["1","2","3","4","5","6","7","8","9","*","0","#"].map(k => `<button type="button" class="key" data-k="${k}">${k}</button>`).join("")}
-                    </div>
-                    <div class="row">
-                      <button type="button" class="btn sec mini" data-k="+">+</button>
-                      <button type="button" class="btn sec mini" style="flex:1;" data-action="select-dial-target">تحديد الرقم للاتصال فقط</button>
-                    </div>
-                  ` : ""}
-                `}
-              </div>
-            </div>
-
-            <div class="section-title">الأخيرة</div>
-            <div class="card">
-              ${grouped.length ? grouped.map(c => {
-                const peerCode = c.peer;
-                const pName = contactName(peerCode);
-                const isOnline = !S.priv.hidePresence && isPeerOnline(peerCode);
-                return `
-                  <div class="wa-call-log-row" data-call-peer="${esc(peerCode)}">
-                    <div class="row" style="min-width:0;flex:1;flex-wrap:nowrap;">
-                      <div class="avatar-wrap">
-                        <span class="avatar ${isOnline?"peer-online-ring":""}">${esc((pName||"س")[0])}</span>
-                        ${isOnline?`<span class="online-badge peer-online-dot"></span>`:""}
-                      </div>
-                      <div style="min-width:0;flex:1;">
-                        <strong class="wa-call-name ${c.missed?"missed":""}" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                          ${esc(pName)} ${c.count > 1 ? `<span class="muted ltr">(${c.count})</span>` : ""}
-                        </strong>
-                        <div class="wa-call-meta">
-                          <span class="wa-call-arrow ${c.missed?"missed":"ok"}">${c.missed ? "↙" : "↗"}</span>
-                          <span>${c.missed ? "فائتة" : (c.scope === "group" ? "جماعية" : "شخصية")}</span>
-                          <span>·</span>
-                          <span class="ltr">${esc(c.time)}</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div class="wa-call-quick-btns">
-                      <button type="button" class="wa-call-icon-btn ${c.kind==="video"?"video":""}" data-call-peer="${esc(peerCode)}" title="إعادة الاتصال">
-                        ${c.kind === "video" ? SVG_VIDEO : SVG_PHONE}
-                      </button>
-                    </div>
-                  </div>
-                `;
-              }).join("") : `<div class="pad muted" style="text-align:center;">لا توجد مكالمات حديثة بعد</div>`}
-            </div>
-          `;
-          return;
+          const targetPeer = normPeer(S.callTarget || S.peerNum || SUPPORT_CODE), isGroupTarget = isGroupOrRoomId(targetPeer);
+          const logs = groupCallLogs(S.callLogs.filter(l => !S.priv.hideLastSeen || !l.missed));
+          const actionBar = `<div class="wa-calls-actions"><button type="button" class="wa-calls-act-btn primary" data-action="call-audio"><span class="wa-calls-act-ico">${SVG_PHONE}</span><span>اتصال صوتي</span></button><button type="button" class="wa-calls-act-btn" data-action="call-video"><span class="wa-calls-act-ico">${SVG_VIDEO}</span><span>مكالمة فيديو</span></button><button type="button" class="wa-calls-act-btn gold" data-action="toggle-dial-pop"><span class="wa-calls-act-ico">⌨</span><span>لوحة الأرقام</span></button><button type="button" class="wa-calls-act-btn" data-action="call-support"><span class="wa-calls-act-ico">🎧</span><span>سنترال سند</span></button></div>`;
+          const targetCard = `<div class="target-card"><div style="min-width:0;"><div class="muted">الهدف المحدد للاتصال</div><strong style="font-size:15px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(contactName(targetPeer))}</strong><div class="muted ltr">${esc(targetPeer)}</div></div><div class="row"><button type="button" class="btn ok mini" data-call-peer="${esc(targetPeer)}">${SVG_PHONE}</button><button type="button" class="btn sec mini" data-call-vid="${esc(targetPeer)}">${SVG_VIDEO}</button></div></div>`;
+          const quickChips = `<div class="quick-strip">${S.contacts.slice(0,8).map(c=>`<button type="button" class="quick-chip ${targetPeer===c.code?"active":""}" data-pick-target="${esc(c.code)}"><span>${c.fav?"★":"👤"}</span><span>${esc(c.name)}</span></button>`).join("")}${S.rooms.map(r=>`<button type="button" class="quick-chip ${targetPeer===r.code?"active":""}" data-pick-target="${esc(r.code)}"><span>${isRoomAuthorized(r.code)?"🔓":"🔒"}</span><span>${esc(r.name)}</span></button>`).join("")}</div>`;
+          const keypadBox = S.keypadOpen ? `<div class="card"><div class="pad"><div class="dial-display-box"><input id="dialFreeInp" class="dial-input-free ltr" value="${esc(S.dial||"88")}" placeholder="88XXXXXX" inputmode="tel" /><button type="button" class="btn sec mini" data-action="dial-back">⌫</button><button type="button" class="btn danger mini" data-action="dial-clear">${tr("clear")}</button></div><div class="keypad" id="dialKeys">${["1","2","3","4","5","6","7","8","9","*","0","#"].map(k=>`<button type="button" class="key" data-k="${k}">${k}</button>`).join("")}</div><div class="grid2"><button type="button" class="btn ok" data-action="call-audio">${SVG_PHONE} ${tr("audioCall")}</button><button type="button" class="btn sec" data-action="call-video">${SVG_VIDEO} ${tr("videoCall")}</button></div></div></div>` : "";
+          const logsHtml = logs.map(l => {
+            const p = normPeer(l.peer), isMissed = !!l.missed, isVid = l.kind === "video", cntTxt = l.count > 1 ? ` (${l.count})` : "";
+            return `<div class="wa-call-log-row" data-pick-target="${esc(p)}"><div class="row" style="min-width:0;flex:1;"><div class="avatar">${esc((contactName(p)[0]||"س"))}</div><div style="min-width:0;"><strong class="wa-call-name ${isMissed?"missed":""}" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(contactName(p))}${cntTxt}</strong><div class="wa-call-meta"><span class="wa-call-arrow ${isMissed?"missed":"ok"}">${isMissed?"↙":"↗"}</span><span>${isVid?"فيديو":"صوتي"}</span><span>·</span><span class="ltr">${esc(l.time||"")}</span></div></div></div><div class="wa-call-quick-btns"><button type="button" class="wa-call-icon-btn" data-call-peer="${esc(p)}" title="اتصال صوتي">${SVG_PHONE}</button><button type="button" class="wa-call-icon-btn video" data-call-vid="${esc(p)}" title="مكالمة فيديو">${SVG_VIDEO}</button></div></div>`;
+          }).join("") || `<div class="pad muted">لا توجد مكالمات مسجلة بعد</div>`;
+          view.innerHTML = `${actionBar}${targetCard}${quickChips}<div class="row"><button type="button" class="btn ${S.callScope==="personal"?"pri":"sec"} mini" data-scope="personal">مباشر</button><button type="button" class="btn ${S.callScope==="group"?"pri":"sec"} mini" data-scope="group">جماعي</button><button type="button" class="btn sec mini" data-action="toggle-keypad">${S.keypadOpen?"إخفاء لوحة الاتصال":"إظهار لوحة الاتصال"}</button>${isGroupTarget?`<button type="button" class="btn sec mini" data-open-room="${esc(targetPeer)}">🔐 إعدادات الغرفة</button>`:""}</div>${keypadBox}<div class="section-title">سجل المكالمات الأخيرة</div><div class="card">${logsHtml}</div>`; return;
         }
-        const tickerItems = [...MARKET_TICKERS, ...MARKET_TICKERS].map(it=>`<span class="ticker-item"><span style="color:var(--accent);">${esc(it.sym)}</span><span class="ltr">${esc(it.val)}</span><span class="ltr ${it.up?"ticker-up":"ticker-down"}">${it.up?"▲":"▼"} ${esc(it.chg)}</span></span>`).join("");
-        view.innerHTML = `<div class="card"><div class="pad"><div class="row" style="justify-content:space-between;"><span class="pill ok">SANAD Business & Global Markets</span><span class="muted">مباشر</span></div><div class="market-ticker-wrap" aria-label="شريط البورصة العالمية"><div class="market-ticker-track">${tickerItems}</div></div><strong>إدارة الغرف المغلقة والتخويل</strong>${S.rooms.map(r=>`<div class="row-item" style="padding:8px 0;"><div><strong>${esc(r.name)}</strong><div class="muted">${isRoomAuthorized(r.code)?"أنت مخوّل":"مقفلة"} · رمز: ${esc(r.accessKey)}</div></div><button type="button" class="btn sec mini" data-open-room="${esc(r.code)}">فتح</button></div>`).join("")}<button type="button" class="btn pri" data-action="go-cards">إدارة البطائق والاشتراكات</button></div></div>`;
+        const tickerHtml = `<div class="market-ticker-wrap"><div class="market-ticker-track">${[...MARKET_TICKERS,...MARKET_TICKERS].map(t=>`<span class="ticker-item"><span>${esc(t.sym)}</span><span class="ltr">${esc(t.val)}</span><span class="ltr ${t.up?"ticker-up":"ticker-down"}">${esc(t.chg)}</span></span>`).join("")}</div></div>`;
+        const agentsHtml = AGENT_SHOPS.map(s => `<div class="row-item" data-action="go-cards"><div><strong>${esc(s.name)}</strong><div class="muted">${esc(s.city)} · ${esc(s.fee)}</div></div><span class="pill ok">${esc(s.status)}</span></div>`).join("");
+        view.innerHTML = `${tickerHtml}<div class="section-title">مراكز بيع وتفعيل أرقام سند (نقداً دون فيزا)</div><div class="card">${agentsHtml}</div><div class="section-title">الغرف المغلقة والأعمال</div><div class="card">${S.rooms.map(r=>`<div class="row-item" data-open-room="${esc(r.code)}"><div><strong>${isRoomAuthorized(r.code)?"🔓":"🔒"} ${esc(r.name)}</strong><div class="muted">المخوّلون: ${(r.allowedMembers||[]).length}</div></div>${navArrowHtml()}</div>`).join("")}<div class="row-item" data-action="go-cards"><strong>إصدار بطاقة أو تفعيل قسيمة وكيل</strong>${navArrowHtml()}</div></div>`;
       }
 
-      document.getElementById("lightboxClose")?.addEventListener("click", closeLightbox);
-      document.getElementById("lightboxModal")?.addEventListener("click", (e) => { if (e.target.id === "lightboxModal") closeLightbox(); });
-      document.getElementById("notifToast").addEventListener("click", () => { document.getElementById("notifToast").classList.remove("show"); if (S.lastNotifPeer) openThreadTarget(S.lastNotifPeer); });
-
-      document.addEventListener("input", (e) => {
-        if (e.target.id === "msgInp") { autoResizeTextarea(e.target); syncComposerActionBtn(); if (S.priv.typingIndicator && S.myNum && S.peerNum && !isGroupOrRoomId(S.peerNum)) { sendWs({ type: "typing", from: normPeer(S.myNum), to: normPeer(S.peerNum), active: true }); clearTimeout(typingTimer); typingTimer = setTimeout(() => sendWs({ type: "typing", from: normPeer(S.myNum), to: normPeer(S.peerNum), active: false }), 1800); } return; }
-        if (e.target.id === "dialFreeInp") { S.dial = cleanDialInput(e.target.value); if (e.target.value !== S.dial) e.target.value = S.dial; renderDialPop(); return; }
-        if (e.target.id === "tSearchInp") { S.threadSearch = e.target.value; scheduleRender(); return; }
-        const bind = e.target.dataset.bind; if (!bind) return;
-        if (bind === "search") { S.search = e.target.value; scheduleRender(); }
-        else if (bind === "redeemInput") S.redeemInput = e.target.value;
-        else if (bind === "ticketDraft") S.ticketDraft = e.target.value;
-        else if (bind === "aiDraft") { S.aiDraft = e.target.value; autoResizeTextarea(e.target); }
-        else if (bind === "fontSize") { S.fontSize = Number(e.target.value) || 16; document.documentElement.style.setProperty("--fs", S.fontSize + "px"); save(); }
-        else if (bind.startsWith("profile.")) { S.profile[bind.slice(8)] = e.target.value; save(); }
-        else if (bind.startsWith("cardForm.")) { S.cardForm[bind.slice(9)] = e.target.value; save(); }
-      });
-
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") closeLightbox();
-        if (e.target?.id === "msgInp" && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); const t = e.target.value.trim(); if (t) { e.target.value = ""; autoResizeTextarea(e.target); syncComposerActionBtn(); sendPayload({ text: t, kind: "text" }); } }
-      });
-
-      document.addEventListener("change", (e) => {
-        const bind = e.target.dataset.bind;
-        if (bind === "language") { S.language = e.target.value; applyLang(); save(); scheduleRender(); }
-        if (bind === "networkProfile") { S.networkProfile = e.target.value; localStorage.setItem("sanad_net", S.networkProfile); save(); bootstrapClient(); initWs(); scheduleRender(); }
-        if (e.target.id === "stationSel") { S.radio.station = e.target.value; save(); if (S.radio.playing) startRadioLive(); }
-        if (e.target.dataset.ttlPeer) { S.disappearByPeer[e.target.dataset.ttlPeer] = Number(e.target.value) || 0; save(); toast("تم تحديث مدة الرسائل المؤقتة"); }
-      });
-
       document.addEventListener("click", (e) => {
-        unlockAudioSystem();
-        const lbImg = e.target.closest("[data-lightbox-src]");
-        if (lbImg) { e.stopPropagation(); openLightbox(lbImg.dataset.lightboxSrc, lbImg.dataset.lightboxName); return; }
+        const el = e.target.closest("[data-tab],[data-branch],[data-action],[data-filter],[data-open-chat],[data-open-room],[data-call-peer],[data-call-vid],[data-pick-target],[data-pick],[data-k],[data-select-plan],[data-switch-num],[data-priv],[data-notif],[data-lowbw],[data-presence],[data-theme-mode],[data-bg-pattern],[data-scope],[data-archive],[data-msg-menu],[data-react],[data-forward-to],[data-open-vo],[data-play-vn],[data-seek-vn],[data-flag],[data-lightbox-src]");
+        if (!el) { if (!e.target.closest("#dialPopover") && S.dialPopOpen) { S.dialPopOpen = false; renderDialPop(); } return; }
+        const lbSrc = el.getAttribute("data-lightbox-src"); if (lbSrc) { e.stopPropagation(); openLightbox(lbSrc, el.getAttribute("data-lightbox-name") || "sanad_image.jpg"); return; }
+        const tab = el.getAttribute("data-tab"); if (tab) { S.tab = tab; S.chatView = "list"; S.setBranch = "root"; S.dialPopOpen = false; closeMsgSheet(); save(); scheduleRender(); return; }
+        const br = el.getAttribute("data-branch"); if (br) { S.tab = "settings"; S.setBranch = br; save(); scheduleRender(); return; }
+        const flt = el.getAttribute("data-filter"); if (flt) { S.chatFilter = flt; scheduleRender(); return; }
+        const scp = el.getAttribute("data-scope"); if (scp) { S.callScope = scp; scheduleRender(); return; }
+        const arch = el.getAttribute("data-archive"); if (arch) { e.stopPropagation(); if (S.archivedByPeer[arch]) delete S.archivedByPeer[arch]; else S.archivedByPeer[arch] = true; save(); scheduleRender(); return; }
+        const openChat = el.getAttribute("data-open-chat"); if (openChat) { openThreadTarget(openChat); return; }
+        const openRoom = el.getAttribute("data-open-room"); if (openRoom) { if (!isRoomAuthorized(openRoom)) requestRoomAccess(openRoom, "open", () => openThreadTarget(openRoom)); else openThreadTarget(openRoom); return; }
+        const callPeer = el.getAttribute("data-call-peer"); if (callPeer) { e.stopPropagation(); startCall("audio", callPeer, isGroupOrRoomId(callPeer) ? "group" : "personal"); return; }
+        const callVid = el.getAttribute("data-call-vid"); if (callVid) { e.stopPropagation(); startCall("video", callVid, isGroupOrRoomId(callVid) ? "group" : "personal"); return; }
+        const pickTarget = el.getAttribute("data-pick-target"); if (pickTarget) { S.callTarget = normPeer(pickTarget); S.callScope = isGroupOrRoomId(pickTarget) ? "group" : "personal"; save(); scheduleRender(); return; }
+        const openVoId = el.getAttribute("data-open-vo"); if (openVoId) { const m = S.messages.find(x => x.id === openVoId); if (m) { m.openedOnce = true; save(); scheduleRender(); clearTimeout(voTimers.get(openVoId)); voTimers.set(openVoId, setTimeout(() => { S.messages = S.messages.filter(x => x.id !== openVoId); save(); scheduleRender(); }, 8000)); } return; }
+        const playVnId = el.getAttribute("data-play-vn"); if (playVnId) { e.stopPropagation(); toggleVoicePlayback(playVnId, el.getAttribute("data-vn-url") || ""); return; }
+        const seekVnId = el.getAttribute("data-seek-vn"); if (seekVnId) { e.stopPropagation(); const rect = el.getBoundingClientRect(); const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width))); toggleVoicePlayback(seekVnId, el.getAttribute("data-vn-url") || "", ratio); return; }
+        const msgMenuId = el.getAttribute("data-msg-menu"); if (msgMenuId) { S.selectedMsgId = msgMenuId; document.getElementById("msgSheet")?.classList.add("open"); return; }
+        const reactEmo = el.getAttribute("data-react"); if (reactEmo && S.selectedMsgId) { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m) { m.reactions = m.reactions || {}; m.reactions[reactEmo] = (m.reactions[reactEmo] || 0) + 1; sendWs({ type: "reaction_update", id: m.id, reactions: m.reactions, to: m.to }); save(); } closeMsgSheet(); scheduleRender(); return; }
+        const fwdTo = el.getAttribute("data-forward-to"); if (fwdTo && S.forwardingMsgId) { const src = S.messages.find(x => x.id === S.forwardingMsgId); if (src) sendPayload({ text: src.text || src.transcript || "", audioUrl: getAudioSrc(src), audioDur: src.audioDur || "", waveform: src.waveform || [], transcript: src.transcript || "", mediaName: src.mediaName || "", mediaUrl: src.mediaUrl || "", mediaType: src.mediaType || "", kind: src.kind || "text", folderEntries: src.folderEntries || [], targetPeer: fwdTo, forwarded: true }); closeForwardModal(); toast("تم تحويل الرسالة"); return; }
+        const pick = el.getAttribute("data-pick"); if (pick) { document.getElementById("attachSheet").classList.remove("open"); const fi = document.getElementById("fileInp"); if (pick === "folder") document.getElementById("folderInp").click(); else { fi.accept = pick === "camera" ? "image/*,video/*" : (pick === "gallery" ? "image/*,video/*,audio/*" : "*/*"); if (pick === "camera") fi.setAttribute("capture", "environment"); else fi.removeAttribute("capture"); fi.click(); } return; }
+        const flag = el.getAttribute("data-flag"); if (flag) { S[flag] = !S[flag]; document.getElementById(flag==="e2eNext"?"e2eSw":flag==="viewOnceNext"?"voSw":"silSw")?.classList.toggle("on", !!S[flag]); save(); return; }
+        const k = el.getAttribute("data-k"); if (k) { S.dial = (S.dial || "88") + k; const df = document.getElementById("dialFreeInp"); if (df) df.value = S.dial; renderDialPop(); return; }
+        const planId = el.getAttribute("data-select-plan"); if (planId) { S.selectedPlanId = planId; save(); scheduleRender(); return; }
+        const swNum = el.getAttribute("data-switch-num"); if (swNum) { S.myNum = normalize88(swNum); S.profile.verified = true; save(); initWs(); scheduleRender(); toast("تم التبديل إلى " + S.myNum); return; }
+        const privK = el.getAttribute("data-priv"); if (privK) { S.priv[privK] = !S.priv[privK]; document.body.classList.toggle("no-copy", !!S.priv.noCopy); save(); scheduleRender(); return; }
+        const notifK = el.getAttribute("data-notif"); if (notifK) { S.notif[notifK] = !S.notif[notifK]; save(); scheduleRender(); return; }
+        const lowK = el.getAttribute("data-lowbw"); if (lowK) { S.lowBw[lowK] = !S.lowBw[lowK]; save(); scheduleRender(); return; }
+        const pres = el.getAttribute("data-presence"); if (pres) { S.presenceMode = pres; sendWs({ type: "presence_update", sanadId: normPeer(S.myNum), presence: pres }); save(); scheduleRender(); return; }
+        const tm = el.getAttribute("data-theme-mode"); if (tm) { S.themeMode = tm; applyTheme(); save(); scheduleRender(); return; }
+        const bgp = el.getAttribute("data-bg-pattern"); if (bgp) { S.chatBgPattern = bgp; applyChatBgPattern(); save(); scheduleRender(); return; }
 
-        const msgMenuEl = e.target.closest("[data-msg-menu]");
-        if (msgMenuEl && !e.target.closest("button, a, video, input, textarea, [data-lightbox-src]")) {
-          S.selectedMsgId = msgMenuEl.dataset.msgMenu;
-          document.getElementById("msgSheet")?.classList.add("open");
-          return;
-        }
-        const reactEl = e.target.closest("[data-react]");
-        if (reactEl) {
-          const m = S.messages.find(x => x.id === S.selectedMsgId);
-          if (m) { m.reactions = m.reactions || {}; m.reactions[reactEl.dataset.react] = (m.reactions[reactEl.dataset.react] || 0) + 1; sendWs({ type: "reaction_update", id: m.id, reactions: m.reactions, to: m.to }); save(); scheduleRender(); }
-          closeMsgSheet(); return;
-        }
-        const fwdEl = e.target.closest("[data-forward-to]");
-        if (fwdEl) {
-          const orig = S.messages.find(x => x.id === S.forwardingMsgId), dest = fwdEl.dataset.forwardTo; closeForwardModal();
-          if (orig && dest) { sendPayload({ text: orig.text||"", audioUrl: getAudioSrc(orig), audioDur: orig.audioDur||"", transcript: orig.transcript||"", mediaUrl: orig.mediaUrl||"", mediaName: orig.mediaName||"", mediaType: orig.mediaType||"", kind: orig.kind||"text", targetPeer: dest, forwarded: true }); toast(`تم التحويل إلى ${contactName(dest)}`); }
-          return;
-        }
-        const el = e.target.closest("[data-tab],[data-branch],[data-filter],[data-select-plan],[data-switch-num],[data-open-chat],[data-open-room],[data-call-room],[data-archive],[data-select-call-target],[data-call-peer],[data-vcf-peer],[data-scope],[data-k],[data-pick],[data-flag],[data-priv],[data-notif],[data-lowbw],[data-presence],[data-theme-mode],[data-bg-pattern],[data-play-vn],[data-seek-vn],[data-open-vo],[data-action]");
-        if (!el) return;
-        if (el.dataset.playVn) { e.stopPropagation(); toggleVoicePlayback(el.dataset.playVn, el.dataset.vnUrl); return; }
-        if (el.dataset.seekVn) { e.stopPropagation(); const r = el.getBoundingClientRect(); toggleVoicePlayback(el.dataset.seekVn, el.dataset.vnUrl, Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)))); return; }
-        if (el.dataset.openVo) {
-          e.stopPropagation();
-          const m = S.messages.find(x => x.id === el.dataset.openVo);
-          if (!m) return;
-          m.openedOnce = true; save(); scheduleRender();
-          const tid = setTimeout(() => { S.messages = S.messages.filter(x => x.id !== m.id); save(); scheduleRender(); voTimers.delete(m.id); }, 4000);
-          voTimers.set(m.id, tid); return;
-        }
-        if (el.dataset.vcfPeer) { e.stopPropagation(); downloadContactVcf(el.dataset.vcfPeer); return; }
-        if (el.dataset.openRoom) { e.stopPropagation(); openThreadTarget(el.dataset.openRoom); return; }
-        if (el.dataset.callRoom) { e.stopPropagation(); startCall("audio", el.dataset.callRoom, "group"); return; }
-        if (el.dataset.archive) { e.stopPropagation(); const c = normPeer(el.dataset.archive); if (S.archivedByPeer[c]) delete S.archivedByPeer[c]; else S.archivedByPeer[c] = true; save(); scheduleRender(); return; }
-        if (el.dataset.tab) { S.tab = el.dataset.tab; S.dialPopOpen = false; if (S.tab === "chats") S.chatView = "list"; if (S.tab === "settings") S.setBranch = "root"; scheduleRender(); return; }
-        if (el.dataset.branch) { S.tab = "settings"; S.setBranch = el.dataset.branch; if (S.setBranch === "radio") { S.radioEnabledInSettings = true; save(); } scheduleRender(); return; }
-        if (el.dataset.filter) { S.chatFilter = el.dataset.filter; scheduleRender(); return; }
-        if (el.dataset.selectPlan) { S.selectedPlanId = el.dataset.selectPlan; save(); scheduleRender(); return; }
-        if (el.dataset.switchNum) { S.myNum = normalize88(el.dataset.switchNum); save(); initWs(); toast(`تم التبديل إلى ${S.myNum}`); scheduleRender(); return; }
-        if (el.dataset.openChat) { openThreadTarget(el.dataset.openChat); return; }
-        if (el.dataset.selectCallTarget) { S.callTarget = normPeer(el.dataset.selectCallTarget); save(); scheduleRender(); return; }
-        if (el.dataset.callPeer) { e.stopPropagation(); startCall("audio", el.dataset.callPeer, isGroupOrRoomId(el.dataset.callPeer)?"group":"personal"); return; }
-        if (el.dataset.scope) { S.callScope = el.dataset.scope; scheduleRender(); return; }
-        if (el.dataset.k) { S.dial += el.dataset.k; const inp = document.getElementById("dialFreeInp"); if (inp) inp.value = S.dial; renderDialPop(); return; }
-        if (el.dataset.pick) {
-          document.getElementById("attachSheet").classList.remove("open");
-          if (el.dataset.pick === "folder") { document.getElementById("folderInp").click(); return; }
-          const fi = document.getElementById("fileInp");
-          fi.removeAttribute("capture");
-          fi.accept = el.dataset.pick === "camera" ? "image/*" : (el.dataset.pick === "gallery" ? "image/*,video/*" : "*/*");
-          if (el.dataset.pick === "camera") fi.setAttribute("capture", "environment");
-          fi.click(); return;
-        }
-        if (el.dataset.flag) { S[el.dataset.flag] = !S[el.dataset.flag]; document.getElementById(el.dataset.flag === "e2eNext" ? "e2eSw" : (el.dataset.flag === "viewOnceNext" ? "voSw" : "silSw"))?.classList.toggle("on", S[el.dataset.flag]); save(); return; }
-        if (el.dataset.priv) { S.priv[el.dataset.priv] = !S.priv[el.dataset.priv]; document.body.classList.toggle("no-copy", !!S.priv.noCopy); if (el.dataset.priv === "hidePresence") renderHdr(); save(); scheduleRender(); return; }
-        if (el.dataset.notif) { S.notif[el.dataset.notif] = !S.notif[el.dataset.notif]; save(); scheduleRender(); return; }
-        if (el.dataset.lowbw) { S.lowBw[el.dataset.lowbw] = !S.lowBw[el.dataset.lowbw]; save(); scheduleRender(); return; }
-        if (el.dataset.presence) { S.presenceMode = el.dataset.presence; sendWs({ type: "register_sanad", sanadId: normPeer(S.myNum), presence: S.presenceMode }); save(); scheduleRender(); return; }
-        if (el.dataset.themeMode) { S.themeMode = el.dataset.themeMode; applyTheme(); save(); scheduleRender(); return; }
-        if (el.dataset.bgPattern) { S.chatBgPattern = el.dataset.bgPattern; applyChatBgPattern(); save(); scheduleRender(); return; }
-
-        const act = el.dataset.action;
-        if (act === "cycle-speed") { audioSpeed = audioSpeed === 1 ? 1.5 : (audioSpeed === 1.5 ? 2 : 1); if (activeAudioPlayer) activeAudioPlayer.playbackRate = audioSpeed; scheduleRender(); }
-        else if (act === "toggle-ai-transcribe") { S.aiTranscribeNext = !S.aiTranscribeNext; save(); syncComposerActionBtn(); toast(S.aiTranscribeNext ? "تم تفعيل التفريغ الصوتي بالذكاء الصناعي" : "تم إيقاف التفريغ التلقائي"); }
-        else if (act === "toggle-autoplay") { S.autoPlayNextVn = !S.autoPlayNextVn; save(); scheduleRender(); toast(S.autoPlayNextVn ? "التشغيل المتسلسل مفعّل" : "التشغيل المتسلسل متوقف"); }
-        else if (act === "open-peer-profile") { S.chatView = "profile"; scheduleRender(); }
+        const act = el.getAttribute("data-action"); if (!act) return;
+        if (act === "apply-update") { if (swRegistration?.waiting) swRegistration.waiting.postMessage({ type: "SKIP_WAITING" }); else location.reload(); }
+        else if (act === "back-chats") { stopVoiceRecorder("cancel"); clearVoicePreview(); S.chatView = "list"; S.focusMsgId = ""; closeMsgSheet(); scheduleRender(); }
         else if (act === "back-thread") { S.chatView = "thread"; scheduleRender(true); }
-        else if (act === "back-chats") { S.chatView = "list"; scheduleRender(); }
+        else if (act === "open-peer-profile") { if (S.tab === "chats" && S.chatView === "thread") { S.chatView = "profile"; scheduleRender(); } }
         else if (act === "toggle-tsearch") { S.threadSearchOpen = !S.threadSearchOpen; scheduleRender(); }
-        else if (act === "clear-reply") { S.replyTo = null; scheduleRender(); }
-        else if (act === "clear-edit") { S.editingId = ""; scheduleRender(); }
-        else if (act === "msg-sheet-close") closeMsgSheet();
-        else if (act === "msg-sheet-reply") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m) S.replyTo = { id: m.id, from: m.from, text: m.text || m.transcript || m.mediaName || "مقطع صوتي" }; closeMsgSheet(); scheduleRender(); }
-        else if (act === "msg-sheet-forward") { const id = S.selectedMsgId; closeMsgSheet(); if (id) openForwardModal(id); }
-        else if (act === "close-forward") closeForwardModal();
-        else if (act === "msg-sheet-edit") { const m = S.messages.find(x => x.id === S.selectedMsgId); closeMsgSheet(); if (m && normPeer(m.from) === normPeer(S.myNum) && m.kind === "text") { S.editingId = m.id; const inp = document.getElementById("msgInp"); if (inp) { inp.value = m.text || ""; autoResizeTextarea(inp); syncComposerActionBtn(); inp.focus(); } scheduleRender(); } else toast("يمكن تعديل رسائلك النصية فقط"); }
-        else if (act === "msg-sheet-copy") { const m = S.messages.find(x => x.id === S.selectedMsgId); closeMsgSheet(); if (m) copyToClipboard(m.text || m.transcript || m.mediaName || "", "تم نسخ النص"); }
-        else if (act === "msg-sheet-pin") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m) { if (S.pinnedMsgIds[m.id]) delete S.pinnedMsgIds[m.id]; else S.pinnedMsgIds[m.id] = true; save(); scheduleRender(); } closeMsgSheet(); }
-        else if (act === "msg-sheet-delete-me") { const id = S.selectedMsgId; closeMsgSheet(); if (id) { S.messages = S.messages.filter(x => x.id !== id); save(); scheduleRender(); toast("تم الحذف من جهازك فقط"); } }
-        else if (act === "msg-sheet-delete-both") { const id = S.selectedMsgId; closeMsgSheet(); if (id) askConfirm("حذف من الطرفين", "سيتم حذف الرسالة نهائياً لكلا الطرفين.", () => { S.messages = S.messages.filter(x => x.id !== id); save(); sendWs({ type: "delete_message", id, to: S.peerNum }); apiPost("/api/messages/delete", { id, requesterId: normPeer(S.myNum), forBoth: true }, true); scheduleRender(); toast("تم الحذف من الطرفين"); }); }
-        else if (act === "copy-peer-num") copyToClipboard(clean(S.peerNum) || S.peerNum, "تم نسخ الرقم");
-        else if (act === "save-vcf") downloadContactVcf(S.peerNum);
-        else if (act === "share-peer-card") sendPayload({ kind: "text", text: `بطاقة رقم SANAD: ${contactName(S.peerNum)} · ${S.peerNum}` });
-        else if (act === "rename-group") { const g = S.groups.find(x => x.id === S.peerNum), val = (document.getElementById("renameGrpInp")?.value || "").trim(); if (g && val) { g.name = val; save(); scheduleRender(); toast("تم تحديث الاسم"); } }
-        else if (act === "toggle-channel-lock") { const g = S.groups.find(x => x.id === S.peerNum); if (g) { g.locked = !g.locked; save(); scheduleRender(); } }
-        else if (act === "toggle-room-lock") { const r = getRoom(S.peerNum); if (r) { r.locked = !r.locked; save(); scheduleRender(); } }
-        else if (act === "toggle-room-calls") { const r = getRoom(S.peerNum); if (r) { r.allowCalls = !r.allowCalls; save(); scheduleRender(); } }
-        else if (act === "toggle-mute") { const c = ensureContactMeta(S.peerNum); if (c) c.muted = !c.muted; save(); scheduleRender(); }
-        else if (act === "toggle-fav") { const c = ensureContactMeta(S.peerNum); if (c) c.fav = !c.fav; save(); scheduleRender(); }
-        else if (act === "toggle-peer-lock") { if (S.lockedPeers[S.peerNum]) delete S.lockedPeers[S.peerNum]; else S.lockedPeers[S.peerNum] = true; save(); scheduleRender(); }
-        else if (act === "toggle-block") { const c = ensureContactMeta(S.peerNum); if (c) { c.blocked = !c.blocked; save(); scheduleRender(); toast(c.blocked ? "تم حظر الرقم" : "تم إلغاء الحظر"); } }
-        else if (act === "delete-contact") askConfirm("حذف جهة الاتصال", `هل تريد حذف ${contactName(S.peerNum)}؟`, () => { S.contacts = S.contacts.filter(x => x.code !== S.peerNum); S.chatView = "list"; save(); scheduleRender(); toast("تم الحذف"); });
-        else if (act === "cycle-ttl") { const cur = Number(S.disappearByPeer[S.peerNum] || 0), idx = TTL_OPTIONS.findIndex(x => x.sec === cur); S.disappearByPeer[S.peerNum] = TTL_OPTIONS[(idx + 1) % TTL_OPTIONS.length].sec; save(); scheduleRender(); }
-        else if (act === "clear-peer-chat") askConfirm("مسح المحادثة", "سيتم حذف الرسائل المحلية لهذه المحادثة.", () => { S.messages = S.messages.filter(m => !messageBelongsToPeer(m, S.peerNum, normPeer(S.myNum))); save(); scheduleRender(); });
-        else if (act === "go-account") { S.tab = "settings"; S.setBranch = "account"; scheduleRender(); }
-        else if (act === "go-cards") { S.tab = "settings"; S.setBranch = "cards"; scheduleRender(); }
-        else if (act === "toggle-theme") { S.themeMode = S.theme === "dark" ? "light" : "dark"; applyTheme(); save(); scheduleRender(); }
-        else if (act === "toggle-drive") document.getElementById("driveScreen").classList.toggle("active");
-        else if (act === "lock-now") { if (!S.pinCode) { S.tab = "settings"; S.setBranch = "privacy"; scheduleRender(); return toast("حدد رمز PIN أولاً"); } document.getElementById("lockScreen").classList.add("active"); }
-        else if (act === "unlock-pin") { if ((document.getElementById("unlockPin").value || "") === S.pinCode) document.getElementById("lockScreen").classList.remove("active"); else toast("رمز PIN غير صحيح"); }
-        else if (act === "unlock-peer") { if ((document.getElementById("peerPinInp")?.value || "") === S.pinCode) { S.unlockedPeers[S.peerNum] = true; scheduleRender(true); } else toast("رمز PIN غير صحيح"); }
-        else if (act === "submit-room-auth") submitRoomAuth();
-        else if (act === "close-room-auth") closeRoomAuth();
-        else if (act === "save-pin") { S.pinCode = (document.getElementById("newPinInp")?.value || "").trim(); save(); toast("تم حفظ PIN"); scheduleRender(); }
+        else if (act === "toggle-autoplay") { S.autoPlayNextVn = !S.autoPlayNextVn; save(); renderHdr(); toast(S.autoPlayNextVn ? "التشغيل المتسلسل مفعّل" : "التشغيل الفردي مفعّل"); }
+        else if (act === "toggle-ai-transcribe") { S.aiTranscribeNext = !S.aiTranscribeNext; save(); syncComposerActionBtn(); toast(S.aiTranscribeNext ? "التفريغ الصوتي بالذكاء الصناعي مفعّل" : "التفريغ الصوتي متوقف"); }
         else if (act === "toggle-sheet") document.getElementById("attachSheet").classList.toggle("open");
         else if (act === "close-sheet") document.getElementById("attachSheet").classList.remove("open");
-        else if (act === "toggle-keypad") { S.keypadOpen = !S.keypadOpen; scheduleRender(); }
-        else if (act === "toggle-dial-pop") { S.dialPopOpen = !S.dialPopOpen; renderDialPop(); }
-        else if (act === "dial-back") { S.dial = S.dial.slice(0, -1); const inp = document.getElementById("dialFreeInp"); if (inp) inp.value = S.dial; renderDialPop(); }
-        else if (act === "dial-clear") { S.dial = ""; const inp = document.getElementById("dialFreeInp"); if (inp) inp.value = ""; renderDialPop(); }
-        else if (act === "select-dial-target") { const d = clean(S.dial); if (!d) return toast("أدخل رقماً أولاً"); S.callTarget = valid88(d) ? d : normalize88(d); toast(`تم تحديد ${S.callTarget} للاتصال`); scheduleRender(); }
-        else if (act === "save-dial-contact") { const d = clean(S.dial); if (!d) return toast("أدخل الرقم أولاً"); const code = valid88(d) ? d : normalize88(d); upsertContactSystematic({ code, name: `عميل ${code.slice(-4)}`, role: "لوحة الاتصال" }); S.dialPopOpen = false; renderDialPop(); toast(`تم حفظ ${code}`); scheduleRender(); }
-        else if (act === "call-audio" || act === "call-video") { const kind = act === "call-video" ? "video" : "audio"; const tgt = (S.tab === "chats" && S.chatView === "thread") ? S.peerNum : (S.callScope === "group" ? (document.getElementById("grpCallSel")?.value || S.groups[0]?.id || S.rooms[0]?.code) : (clean(S.dial) || S.callTarget || SUPPORT_CODE)); startCall(kind, tgt, (isGroupOrRoomId(tgt) || S.callScope === "group") ? "group" : "personal"); }
-        else if (act === "accept-call-audio") acceptIncomingCall("audio");
-        else if (act === "accept-call-video") acceptIncomingCall("video");
-        else if (act === "reject-call") rejectIncomingCall();
-        else if (act === "end-call") endCall(true);
-        else if (act === "minimize-call") { S.call.minimized = true; renderCallOverlay(); }
-        else if (act === "restore-call") { S.call.minimized = false; renderCallOverlay(); }
-        else if (act === "toggle-speaker") { S.call.speaker = !S.call.speaker; syncCallAudioSinks(); renderCallOverlay(); }
-        else if (act === "toggle-call-scope") { S.call.scope = S.call.scope === "group" ? "personal" : "group"; renderCallOverlay(); }
-        else if (act === "flip-camera") { S.call.facing = S.call.facing === "user" ? "environment" : "user"; toast(`تم التبديل للكاميرا ${S.call.facing==="user"?"الأمامية":"الخلفية"}`); }
-        else if (act === "force-keyframe") { peerConnections.forEach(c => c.restartIce?.()); toast("تم تحديث مسار الفيديو"); }
-        else if (act === "toggle-call-video") { S.call.kind = S.call.kind === "video" ? "audio" : "video"; ensureLocalMedia(S.call.kind).then(() => renderCallOverlay()).catch(() => {}); }
-        else if (act === "mute-call") { S.call.muted = !S.call.muted; localStream?.getAudioTracks().forEach(t => t.enabled = !S.call.muted); renderCallOverlay(); }
-        else if (act === "composer-primary") { const inp = document.getElementById("msgInp"), txt = inp ? inp.value.trim() : ""; if (!S.recording && txt) { inp.value = ""; autoResizeTextarea(inp); syncComposerActionBtn(); sendPayload({ text: txt, kind: "text" }); } else startOrStopVoice(); }
-        else if (act === "voice-cancel") { if (S.recording) stopVoiceRecorder("cancel"); else clearVoicePreview(); }
+        else if (act === "composer-primary") { const inp = document.getElementById("msgInp"), t = inp.value.trim(); if (t) { inp.value = ""; autoResizeTextarea(inp); syncComposerActionBtn(); sendPayload({ text: t, kind: "text" }); } else startOrStopVoice(); }
+        else if (act === "voice-cancel") stopVoiceRecorder("cancel") || clearVoicePreview();
         else if (act === "voice-pause-toggle") togglePauseVoice();
         else if (act === "voice-preview-toggle") toggleVoicePreviewPlay();
         else if (act === "voice-send-now") sendRecordedPreview();
-        else if (act === "send-loc") { document.getElementById("attachSheet").classList.remove("open"); if (navigator.geolocation) navigator.geolocation.getCurrentPosition(pos => sendPayload({ text: `موقعي: https://maps.google.com/?q=${pos.coords.latitude.toFixed(5)},${pos.coords.longitude.toFixed(5)}`, kind: "text" }), () => toast("تعذر تحديد الموقع")); }
-        else if (act === "send-card") { document.getElementById("attachSheet").classList.remove("open"); sendPayload({ text: `بطاقة رقم SANAD: ${S.myNum || SUPPORT_CODE}`, kind: "text" }); }
-        else if (act === "add-contact") { const res = upsertContactSystematic({ code: document.getElementById("cNum").value, name: document.getElementById("cName").value, role: document.getElementById("cRole").value }); if (!res.ok) return toast("تحقق من الاسم والرقم"); document.getElementById("cName").value = ""; document.getElementById("cRole").value = ""; document.getElementById("cNum").value = ""; toast(`تم حفظ ${res.name}`); scheduleRender(); }
-        else if (act === "create-group" || act === "create-channel") { const isCh = act === "create-channel", nm = (document.getElementById(isCh ? "newChName" : "newGrpName")?.value || "").trim(); if (!nm) return toast("أدخل الاسم"); S.groups.unshift({ id: (isCh?"chn-":"grp-") + Date.now(), name: nm, kind: isCh?"channel":"group", locked: isCh, allowCalls: !isCh, members: [SUPPORT_CODE] }); save(); scheduleRender(); }
-        else if (act === "create-room") { const nm = (document.getElementById("newRoomName")?.value || "").trim(); if (!nm) return toast("أدخل اسم الغرفة"); const code = "ROOM-" + String(Math.floor(1000 + Math.random() * 8999)); S.rooms.unshift({ code, name: nm, locked: true, allowCalls: true, accessKey: code.slice(-4), allowedMembers: [SUPPORT_CODE, normPeer(S.myNum)].filter(Boolean) }); S.unlockedRooms[code] = true; save(); scheduleRender(); toast(`تم إنشاء الغرفة برمز ${code.slice(-4)}`); }
-        else if (act === "issue-card") { const num = issueUnique88(S.selectedPlanId), pl = PLANS.find(x => x.id === S.selectedPlanId) || PLANS[0], vc = `SND-88-${Math.random().toString(36).slice(2,6).toUpperCase()}`; S.lastIssuedCard = { holderName: S.cardForm.fullName || "SANAD", sanadNumber: num, voucherCode: vc, planId: pl.id }; S.redeemInput = vc; save(); scheduleRender(); toast(`تم إصدار ${num}`); }
-        else if (act === "copy-voucher") copyToClipboard(S.lastIssuedCard?.voucherCode || "", "تم نسخ الكود");
-        else if (act === "copy-otp") copyToClipboard(S.profile.otpSent || "", "تم نسخ رمز التحقق");
-        else if (act === "redeem-card") { const code = S.lastIssuedCard?.sanadNumber || issueUnique88(S.selectedPlanId); registerOwnedNumber(code, S.lastIssuedCard?.planId || S.selectedPlanId); S.profile.verified = true; save(); initWs(); toast(`تم تفعيل ${code}`); scheduleRender(); }
-        else if (act === "req-otp") { const otp = String(Math.floor(100000 + Math.random() * 899999)); S.profile.otpSent = otp; S.profile.otpInput = otp; save(); scheduleRender(); copyToClipboard(otp, `تم توليد وتعبئة الكود: ${otp}`); }
-        else if (act === "verify-otp") { if ((S.profile.otpInput||"").trim() === (S.profile.otpSent||"") && S.profile.otpSent) { S.profile.verified = true; if (!S.myNum) registerOwnedNumber(issueUnique88(S.selectedPlanId), S.selectedPlanId); save(); initWs(); toast("تم تفعيل الحساب بنجاح"); scheduleRender(); } else toast("كود OTP غير صحيح"); }
-        else if (act === "gen-test-vn") { const wav = generateTestWavDataUrl(2.2); sendPayload({ kind: "audio", audioUrl: wav, audioDur: "0:02", transcript: "رسالة صوتية اختبارية من مختبر سَنَد", targetPeer: S.peerNum || SUPPORT_CODE }); openThreadTarget(S.peerNum || SUPPORT_CODE); }
-        else if (act === "sim-incoming-call") showIncomingRing({ simulated: true, from: SUPPORT_CODE, kind: "audio", scope: "personal" });
-        else if (act === "sim-incoming-group") showIncomingRing({ simulated: true, from: SUPPORT_CODE, groupId: S.groups[0]?.id || "grp-8801", kind: "video", scope: "group" });
-        else if (act === "sim-test-notif") showInAppNotification(SUPPORT_CODE, "إشعار اختباري مباشر من SANAD");
-        else if (act === "send-ticket") { if (!(S.ticketDraft||"").trim()) return toast("اكتب البلاغ"); apiPost("/api/support/tickets", { text: S.ticketDraft, from: normPeer(S.myNum) }, true); S.ticketDraft = ""; save(); scheduleRender(); toast("تم الإرسال"); }
-        else if (act === "enable-notif") { if ("Notification" in window) Notification.requestPermission().then(p => toast(p === "granted" ? "تم تفعيل الإشعارات" : "مرفوض")); }
-        else if (act === "ai-send") sendAiMessage();
-        else if (act === "ai-speak-out") { if ("speechSynthesis" in window) { const last = [...S.aiMsgs].reverse().find(m => m.role === "assistant")?.text || ""; if (last) { const u = new SpeechSynthesisUtterance(stripHtml(last)); u.lang = "ar-SA"; speechSynthesis.speak(u); } } }
-        else if (act === "ai-voice-in") { const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return toast("المتصفح لا يدعم الإملاء"); if (S.aiListening && speechRec) { speechRec.stop(); S.aiListening = false; scheduleRender(); return; } speechRec = new SR(); speechRec.lang = S.language === "en" ? "en-US" : "ar-SA"; speechRec.onresult = (ev) => { S.aiDraft = ev.results?.[0]?.[0]?.transcript || ""; S.aiListening = false; scheduleRender(); }; speechRec.onend = () => { S.aiListening = false; scheduleRender(); }; S.aiListening = true; speechRec.start(); scheduleRender(); }
-        else if (act === "radio-play") { S.radioEnabledInSettings = true; startRadioLive(); }
-        else if (act === "radio-stop") stopRadioLive();
+        else if (act === "cycle-speed") { audioSpeed = audioSpeed === 1 ? 1.5 : (audioSpeed === 1.5 ? 2 : 1); if (activeAudioPlayer) activeAudioPlayer.playbackRate = audioSpeed; scheduleRender(); }
+        else if (act === "clear-reply") { S.replyTo = null; render(); }
+        else if (act === "clear-edit") { S.editingId = ""; document.getElementById("msgInp").value = ""; render(); }
+        else if (act === "msg-sheet-reply") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m) S.replyTo = { id: m.id, text: m.text || m.transcript || m.mediaName || "مقطع صوتي", from: m.from }; closeMsgSheet(); render(); }
+        else if (act === "msg-sheet-forward") { const id = S.selectedMsgId; closeMsgSheet(); if (id) openForwardModal(id); }
+        else if (act === "msg-sheet-edit") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m && m.kind === "text") { S.editingId = m.id; const inp = document.getElementById("msgInp"); inp.value = m.text || ""; autoResizeTextarea(inp); inp.focus(); } closeMsgSheet(); render(); }
+        else if (act === "msg-sheet-copy") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m) copyToClipboard(m.text || m.transcript || m.mediaUrl || ""); closeMsgSheet(); }
+        else if (act === "msg-sheet-pin") { const id = S.selectedMsgId; if (id) { S.pinnedMsgIds[id] = !S.pinnedMsgIds[id]; save(); } closeMsgSheet(); scheduleRender(); }
+        else if (act === "msg-sheet-delete-me") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m) m.deletedForMe = true; closeMsgSheet(); save(); scheduleRender(); }
+        else if (act === "msg-sheet-delete-both") { const m = S.messages.find(x => x.id === S.selectedMsgId); if (m) { S.messages = S.messages.filter(x => x.id !== m.id); sendWs({ type: "delete_message", id: m.id, to: m.to }); apiPost("/api/messages/delete", { id: m.id, actorId: normPeer(S.myNum) }, true); } closeMsgSheet(); save(); scheduleRender(); }
+        else if (act === "msg-sheet-close") closeMsgSheet();
+        else if (act === "close-forward") closeForwardModal();
+        else if (act === "send-loc") { document.getElementById("attachSheet").classList.remove("open"); navigator.geolocation?.getCurrentPosition(p => sendPayload({ text: `📍 https://maps.google.com/?q=${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}` }), () => toast("تعذر تحديد الموقع")); }
+        else if (act === "send-card") { document.getElementById("attachSheet").classList.remove("open"); if (S.myNum) sendPayload({ text: `بطاقة رقم سند: ${S.myNum}` }); }
+        else if (act === "toggle-keypad") { S.keypadOpen = !S.keypadOpen; scheduleRender(); }
+        else if (act === "toggle-dial-pop") { S.dialPopOpen = !S.dialPopOpen; renderDialPop(); }
+        else if (act === "dial-back") { S.dial = (S.dial || "").slice(0, -1); const df = document.getElementById("dialFreeInp"); if (df) df.value = S.dial; renderDialPop(); }
+        else if (act === "dial-clear") { S.dial = "88"; const df = document.getElementById("dialFreeInp"); if (df) df.value = S.dial; renderDialPop(); }
+        else if (act === "save-dial-contact") { const num = clean(S.dial); if (num.length < 4) return toast("أدخل رقماً صحيحاً"); const res = upsertContactSystematic({ code: num, name: `رقم ${num}`, role: "اتصال مباشر", fav: true }); if (!res.ok) return toast("تعذر حفظ الرقم"); S.dialPopOpen = false; renderDialPop(); scheduleRender(); toast(`تم حفظ ${res.code}`); }
+        else if (act === "call-audio") { const df = document.getElementById("dialFreeInp"); const raw = df ? clean(df.value) : clean(S.dial); startCall("audio", raw.length >= 4 ? raw : (S.callTarget || S.peerNum || SUPPORT_CODE), S.callScope); }
+        else if (act === "call-video") { const df = document.getElementById("dialFreeInp"); const raw = df ? clean(df.value) : clean(S.dial); startCall("video", raw.length >= 4 ? raw : (S.callTarget || S.peerNum || SUPPORT_CODE), S.callScope); }
+        else if (act === "call-support") startCall("audio", SUPPORT_CODE, "personal");
+        else if (act === "minimize-call") { S.call.minimized = true; renderCallOverlay(); }
+        else if (act === "restore-call") { S.call.minimized = false; renderCallOverlay(); }
+        else if (act === "toggle-speaker") { S.call.speaker = !S.call.speaker; syncCallAudioSinks(); renderCallOverlay(); }
+        else if (act === "toggle-call-video") { S.call.kind = S.call.kind === "video" ? "audio" : "video"; if (S.call.kind === "video") ensureLocalMedia("video", S.call.facing).then(renderCallOverlay).catch(() => {}); else renderCallOverlay(); }
+        else if (act === "mute-call") { S.call.muted = !S.call.muted; localStream?.getAudioTracks().forEach(t => t.enabled = !S.call.muted); renderCallOverlay(); }
+        else if (act === "toggle-call-scope") { S.call.scope = S.call.scope === "group" ? "personal" : "group"; renderCallOverlay(); }
+        else if (act === "flip-camera") { S.call.facing = S.call.facing === "user" ? "environment" : "user"; localStream?.getVideoTracks().forEach(t => t.stop()); if (localStream) localStream.getVideoTracks().forEach(t => localStream.removeTrack(t)); ensureLocalMedia("video", S.call.facing).then(renderCallOverlay).catch(() => {}); }
+        else if (act === "force-keyframe") { peerConnections.forEach(c => c.getSenders().forEach(s => { if (s.track?.kind === "video") s.replaceTrack(s.track).catch(() => {}); })); toast("تم تحديث بث الفيديو"); }
+        else if (act === "end-call") endCall(true);
+        else if (act === "accept-call-audio") acceptIncomingCall("audio");
+        else if (act === "accept-call-video") acceptIncomingCall("video");
+        else if (act === "reject-call") rejectIncomingCall();
+        else if (act === "close-room-auth") closeRoomAuth();
+        else if (act === "submit-room-auth") submitRoomAuth();
+        else if (act === "toggle-drive") document.getElementById("driveScreen").classList.toggle("active");
+        else if (act === "lock-now") { if (!S.pinCode) return toast("عيّن رمز PIN أولاً"); document.getElementById("lockScreen").classList.add("active"); }
+        else if (act === "unlock-pin") { if (document.getElementById("unlockPin").value === S.pinCode) { document.getElementById("lockScreen").classList.remove("active"); document.getElementById("unlockPin").value = ""; } else toast("رمز PIN غير صحيح"); }
+        else if (act === "unlock-peer") { if (document.getElementById("peerPinInp").value === S.pinCode) { S.unlockedPeers[normPeer(S.peerNum)] = true; scheduleRender(true); } else toast("رمز PIN غير صحيح"); }
+        else if (act === "go-account") { S.tab = "settings"; S.setBranch = "account"; scheduleRender(); }
+        else if (act === "go-cards") { S.tab = "settings"; S.setBranch = "cards"; scheduleRender(); }
+        else if (act === "toggle-theme") { S.themeMode = S.theme === "dark" ? "light" : "dark"; applyTheme(); save(); scheduleRender(); }
+        else if (act === "issue-card") {
+          const pl = PLANS.find(x => x.id === S.selectedPlanId) || PLANS[0], num = issueUnique88(pl.id), pin4 = String(Math.floor(1000 + Math.random() * 9000));
+          S.lastIssuedCard = { voucherCode: `SND-${num}-${pin4}`, pin4, sanadNumber: num, planTitle: pl.title, price: pl.price, holderName: S.cardForm.fullName || "عميل سند", agentShop: S.cardForm.agentShop || AGENT_SHOPS[0].name };
+          S.issuedVouchers.unshift(S.lastIssuedCard);
+          registerOwnedNumber(num, pl.id, S.lastIssuedCard.agentShop);
+          S.profile.verified = true; S.profile.otpSent = pin4;
+          apiPost("/api/cards/issue", { ...S.lastIssuedCard, sanadId: num }, true);
+          save(); initWs(); scheduleRender(); toast(`تم إصدار ${num} (كود 4 أرقام: ${pin4})`);
+        }
+        else if (act === "copy-voucher") copyToClipboard(S.lastIssuedCard?.voucherCode || "");
+        else if (act === "redeem-card") {
+          const m = String(S.redeemInput || "").toUpperCase().match(/(88\d{6})/);
+          const code = m ? m[1] : (valid88(clean(S.redeemInput)) ? clean(S.redeemInput) : issueUnique88(S.selectedPlanId));
+          registerOwnedNumber(code, S.selectedPlanId, "تفعيل قسيمة"); S.profile.verified = true; S.redeemInput = "";
+          save(); initWs(); scheduleRender(); toast(`تم تفعيل الرقم ${code}`);
+        }
+        else if (act === "req-otp") {
+          const code = String(Math.floor(1000 + Math.random() * 9000));
+          S.profile.otpSent = code; S.profile.otpInput = code;
+          if (!S.myNum) registerOwnedNumber(issueUnique88(S.selectedPlanId), S.selectedPlanId, "توليد مباشر");
+          save(); scheduleRender(); toast("كود التفعيل (4 أرقام): " + code);
+        }
+        else if (act === "copy-otp") copyToClipboard(S.profile.otpSent || "");
+        else if (act === "verify-otp") {
+          const inp = clean(S.profile.otpInput);
+          if (!inp || inp.length !== 4 || (S.profile.otpSent && inp !== S.profile.otpSent)) return toast("أدخل كود التفعيل المكوّن من 4 أرقام");
+          S.profile.verified = true; if (!S.myNum) registerOwnedNumber(issueUnique88(S.selectedPlanId), S.selectedPlanId, "تفعيل مباشر");
+          save(); initWs(); scheduleRender(); toast("تم تفعيل حسابك ورقمك بنجاح");
+        }
+        else if (act === "save-pin") { S.pinCode = document.getElementById("newPinInp").value.trim(); save(); toast("تم حفظ PIN"); }
         else if (act === "export-json") exportJsonBackup();
         else if (act === "import-json-merge") { pendingImportMode = "merge"; document.getElementById("jsonImportInp").click(); }
-        else if (act === "import-json-replace") askConfirm("استبدال كامل من JSON", "سيتم استبدال القوائم الأساسية بمحتوى الملف.", () => { pendingImportMode = "replace"; document.getElementById("jsonImportInp").click(); });
-        else if (act === "sync-now") { syncFromServer(); toast("جاري المزامنة..."); }
+        else if (act === "import-json-replace") { pendingImportMode = "replace"; document.getElementById("jsonImportInp").click(); }
+        else if (act === "gen-test-vn") { const url = generateTestWavDataUrl(2.2); sendPayload({ kind: "audio", audioUrl: url, audioDur: "0:02", waveform: [40,75,55,90,65,80,45,70,85,50,60,78], transcript: "رسالة صوتية اختبارية من منظومة سند" }); toast("تم إرسال رسالة صوتية اختبارية"); }
+        else if (act === "sim-incoming-call") showIncomingRing({ callId: "sim_" + Date.now(), from: SUPPORT_CODE, to: normPeer(S.myNum), kind: "audio", scope: "personal", simulated: true });
+        else if (act === "sim-incoming-group") showIncomingRing({ callId: "simg_" + Date.now(), from: SUPPORT_CODE, to: S.rooms[0]?.code || "ROOM-8801", groupId: S.rooms[0]?.code || "ROOM-8801", kind: "video", scope: "group", simulated: true });
+        else if (act === "sim-test-notif") showInAppNotification(SUPPORT_CODE, "رسالة اختبارية من سَنَد");
+        else if (act === "send-ticket") { if (!S.ticketDraft.trim()) return; sendPayload({ text: "بلاغ: " + S.ticketDraft.trim(), targetPeer: SUPPORT_CODE }); S.ticketDraft = ""; save(); toast("تم إرسال البلاغ"); }
+        else if (act === "enable-notif") Notification?.requestPermission?.().then(p => toast("الإشعارات: " + p));
+        else if (act === "sync-now") { syncFromServer(); toast("تمت المزامنة"); }
         else if (act === "prune-now") { pruneExpiredMessages(); toast("تم التنظيف"); }
-        else if (act === "check-update") { if (swRegistration) swRegistration.update().then(() => toast("تم فحص التحديثات")); else toast("لا يوجد تحديث جديد"); }
-        else if (act === "apply-update") { swRegistration?.waiting?.postMessage({ type: "SKIP_WAITING" }); window.location.reload(); }
-        else if (act === "ask-reset") askConfirm("إعادة ضبط المصنع", "سيتم مسح البيانات المحلية نهائياً.", async () => { localStorage.removeItem(STORE_KEY); await clearIdbSnapshot(); location.reload(); });
+        else if (act === "check-update") { if (swRegistration) swRegistration.update().catch(() => {}); toast("جاري التحقق من التحديثات..."); }
+        else if (act === "ask-reset") askConfirm("إعادة ضبط المصنع", "سيتم مسح جميع البيانات المحلية والنسخ المحفوظة.", async () => { localStorage.removeItem(STORE_KEY); LEGACY_KEYS.forEach(k => localStorage.removeItem(k)); await clearIdbSnapshot(); location.reload(); });
         else if (act === "confirm-cancel") closeConfirm(false);
         else if (act === "confirm-ok") closeConfirm(true);
+        else if (act === "radio-play") startRadioLive();
+        else if (act === "radio-stop") stopRadioLive();
+        else if (act === "create-group") { const n = document.getElementById("newGrpName").value.trim(); if (!n) return; S.groups.push({ id: "grp-" + Date.now(), name: n, kind: "group", locked: false, allowCalls: true, members: [normPeer(S.myNum)].filter(Boolean) }); save(); scheduleRender(); }
+        else if (act === "create-channel") { const n = document.getElementById("newChName").value.trim(); if (!n) return; S.groups.push({ id: "chn-" + Date.now(), name: n, kind: "channel", locked: true, allowCalls: false, members: [] }); save(); scheduleRender(); }
+        else if (act === "create-room") { const n = document.getElementById("newRoomName").value.trim(); if (!n) return; const code = "ROOM-" + String(Math.floor(1000 + Math.random() * 9000)); S.rooms.unshift({ code, name: n, locked: true, allowCalls: true, accessKey: code.slice(-4), allowedMembers: [normPeer(S.myNum)].filter(Boolean) }); save(); scheduleRender(); }
+        else if (act === "add-contact") { const res = upsertContactSystematic({ code: document.getElementById("cNum").value, name: document.getElementById("cName").value, role: document.getElementById("cRole").value, fav: true }); if (!res.ok) return toast("أدخل الاسم ورقماً صحيحاً"); scheduleRender(); toast(`تم حفظ ${res.name}`); }
+        else if (act === "copy-peer-num") copyToClipboard(clean(S.peerNum) || S.peerNum, "تم نسخ الرقم");
+        else if (act === "save-vcf") downloadContactVcf(S.peerNum);
+        else if (act === "share-peer-card") { const p = normPeer(S.peerNum); if (!isGroupOrRoomId(p)) sendPayload({ text: `بطاقة رقم سند: ${contactName(p)} (${p})` }); }
+        else if (act === "toggle-fav") { const c = getContact(S.peerNum); if (c) { c.fav = !c.fav; save(); scheduleRender(); } }
+        else if (act === "rename-group") { const g = S.groups.find(x => x.id === S.peerNum), inp = document.getElementById("renameGrpInp"); if (g && inp?.value.trim()) { g.name = inp.value.trim(); save(); scheduleRender(); toast("تم تحديث الاسم"); } }
+        else if (act === "toggle-channel-lock") { const g = S.groups.find(x => x.id === S.peerNum); if (g) { g.locked = !g.locked; save(); scheduleRender(); } }
+        else if (act === "toggle-room-lock") { const r = getRoom(S.peerNum); if (r) { r.locked = !r.locked; save(); scheduleRender(); } }
+        else if (act === "toggle-room-calls") { const r = getRoom(S.peerNum); if (r) { r.allowCalls = !r.allowCalls; save(); scheduleRender(); } }
+        else if (act === "toggle-mute") { const c = getContact(S.peerNum); if (c) { c.muted = !c.muted; save(); scheduleRender(); } }
+        else if (act === "toggle-peer-lock") { const p = normPeer(S.peerNum); S.lockedPeers[p] = !S.lockedPeers[p]; save(); scheduleRender(); }
+        else if (act === "cycle-ttl") { const p = normPeer(S.peerNum), cur = Number(S.disappearByPeer[p]||0), i = TTL_OPTIONS.findIndex(x => x.sec === cur); S.disappearByPeer[p] = TTL_OPTIONS[(i+1)%TTL_OPTIONS.length].sec; save(); scheduleRender(); }
+        else if (act === "delete-contact") { const p = normPeer(S.peerNum); if (p === SUPPORT_CODE) return; askConfirm("حذف جهة الاتصال", "سيتم حذف الرقم من القائمة.", () => { S.contacts = S.contacts.filter(x => normPeer(x.code) !== p); S.chatView = "list"; save(); scheduleRender(); }); }
+        else if (act === "toggle-block") { const c = getContact(S.peerNum); if (c) { c.blocked = !c.blocked; save(); scheduleRender(); } }
+        else if (act === "clear-peer-chat") { const p = normPeer(S.peerNum), me = normPeer(S.myNum); askConfirm("مسح سجل المحادثة", "سيتم حذف الرسائل في هذه المحادثة.", () => { S.messages = S.messages.filter(m => !messageBelongsToPeer(m, p, me)); save(); scheduleRender(); }); }
+        else if (act === "ai-send") sendAiMessage();
+        else if (act === "ai-speak-out") { const last = [...S.aiMsgs].reverse().find(m => m.role === "assistant"); if (last && "speechSynthesis" in window) { const u = new SpeechSynthesisUtterance(stripHtml(last.text)); u.lang = S.language === "en" ? "en-US" : "ar-SA"; speechSynthesis.speak(u); } }
+        else if (act === "ai-voice-in") { const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return toast("الإملاء غير مدعوم"); if (S.aiListening) { speechRec?.stop(); S.aiListening = false; scheduleRender(); return; } speechRec = new SR(); speechRec.lang = S.language === "en" ? "en-US" : "ar-SA"; S.aiListening = true; speechRec.onresult = e => { S.aiDraft = e.results[0][0].transcript; scheduleRender(); }; speechRec.onend = () => { S.aiListening = false; scheduleRender(); }; speechRec.start(); scheduleRender(); }
       });
 
-      document.getElementById("jsonImportInp").addEventListener("change", (e) => {
-        const file = e.target.files?.[0]; e.target.value = ""; if (!file) return;
-        const fr = new FileReader(); fr.onload = () => applyImportedJson(String(fr.result || ""), pendingImportMode); fr.readAsText(file);
+      document.addEventListener("input", (e) => {
+        const el = e.target;
+        if (el.id === "msgInp") { autoResizeTextarea(el); syncComposerActionBtn(); if (S.priv.typingIndicator && S.myNum && S.peerNum && !isGroupOrRoomId(S.peerNum)) { sendWs({ type: "typing", from: normPeer(S.myNum), to: normPeer(S.peerNum), active: true }); clearTimeout(typingTimer); typingTimer = setTimeout(() => sendWs({ type: "typing", from: normPeer(S.myNum), to: normPeer(S.peerNum), active: false }), 1500); } return; }
+        if (el.id === "dialFreeInp") { S.dial = cleanDialInput(el.value); el.value = S.dial; return; }
+        if (el.id === "tSearchInp") { S.threadSearch = el.value; scheduleRender(); return; }
+        const bind = el.getAttribute("data-bind"); if (!bind) return;
+        if (bind === "fontSize") { S.fontSize = Number(el.value) || 16; document.documentElement.style.setProperty("--fs", S.fontSize + "px"); save(); return; }
+        if (bind.includes(".")) { const [o, k] = bind.split("."); S[o][k] = el.value; } else S[bind] = el.value;
+        save();
       });
-
-      document.getElementById("fileInp").addEventListener("change", async (e) => {
-        const file = e.target.files?.[0]; e.target.value = ""; if (!file) return;
-        if (file.size > MAX_UPLOAD_BYTES) return toast("الحد الأقصى للملف هو 50 ميجابايت");
-        const kind = file.type.startsWith("image/") ? "image" : (file.type.startsWith("video/") ? "video" : (file.type.startsWith("audio/") ? "audio" : "file"));
-        toast("جاري تجهيز ورفع الملف...");
-        const up = await uploadFileSmart(file, kind);
-        if (up?.url) { sendPayload({ kind, mediaName: file.name, mediaUrl: resolveMediaUrl(up.url), mediaType: file.type, ...(kind === "audio" ? { audioUrl: resolveMediaUrl(up.url), audioDur: "0:05" } : {}) }); return; }
-        if (file.size <= INLINE_DATAURL_LIMIT) {
-          const fr = new FileReader(); fr.onload = () => sendPayload({ kind, mediaName: file.name, mediaUrl: String(fr.result || ""), mediaType: file.type, ...(kind === "audio" ? { audioUrl: String(fr.result || ""), audioDur: "0:05" } : {}) }); fr.readAsDataURL(file);
-        } else toast("تعذر رفع الملف الكبير حالياً");
+      document.addEventListener("change", (e) => {
+        const el = e.target;
+        if (el.id === "stationSel") { S.radio.station = el.value; save(); if (S.radio.playing) startRadioLive(); return; }
+        const ttlPeer = el.getAttribute("data-ttl-peer"); if (ttlPeer) { S.disappearByPeer[ttlPeer] = Number(el.value) || 0; save(); toast("تم تحديث المؤقت"); return; }
+        const bind = el.getAttribute("data-bind"); if (!bind) return;
+        if (bind.includes(".")) { const [o, k] = bind.split("."); S[o][k] = el.value; } else S[bind] = el.value;
+        if (bind === "language") applyLang(); if (bind === "networkProfile") { localStorage.setItem("sanad_net", S.networkProfile); bootstrapClient(); }
+        save(); scheduleRender();
       });
-
-      document.getElementById("folderInp").addEventListener("change", (e) => {
-        const files = Array.from(e.target.files || []); e.target.value = ""; if (!files.length) return;
-        sendPayload({ kind: "folder", mediaName: `مجلد (${files.length})`, folderEntries: files.slice(0, 60).map(f => ({ name: f.name, size: f.size })) });
-      });
-
+      document.getElementById("msgInp").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); const t = e.target.value.trim(); if (t) { e.target.value = ""; autoResizeTextarea(e.target); syncComposerActionBtn(); sendPayload({ text: t, kind: "text" }); } } });
+      document.getElementById("jsonImportInp").addEventListener("change", (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const fr = new FileReader(); fr.onload = () => applyImportedJson(String(fr.result || ""), pendingImportMode); fr.readAsText(f); });
+      document.getElementById("fileInp").addEventListener("change", async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; if (f.size > MAX_UPLOAD_BYTES) return toast("حجم الملف أكبر من 50MB"); const kind = f.type.startsWith("image/") ? "image" : (f.type.startsWith("video/") ? "video" : (f.type.startsWith("audio/") ? "audio" : "file")); const up = await uploadFileSmart(f, kind); const url = up?.url ? resolveMediaUrl(up.url) : (f.size <= INLINE_DATAURL_LIMIT ? await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result || "")); fr.readAsDataURL(f); }) : URL.createObjectURL(f)); sendPayload({ kind, mediaName: f.name, mediaUrl: kind === "audio" ? "" : url, audioUrl: kind === "audio" ? url : "", mediaType: f.type }); });
+      document.getElementById("folderInp").addEventListener("change", (e) => { const files = Array.from(e.target.files || []); e.target.value = ""; if (!files.length) return; sendPayload({ kind: "folder", mediaName: (files[0].webkitRelativePath || "folder").split("/")[0], folderEntries: files.slice(0, 60).map(f => ({ name: f.webkitRelativePath || f.name, size: f.size })) }); });
+      document.getElementById("notifToast").addEventListener("click", () => { document.getElementById("notifToast").classList.remove("show"); if (S.lastNotifPeer) openThreadTarget(S.lastNotifPeer); });
+      document.getElementById("lightboxClose").addEventListener("click", closeLightbox);
+      document.getElementById("lightboxModal").addEventListener("click", (e) => { if (e.target.id === "lightboxModal") closeLightbox(); });
       document.addEventListener("visibilitychange", () => {
-        if (document.hidden && S.priv.blurLeave) document.body.classList.add("privacy-blur"); else document.body.classList.remove("privacy-blur");
-        if (document.hidden && S.priv.autoLockLeave && S.pinCode) document.getElementById("lockScreen").classList.add("active");
-        if (!document.hidden && S.myNum) { syncFromServer(); pollCallSignals(); }
+        if (document.visibilityState === "hidden") {
+          if (S.priv.blurLeave) document.body.classList.add("privacy-blur");
+          if (S.priv.autoLockLeave && S.pinCode) { S.unlockedPeers = {}; document.getElementById("lockScreen").classList.add("active"); }
+        } else { document.body.classList.remove("privacy-blur"); if (S.myNum) { syncFromServer(); pollCallSignals(); } }
       });
       window.addEventListener("online", () => { flushPendingQueue(); syncFromServer(); initWs(); });
-      window.addEventListener("resize", () => { if (S.tab === "chats" && S.chatView === "thread") scrollChatBottom(); });
-      if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/sw.js").then(reg => {
-          swRegistration = reg;
-          if (reg.waiting) document.getElementById("updateBanner").classList.add("show");
-          reg.addEventListener("updatefound", () => { const nw = reg.installing; nw?.addEventListener("statechange", () => { if (nw.state === "installed" && navigator.serviceWorker.controller) document.getElementById("updateBanner").classList.add("show"); }); });
-        }).catch(() => {});
-      }
 
-      load().then(() => { bootstrapClient().then(() => { initWs(); syncFromServer(); pollCallSignals(); }); scheduleRender(true); });
+      (async () => {
+        await load(); await bootstrapClient(); render();
+        if (S.myNum) { initWs(); syncFromServer(); pollCallSignals(); }
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.register("/sw.js").then(reg => { swRegistration = reg; if (reg.waiting) document.getElementById("updateBanner").classList.add("show"); }).catch(() => {});
+        }
+      })();
     })();
   </script>
 </body>

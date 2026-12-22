@@ -243,6 +243,8 @@
 
   <nav class="dock"><div class="dock-in" id="dock"></div></nav>
 
+  <script src="/sanad-sync-api.js"></script>
+  <script src="/sanad-server-bridge.js"></script>
   <script>
     "use strict";
 
@@ -302,7 +304,10 @@
     radioAudio.preload = "none";
 
     const clean = (v) => {
-      const s = String(v || "").replace(/[٠-٩]/g, d => String.fromCharCode(d.charCodeAt(0) - 1632)).replace(/[^\d]/g, "");
+      const s = String(v || "")
+        .replace(/[٠-٩]/g, d => String.fromCharCode(d.charCodeAt(0) - 1632))
+        .replace(/[۰-۹]/g, d => String.fromCharCode(d.charCodeAt(0) - 1776))
+        .replace(/[^\d]/g, "");
       if (window.SanadHotfix && typeof window.SanadHotfix.normalizePeer === "function") {
         return window.SanadHotfix.normalizePeer(s);
       }
@@ -327,6 +332,26 @@
       toast._t = setTimeout(() => { el.style.display = "none"; }, 2400);
     }
 
+    function syncSessionBridge() {
+      try {
+        if (window.SanadSyncApi && typeof window.SanadSyncApi.saveSession === "function") {
+          window.SanadSyncApi.saveSession({
+            activated: Boolean(S.myNum),
+            subscriberName: S.holderName,
+            cardNumber: clean(S.myNum),
+            sanadCode: clean(S.myNum),
+            sessionToken: S.sessionToken,
+            tier: S.plan,
+            email: S.holderEmail,
+            lang: "ar"
+          });
+        }
+        window.dispatchEvent(new CustomEvent("sanad:session-synced", {
+          detail: { cardNumber: clean(S.myNum), sessionToken: S.sessionToken }
+        }));
+      } catch (_) {}
+    }
+
     function save() {
       try {
         const snap = {};
@@ -334,6 +359,7 @@
         snap.messages = (S.messages || []).slice(-300);
         snap.pendingQueue = (S.pendingQueue || []).slice(-100);
         localStorage.setItem(KEY, JSON.stringify(snap));
+        syncSessionBridge();
       } catch (_) {}
     }
 
@@ -350,6 +376,7 @@
       if (window.SanadHotfix && typeof window.SanadHotfix.scrubStore === "function") {
         window.SanadHotfix.scrubStore(S);
       }
+      syncSessionBridge();
     }
 
     function contactName(code) {
@@ -418,7 +445,7 @@
         if (Array.isArray(dir?.contacts) && dir.contacts.length) {
           const map = new Map(S.contacts.map(c => [clean(c.code), c]));
           for (const c of dir.contacts) {
-            const code = clean(c.code);
+            const code = clean(c.code || c.sanadCode);
             if (code) map.set(code, { code, name: c.name || code });
           }
           S.contacts = Array.from(map.values());
@@ -428,7 +455,7 @@
           if (Array.isArray(sync?.messages) && sync.messages.length) {
             const seen = new Set(S.messages.map(m => m.id));
             for (const m of sync.messages) {
-              if (!m?.id || seen.has(m.id)) continue;
+              if (!m?.id || seen.has(m.id) || m.deletedForAll) continue;
               const seed = ["dm", clean(m.from), clean(m.to)].sort().join(":");
               m.plainText = await decryptText(m.text, seed);
               S.messages.push(m);
@@ -640,8 +667,8 @@
     async function deleteMsg(id) {
       S.messages = S.messages.filter(m => m.id !== id);
       save(); render();
-      sendWs({ type: "delete_message", id, from: S.myNum });
-      await apiPost("/api/messages/delete", { id, from: S.myNum }, false);
+      sendWs({ type: "delete_message", id, messageId: id, from: S.myNum });
+      await apiPost("/api/messages/delete", { id, messageId: id, from: S.myNum }, false);
     }
 
     function notifyTyping() {
@@ -846,7 +873,8 @@
             const hit = S.messages.find(m => m.id === (p.id || p.messageId));
             if (hit) { hit.read = true; save(); render(); }
           } else if (p.type === "delete_message" || p.type === "message_deleted") {
-            S.messages = S.messages.filter(m => m.id !== p.id);
+            const targetId = p.id || p.messageId;
+            S.messages = S.messages.filter(m => m.id !== targetId);
             save(); render();
           } else if (p.type === "typing" && clean(p.from) === clean(S.peerNum)) {
             S.peerTyping = Boolean(p.active);
@@ -903,9 +931,11 @@
       if (S.tab === "chats" && S.chatView === "thread") {
         const peer = clean(S.peerNum), me = clean(S.myNum);
         const list = S.messages.filter(m =>
-          (clean(m.from) === me && clean(m.to) === peer) ||
-          (clean(m.from) === peer && clean(m.to) === me) ||
-          (!me && clean(m.to) === peer)
+          !m.deletedForAll && (
+            (clean(m.from) === me && clean(m.to) === peer) ||
+            (clean(m.from) === peer && clean(m.to) === me) ||
+            (!me && clean(m.to) === peer)
+          )
         );
         view.innerHTML = `
           <div class="chat-area" id="chatArea">${list.map(m => {
@@ -913,10 +943,12 @@
             const mark = out ? (m.read ? "✓✓" : m.synced ? "✓" : "…") : "";
             const rx = m.reactions ? Object.values(m.reactions).join(" ") : "";
             const mid = safeId(m.id);
-            const audioHtml = m.audioUrl ? `<div style="margin-top:6px;"><audio controls preload="metadata" src="${esc(m.audioUrl)}" style="max-width:240px;height:34px;"></audio></div>` : "";
+            const audioUrl = m.audioUrl || m.audioDataUrl || "";
+            const audioHtml = audioUrl ? `<div style="margin-top:6px;"><audio controls preload="metadata" src="${esc(audioUrl)}" style="max-width:240px;height:34px;"></audio></div>` : "";
+            const attachHtml = m.attachName ? `<div class="muted" style="margin-top:4px;">📎 ${esc(m.attachName)}</div>` : "";
             return `
               <div class="msg ${out ? "out" : "in"}">
-                <div class="bubble">${esc(m.plainText || m.text)}${audioHtml}</div>
+                <div class="bubble">${esc(m.plainText || m.text)}${audioHtml}${attachHtml}</div>
                 <div class="msg-meta">
                   <span>${esc(m.time || "")}</span>
                   <span>${mark}</span>
@@ -1086,7 +1118,28 @@
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("/sw.js").catch(() => {});
       });
+      navigator.serviceWorker.addEventListener("message", (ev) => {
+        const d = ev && ev.data;
+        if (!d || typeof d !== "object") return;
+        if (d.type === "SANAD_OPEN_THREAD" && d.peer) {
+          S.peerNum = clean(d.peer);
+          S.tab = "chats";
+          S.chatView = "thread";
+          render();
+        } else if (d.type === "SANAD_REJECT_CALL") {
+          endCall(true);
+        } else if (d.type === "SANAD_ACCEPT_CALL") {
+          S.tab = "calls";
+          render();
+        }
+      });
     }
+
+    window.addEventListener("pagehide", () => {
+      clearTimeout(typingTimer);
+      clearTimeout(reconnectTimer);
+      if (S.call.active) endCall(false);
+    });
 
     load();
     apiGet("/api/rtc/config").then(d => {

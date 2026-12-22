@@ -3,11 +3,14 @@
 
 const path = require("path");
 
-const MODULE_VERSION = "20.2.0-sanad";
+const MODULE_VERSION = "20.3.0-sanad";
 const DEFAULT_CALLS_LIMIT = 50;
 const MAX_CALLS_LIMIT = 200;
 const SIGNAL_TTL_MS = 180_000;
 const MAX_SIGNALS_PER_KEY = 100;
+const SESSION_LOOKUP_TIMEOUT_MS = 2500;
+const SUPPORT_LINE = "88885059";
+const LEGACY_SUPPORT_LINES = new Set(["88888888", "88885050"]);
 const CARD_NUMBER_REGEX = /^88\d{6}$/;
 const ROOM_OR_GROUP_REGEX = /^(grp-|chn-|ROOM-)[A-Za-z0-9_-]{1,28}$/;
 const ALLOWED_CALL_STATUSES = new Set([
@@ -114,7 +117,10 @@ function extractToken(source, headers) {
 }
 
 function normalizeCard(card) {
-  return toAsciiDigits(card).replace(/\D/g, "").trim().slice(0, 8);
+  const digits = toAsciiDigits(card).replace(/\D/g, "").trim().slice(0, 16);
+  if (!digits) return "";
+  if (digits === SUPPORT_LINE || LEGACY_SUPPORT_LINES.has(digits)) return SUPPORT_LINE;
+  return digits.slice(0, 8);
 }
 
 function normalizeSignalKey(rawTarget) {
@@ -125,7 +131,8 @@ function normalizeSignalKey(rawTarget) {
 }
 
 function isValidSanadCard(cardNumber) {
-  return CARD_NUMBER_REGEX.test(normalizeCard(cardNumber));
+  const norm = normalizeCard(cardNumber);
+  return CARD_NUMBER_REGEX.test(norm) || norm === SUPPORT_LINE;
 }
 
 function isValidRoomOrGroup(target) {
@@ -183,6 +190,36 @@ function pruneExpiredSignals(list, now = Date.now()) {
   return list.filter((item) => item && now - Number(item.ts || 0) <= SIGNAL_TTL_MS);
 }
 
+function withTimeout(promiseOrValue, timeoutMs = SESSION_LOOKUP_TIMEOUT_MS) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(null);
+      }
+    }, timeoutMs);
+    timer.unref?.();
+
+    Promise.resolve()
+      .then(() => (typeof promiseOrValue === "function" ? promiseOrValue() : promiseOrValue))
+      .then((val) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(val || null);
+        }
+      })
+      .catch(() => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(null);
+        }
+      });
+  });
+}
+
 async function resolveSession({ token, cardNumber, injectedHelper }) {
   const cleanToken = String(token || "").trim();
   const cleanCard = normalizeCard(cardNumber);
@@ -198,24 +235,18 @@ async function resolveSession({ token, cardNumber, injectedHelper }) {
       () => (state && state.sessions ? injectedHelper.resolveSession(state.sessions, lookupObj) : null)
     ];
     for (const run of attempts) {
-      try {
-        const res = await run();
-        if (res) return res;
-      } catch (_) {}
+      const res = await withTimeout(run);
+      if (res) return res;
     }
   }
 
   if (sessionService && typeof sessionService.resolveSession === "function") {
-    try {
-      const resolved = await sessionService.resolveSession(lookupObj);
-      if (resolved) return resolved;
-    } catch (_) {}
+    const resolved = await withTimeout(() => sessionService.resolveSession(lookupObj));
+    if (resolved) return resolved;
   }
 
   if (sessionService && typeof sessionService.findSession === "function") {
-    try {
-      return await sessionService.findSession(lookupObj);
-    } catch (_) {}
+    return withTimeout(() => sessionService.findSession(lookupObj));
   }
 
   return null;
@@ -223,7 +254,7 @@ async function resolveSession({ token, cardNumber, injectedHelper }) {
 
 async function authorizeCallRequest({ source, headers, injectedHelper, unactivatedMessage }) {
   const token = extractToken(source, headers);
-  const cardNumber = pickParam(source, "cardNumber");
+  const cardNumber = pickParam(source, "cardNumber") || pickParam(source, "sanadId");
   const session = await resolveSession({ token, cardNumber, injectedHelper });
 
   if (!session || !session.activated) {
@@ -254,8 +285,8 @@ function enqueueCallSignal(targetCard, signal) {
   state.callSignals[key] = existing.slice(-MAX_SIGNALS_PER_KEY);
 }
 
-function buildTurnCapabilitySummary() {
-  const rawUrls = String(process.env.SANAD_TURN_URLS || "").trim();
+function buildTurnCapabilitySummary(headers) {
+  const rawUrls = String(process.env.SANAD_TURN_URLS || process.env.TURN_URLS || "").trim();
   const urls = rawUrls
     ? rawUrls
         .split(",")
@@ -264,12 +295,17 @@ function buildTurnCapabilitySummary() {
     : [];
   const hasTurn = urls.some((u) => /^turns?:/i.test(u));
   const hasCreds = Boolean(
-    String(process.env.SANAD_TURN_USERNAME || "").trim() &&
-      String(process.env.SANAD_TURN_CREDENTIAL || "").trim()
+    String(process.env.SANAD_TURN_USERNAME || process.env.TURN_USERNAME || "").trim() &&
+      String(process.env.SANAD_TURN_CREDENTIAL || process.env.TURN_CREDENTIAL || "").trim()
   );
+  const netHeader = String((headers && (headers["x-sanad-network"] || headers["X-Sanad-Network"])) || "auto")
+    .trim()
+    .toLowerCase();
   return {
     turnConfigured: hasTurn && hasCreds,
-    urlsCount: urls.length
+    urlsCount: urls.length,
+    hasStunFallback: true,
+    networkProfile: netHeader || "auto"
   };
 }
 
@@ -302,7 +338,7 @@ async function handleVoiceCallsApi({
         unactivatedMessage: "الحساب غير مفعّل بعد."
       });
       if (!auth.ok) return reply(auth.status, auth.payload);
-      const summary = buildTurnCapabilitySummary();
+      const summary = buildTurnCapabilitySummary(headers);
       return reply(200, {
         ok: true,
         version: MODULE_VERSION,
@@ -327,16 +363,27 @@ async function handleVoiceCallsApi({
       }
 
       const action = normalizeSignalAction(body && body.action);
+      const callKind = String((body && (body.callKind || body.callType)) || "audio").toLowerCase() === "video" ? "video" : "audio";
       enqueueCallSignal(target, {
         callId: String((body && body.callId) || ""),
         from: auth.actorCard,
         to: target,
         action,
+        callKind,
         sdp: (body && body.sdp) || null,
         candidate: (body && (body.candidate || body.ice)) || null
       });
 
-      if (action === "offer" || action === "answer" || action === "accept" || action === "end" || action === "reject") {
+      if (
+        action === "offer" ||
+        action === "answer" ||
+        action === "accept" ||
+        action === "end" ||
+        action === "reject" ||
+        action === "ringing_ack" ||
+        action === "timeout" ||
+        action === "group_join"
+      ) {
         persistStateSafe();
       }
 
@@ -443,7 +490,7 @@ async function handleVoiceCallsApi({
 
       const result = await voiceCallService.startVoiceCall(state, {
         callerCard,
-        callerName: auth.session.subscriberName || "",
+        callerName: (auth.session && auth.session.subscriberName) || "",
         calleeCard,
         calleeTarget,
         channel,

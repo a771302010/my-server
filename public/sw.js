@@ -1,5 +1,5 @@
 /* Service Worker — SANAD / سَنَد (public/sw.js) */
-const CACHE_VERSION = 'sanad-sw-v11';
+const CACHE_VERSION = 'sanad-sw-v12';
 const CORE_CACHE_NAME = `${CACHE_VERSION}-core`;
 const RUNTIME_CACHE_NAME = `${CACHE_VERSION}-runtime`;
 const ACTIVE_CACHES = new Set([CORE_CACHE_NAME, RUNTIME_CACHE_NAME]);
@@ -20,6 +20,7 @@ const CORE_ASSETS = [
   '/manifest-owner.json',
   '/sanad-chat-audio-fix.js',
   '/sanad-rtc-fix.js',
+  '/sanad-audio-engine.js',
   '/sanad-runtime-fix.js',
   '/sanad-server-bridge.js',
   '/sanad-sync-api.js',
@@ -36,6 +37,7 @@ const NETWORK_FIRST_PATHS = new Set([
   '/sanad-hotfix.js',
   '/sanad-runtime-fix.js',
   '/sanad-rtc-fix.js',
+  '/sanad-audio-engine.js',
   '/sanad-server-bridge.js',
   '/sanad-sync-api.js'
 ]);
@@ -89,11 +91,10 @@ function fetchWithTimeout(request, timeoutMs = NAV_TIMEOUT_MS) {
     if (controller) controller.abort();
   }, timeoutMs);
 
-  const req = controller
-    ? new Request(request, { cache: 'no-store', signal: controller.signal })
-    : new Request(request, { cache: 'no-store' });
+  const fetchOpts = { cache: 'no-store' };
+  if (controller) fetchOpts.signal = controller.signal;
 
-  return fetch(req).finally(() => clearTimeout(timer));
+  return fetch(request, fetchOpts).finally(() => clearTimeout(timer));
 }
 
 async function matchAnyCache(requestOrUrl) {
@@ -112,7 +113,7 @@ self.addEventListener('install', (event) => {
       .then((cache) =>
         Promise.allSettled(
           CORE_ASSETS.map((asset) =>
-            fetch(new Request(asset, { cache: 'no-store' }))
+            fetch(asset, { cache: 'no-store' })
               .then((res) => (res && res.ok && res.status !== 206 ? cache.put(asset, res) : null))
               .catch(() => null)
           )
@@ -234,7 +235,7 @@ self.addEventListener('fetch', (event) => {
   // الملفات الثابتة داخل public: كاش أولاً مع تحديث خلفي آمن
   event.respondWith(
     matchAnyCache(request).then((cached) => {
-      const networkFetch = fetch(new Request(request, { cache: 'no-store' }))
+      const networkFetch = fetch(request, { cache: 'no-store' })
         .then((response) => {
           if (response && response.status === 200) {
             const targetCache = CORE_ASSETS.includes(url.pathname)

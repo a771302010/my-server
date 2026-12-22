@@ -11,18 +11,10 @@ const cors = require("cors");
 const { WebSocketServer } = require("ws");
 
 let multer = null;
-try {
-  multer = require("multer");
-} catch (_) {
-  multer = null;
-}
+try { multer = require("multer"); } catch (_) { multer = null; }
 
 let webpush = null;
-try {
-  webpush = require("web-push");
-} catch (_) {
-  webpush = null;
-}
+try { webpush = require("web-push"); } catch (_) { webpush = null; }
 
 const PORT = Number(process.env.PORT || 10000);
 const MAX_NUMBERS = 10;
@@ -43,7 +35,7 @@ const ADMIN_ACCESS_KEY = String(
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
 const STRICT_VERIFICATION = String(process.env.SANAD_STRICT_VERIFICATION || "true").toLowerCase() !== "false";
 const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
-const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.15.0-sanad");
+const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.16.0-sanad");
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -192,6 +184,7 @@ const LAYOUT_SAFE_CONFIG = {
   callAutoReconnect: true,
   directCallMode: true,
   maxAttachmentsPerMessage: MAX_BATCH_ATTACHMENTS,
+  uncompressedImages: true,
   supportsAudioCalls: true,
   supportsVideoCalls: true,
   supportsGroupCalls: true,
@@ -548,6 +541,7 @@ function scrubStoreData(candidate) {
             to,
             threadId: isGrp ? (isGroupOrRoomId(m.threadId) ? m.threadId : to) : to,
             scope,
+            fullQuality: true,
             attachments: Array.isArray(m.attachments) ? m.attachments.slice(0, MAX_BATCH_ATTACHMENTS) : []
           };
         })
@@ -855,12 +849,8 @@ function saveBase64Audio(dataUrl, originalName = "voice.m4a") {
 }
 
 function persistAttachmentBuffer({ originalName, kind, explicitMime, buffer, folderEntries = [], msgId = "" }) {
-  if (!Buffer.isBuffer(buffer) || !buffer.length) {
-    throw new Error("empty_file");
-  }
-  if (buffer.length > MAX_UPLOAD_BYTES) {
-    throw new Error("file_too_large");
-  }
+  if (!Buffer.isBuffer(buffer) || !buffer.length) throw new Error("empty_file");
+  if (buffer.length > MAX_UPLOAD_BYTES) throw new Error("file_too_large");
 
   const normalizedKind = String(kind || "file").toLowerCase();
   if (normalizedKind === "audio") {
@@ -885,7 +875,8 @@ function persistAttachmentBuffer({ originalName, kind, explicitMime, buffer, fol
       storedName: fileName,
       url: `/api/uploads/audio/${encodeURIComponent(fileName)}`,
       mimeType,
-      size: buffer.length
+      size: buffer.length,
+      fullQuality: true
     };
   }
 
@@ -897,12 +888,13 @@ function persistAttachmentBuffer({ originalName, kind, explicitMime, buffer, fol
   return {
     ok: true,
     msgId,
-    kind: normalizedKind,
+    kind: mimeType.startsWith("image/") ? "image" : normalizedKind,
     name: originalName || storedName,
     storedName,
     url: `/uploads/${encodeURIComponent(storedName)}`,
     mimeType,
     size: buffer.length,
+    fullQuality: true,
     folderEntries: Array.isArray(folderEntries) ? folderEntries.slice(0, 200) : []
   };
 }
@@ -936,12 +928,8 @@ function runMulterAudioIfMultipart(req, res, next) {
 function streamAudioFileWithRange(fullPath, req, res) {
   const resolvedRoot = path.resolve(AUDIO_UPLOAD_DIR);
   const resolvedPath = path.resolve(fullPath);
-  if (!resolvedPath.startsWith(resolvedRoot + path.sep)) {
-    return res.status(400).json({ ok: false, error: "invalid_path" });
-  }
-  if (!fs.existsSync(resolvedPath) || !fs.statSync(resolvedPath).isFile()) {
-    return res.status(404).json({ ok: false, error: "audio_not_found" });
-  }
+  if (!resolvedPath.startsWith(resolvedRoot + path.sep)) return res.status(400).json({ ok: false, error: "invalid_path" });
+  if (!fs.existsSync(resolvedPath) || !fs.statSync(resolvedPath).isFile()) return res.status(404).json({ ok: false, error: "audio_not_found" });
 
   const stat = fs.statSync(resolvedPath);
   const total = stat.size;
@@ -953,11 +941,7 @@ function streamAudioFileWithRange(fullPath, req, res) {
   res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
   res.setHeader("Cache-Control", "public, max-age=86400");
 
-  if (req.method === "HEAD") {
-    res.setHeader("Content-Length", total);
-    return res.status(200).end();
-  }
-
+  if (req.method === "HEAD") { res.setHeader("Content-Length", total); return res.status(200).end(); }
   if (!range) {
     res.setHeader("Content-Length", total);
     const stream = fs.createReadStream(resolvedPath);
@@ -1050,9 +1034,7 @@ function pruneExpiredMessages() {
     if (now - ts > 60_000) recentCallPushDedup.delete(k);
   }
   for (const [peerId, act] of peerActivityState.entries()) {
-    if (!act || now - Number(act.updatedAt || 0) > ACTIVITY_TTL_MS) {
-      peerActivityState.delete(peerId);
-    }
+    if (!act || now - Number(act.updatedAt || 0) > ACTIVITY_TTL_MS) peerActivityState.delete(peerId);
   }
   if (changed) persistStore();
 }
@@ -1209,13 +1191,7 @@ function readRadioCatalog() {
     return { id: `track-${idx + 1}`, fileName: f, url: `/radio/${encodeURIComponent(f)}` };
   });
   const liveChannels = Object.values(RADIO_LIVE_META).map((ch) => ({
-    id: ch.id,
-    name: ch.name,
-    freq: ch.freq,
-    cat: ch.cat,
-    isLive: true,
-    streamMode: ch.streamMode,
-    url: ch.url
+    id: ch.id, name: ch.name, freq: ch.freq, cat: ch.cat, isLive: true, streamMode: ch.streamMode, url: ch.url
   }));
   const activeStation = store.radioState?.activeStation === "sanad" ? "sanad" : "quran";
   return {
@@ -1257,9 +1233,7 @@ async function trySendEmailBestEffort({ to, subject, text }) {
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         from: process.env.RESEND_FROM_EMAIL || process.env.MAIL_FROM || "Sanad <no-reply@sanad.local>",
-        to: [email],
-        subject,
-        text
+        to: [email], subject, text
       }),
       signal: controller.signal
     });
@@ -1283,9 +1257,7 @@ async function dispatchMobilePushNotification({ toSanadId, title, body, data = {
   if (process.env.SANAD_PUSH_WEBHOOK_URL && typeof fetch === "function") {
     try {
       const resp = await fetch(process.env.SANAD_PUSH_WEBHOOK_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
       });
       if (resp.ok) delivered = true;
     } catch (_) {}
@@ -1327,12 +1299,8 @@ async function sendWebPushToPeer(targetId, notif) {
     for (const sub of subs) {
       if (!sub?.endpoint) continue;
       try {
-        await webpush.sendNotification(sub, payload, {
-          TTL: notif.kind === "call" ? 45 : 300,
-          urgency: notif.kind === "call" ? "high" : "normal"
-        });
-        alive.push(sub);
-        sent++;
+        await webpush.sendNotification(sub, payload, { TTL: notif.kind === "call" ? 45 : 300, urgency: notif.kind === "call" ? "high" : "normal" });
+        alive.push(sub); sent++;
       } catch (err) {
         if ([404, 410].includes(Number(err?.statusCode || 0))) pruned++;
         else alive.push(sub);
@@ -1344,9 +1312,7 @@ async function sendWebPushToPeer(targetId, notif) {
   }
   if (sent === 0) {
     await dispatchMobilePushNotification({
-      toSanadId: norm,
-      title: notif.title,
-      body: notif.body,
+      toSanadId: norm, title: notif.title, body: notif.body,
       data: { kind: notif.kind, callId: notif.callId || "", from: notif.from || "" }
     });
   }
@@ -1372,7 +1338,7 @@ function parseMultipartFiles(req) {
     req.on("data", (chunk) => {
       if (settled) return;
       total += chunk.length;
-      if (total > MAX_UPLOAD_BYTES * MAX_BATCH_ATTACHMENTS + 2 * 1024 * 1024) return fail(new Error("file_too_large"));
+      if (total > MAX_UPLOAD_BYTES * MAX_BATCH_ATTACHMENTS + 4 * 1024 * 1024) return fail(new Error("file_too_large"));
       chunks.push(chunk);
     });
     req.on("error", (e) => fail(e));
@@ -1415,11 +1381,9 @@ const allowedOrigins = String(process.env.ALLOWED_ORIGINS || "").split(",").map(
 const isOriginAllowed = (origin) => (!origin || !allowedOrigins.length || allowedOrigins.includes(origin));
 
 app.use(cors({ origin: (origin, cb) => (isOriginAllowed(origin) ? cb(null, true) : cb(new Error("cors_blocked"))) }));
-app.use(express.json({ limit: "60mb" }));
+app.use(express.json({ limit: "120mb" }));
 app.use((err, _req, res, next) => {
-  if (err && err.type === "entity.parse.failed") {
-    return res.status(400).json({ ok: false, error: "invalid_json" });
-  }
+  if (err && err.type === "entity.parse.failed") return res.status(400).json({ ok: false, error: "invalid_json" });
   next(err);
 });
 
@@ -1513,7 +1477,7 @@ app.get("/share", (req, res) => {
   res.type("html").send(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>دعوة سَنَد — ${code}</title></head><body style="font-family:sans-serif;background:#071118;color:#f8fafc;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;"><div style="max-width:420px;width:100%;background:#112031;border:1px solid #38bdf8;border-radius:18px;padding:24px;text-align:center;"><h2>منظومة سَنَد</h2><p>رقم الاتصال: <strong>${code}</strong></p><a href="${inviteUrl}" style="display:inline-block;margin-top:12px;background:#22c55e;color:#fff;text-decoration:none;padding:12px 20px;border-radius:12px;font-weight:700;">فتح المحادثة في سَنَد</a></div></body></html>`);
 });
 
-/* External Route Modules (fallback to built-in direct calls if external module returns false) */
+/* External Route Modules */
 app.use(async (req, res, next) => {
   const sendJson = (status, payload) => { if (!res.headersSent) res.status(status).json(payload); };
   try {
@@ -1535,13 +1499,11 @@ if (fs.existsSync(PUBLIC_DIR)) app.use(express.static(PUBLIC_DIR, { maxAge: "1h"
 
 app.get(["/api/uploads/audio/:fileName", "/uploads/audio/:fileName"], (req, res) => {
   const cleanName = path.basename(String(req.params.fileName || ""));
-  const fullPath = path.join(AUDIO_UPLOAD_DIR, cleanName);
-  return streamAudioFileWithRange(fullPath, req, res);
+  return streamAudioFileWithRange(path.join(AUDIO_UPLOAD_DIR, cleanName), req, res);
 });
 app.head(["/api/uploads/audio/:fileName", "/uploads/audio/:fileName"], (req, res) => {
   const cleanName = path.basename(String(req.params.fileName || ""));
-  const fullPath = path.join(AUDIO_UPLOAD_DIR, cleanName);
-  return streamAudioFileWithRange(fullPath, req, res);
+  return streamAudioFileWithRange(path.join(AUDIO_UPLOAD_DIR, cleanName), req, res);
 });
 
 app.use("/uploads", express.static(UPLOADS_DIR, { maxAge: "7d", etag: true, acceptRanges: true }));
@@ -1554,8 +1516,7 @@ function markPeerActivity(peerId) { const norm = normalizePeerId(peerId); if (no
 function getPeerActivitySnapshot(peerId) {
   const norm = normalizePeerId(peerId);
   const act = peerActivityState.get(norm);
-  if (!act) return { activity: "idle", activityTo: "" };
-  if (Date.now() - Number(act.updatedAt || 0) > ACTIVITY_TTL_MS) {
+  if (!act || Date.now() - Number(act.updatedAt || 0) > ACTIVITY_TTL_MS) {
     peerActivityState.delete(norm);
     return { activity: "idle", activityTo: "" };
   }
@@ -1569,35 +1530,12 @@ function setPeerPresenceRecord({ sanadId, mode = "online", platform = "mobile", 
   const validMode = ["online", "offline", "stealth", "invisible"].includes(mode) ? mode : "online";
   const act = getPeerActivitySnapshot(norm);
   const record = {
-    sanadId: norm,
-    mode: validMode,
-    activity: act.activity,
-    activityTo: act.activityTo,
-    platform: String(platform || "mobile"),
-    lastSeen: Number(ts) || Date.now(),
+    sanadId: norm, mode: validMode, activity: act.activity, activityTo: act.activityTo,
+    platform: String(platform || "mobile"), lastSeen: Number(ts) || Date.now(),
     updatedAt: new Date(Number(ts) || Date.now()).toISOString()
   };
   store.peerPresence[key] = record;
   return record;
-}
-
-function getPresenceSnapshotList() {
-  const now = Date.now();
-  return Object.values(store.peerPresence || {}).map((rec) => {
-    const activeBySocket = isPeerOnline(rec.sanadId);
-    const freshPing = now - (rec.lastSeen || 0) < PRESENCE_TTL_MS;
-    const effectiveMode = (rec.mode === "stealth" || rec.mode === "invisible")
-      ? rec.mode
-      : ((activeBySocket || freshPing) && rec.mode === "online" ? "online" : "offline");
-    const act = getPeerActivitySnapshot(rec.sanadId);
-    return {
-      ...rec,
-      mode: effectiveMode,
-      online: effectiveMode === "online",
-      activity: effectiveMode === "online" ? act.activity : "idle",
-      activityTo: effectiveMode === "online" ? act.activityTo : ""
-    };
-  });
 }
 
 function isPeerOnline(peerId) {
@@ -1619,6 +1557,25 @@ function getClientPresence(sanadId) {
     return "invisible";
   }
   return (Date.now() - (lastActivityMap.get(norm) || 0)) < 60_000 ? "online" : "invisible";
+}
+
+function getPresenceSnapshotList() {
+  const now = Date.now();
+  return Object.values(store.peerPresence || {}).map((rec) => {
+    const activeBySocket = isPeerOnline(rec.sanadId);
+    const freshPing = now - (rec.lastSeen || 0) < PRESENCE_TTL_MS;
+    const effectiveMode = (rec.mode === "stealth" || rec.mode === "invisible")
+      ? rec.mode
+      : ((activeBySocket || freshPing) && rec.mode === "online" ? "online" : "offline");
+    const act = getPeerActivitySnapshot(rec.sanadId);
+    return {
+      ...rec,
+      mode: effectiveMode,
+      online: effectiveMode === "online",
+      activity: effectiveMode === "online" ? act.activity : "idle",
+      activityTo: effectiveMode === "online" ? act.activityTo : ""
+    };
+  });
 }
 
 function broadcast(payload, targetIds = null, { skipInvisible = false } = {}) {
@@ -1676,8 +1633,7 @@ function deliverNotificationToPeer(targetId, notif, { skipPushIfOnline = false }
   if (skipPushIfOnline && delivered && notif.kind !== "call") return delivered;
   if (notif.kind === "call" && notif.callId) {
     const dedupKey = `${norm}:${notif.callId}`;
-    const lastTs = recentCallPushDedup.get(dedupKey) || 0;
-    if (Date.now() - lastTs < 8000) return delivered;
+    if (Date.now() - (recentCallPushDedup.get(dedupKey) || 0) < 8000) return delivered;
     recentCallPushDedup.set(dedupKey, Date.now());
   }
   sendWebPushToPeer(norm, notif).catch(() => {});
@@ -1714,7 +1670,7 @@ function applyCallLifecycle(sig) {
     clearCallSession(callId);
     const ringTimer = setTimeout(() => {
       const cur = activeCalls.get(callId);
-      if (!cur || (cur.state !== "ringing" && cur.state !== "ringing_confirmed" && cur.state !== "queued")) return;
+      if (!cur || !["ringing", "ringing_confirmed", "queued"].includes(cur.state)) return;
       activeCalls.delete(callId);
       pendingCallSignals.delete(sig.to);
       if (!cur.logged) {
@@ -1799,7 +1755,8 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
         name: String(att?.name || att?.fileName || `attachment_${idx + 1}`),
         url: String(att?.url || ""),
         mimeType: String(att?.mimeType || ""),
-        size: Number(att?.size || 0)
+        size: Number(att?.size || 0),
+        fullQuality: true
       })).filter((att) => att.url)
     : [];
 
@@ -1810,11 +1767,8 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   const resolvedMediaSize = Number(body.mediaSize || firstAtt?.size || 0);
 
   const hasContent = Boolean(
-    String(body.text || "").trim() ||
-    resolvedAudioUrl ||
-    resolvedMediaUrl ||
-    normalizedAttachments.length > 0 ||
-    (body.enc && typeof body.enc === "object")
+    String(body.text || "").trim() || resolvedAudioUrl || resolvedMediaUrl ||
+    normalizedAttachments.length > 0 || (body.enc && typeof body.enc === "object")
   );
   if (!hasContent) return { ok: false, error: "empty_message" };
 
@@ -1849,9 +1803,8 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
     reactions: body.reactions && typeof body.reactions === "object" ? body.reactions : {},
     replyTo: body.replyTo ? { id: String(body.replyTo.id || ""), text: String(body.replyTo.text || "").slice(0, 300), from: normalizePeerId(body.replyTo.from || "") } : null,
     audioUrl: resolvedAudioUrl, audioDur: String(body.audioDur || ""),
-    mediaName: resolvedMediaName,
-    mediaUrl: resolvedMediaUrl, mediaType: resolvedMediaType, mediaSize: resolvedMediaSize,
-    attachments: normalizedAttachments,
+    mediaName: resolvedMediaName, mediaUrl: resolvedMediaUrl, mediaType: resolvedMediaType, mediaSize: resolvedMediaSize,
+    fullQuality: true, attachments: normalizedAttachments,
     folderEntries: Array.isArray(body.folderEntries) ? body.folderEntries.slice(0, 200) : [],
     viewOnce: Boolean(body.viewOnce || body.oneTime), openedOnce: Boolean(body.openedOnce), silent: Boolean(body.silent),
     status: "✓", deliveryStatus: "sent", ttlSec, expiresAt: ttlSec > 0 ? Number(body.expiresAt || ts + ttlSec * 1000) : 0,
@@ -1877,8 +1830,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
       for (const r of recipients) {
         deliverNotificationToPeer(r, buildAppNotification({
           kind: "message", from, to: r, threadId: to,
-          title: `${resolveDisplayName(from, r)} (${to})`,
-          body: notifBody, msgId: msg.id
+          title: `${resolveDisplayName(from, r)} (${to})`, body: notifBody, msgId: msg.id
         }), { skipPushIfOnline: true });
       }
     }
@@ -1887,14 +1839,12 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
     if (!delivered) queueOfflineMessage(to, msg);
     if (!msg.silent) {
       deliverNotificationToPeer(to, buildAppNotification({
-        kind: "message", from, to, threadId: from,
-        body: notifBody, msgId: msg.id
+        kind: "message", from, to, threadId: from, body: notifBody, msgId: msg.id
       }), { skipPushIfOnline: true });
     }
   }
   if (delivered) {
-    msg.status = "✓✓";
-    msg.deliveryStatus = "delivered";
+    msg.status = "✓✓"; msg.deliveryStatus = "delivered";
     broadcast({ type: "message_ack", id: msg.id, to, scope, delivered: true, status: "✓✓", deliveryStatus: "delivered" }, [from]);
   }
   persistStore();
@@ -1971,20 +1921,11 @@ app.get("/api/rtc/config", (req, res) => {
   const net = detectNetworkProfile(req);
   const rtc = buildIceServersConfig(net.profile);
   res.json({
-    ok: true,
-    directConnection: true,
-    iceServers: rtc.iceServers,
-    turnConfigured: rtc.turnConfigured,
-    turnUrlsPresent: rtc.turnUrlsPresent,
-    videoRelayRecommended: rtc.videoRelayRecommended,
-    iceTransportPolicy: rtc.iceTransportPolicy,
-    androidSafeVideo: rtc.androidSafeVideo,
-    network: net,
-    supportsVideo: true,
-    supportsAudio: true,
-    supportsGroupCalls: true,
-    ringTimeoutMs: CALL_RING_TIMEOUT_MS,
-    layout: LAYOUT_SAFE_CONFIG
+    ok: true, directConnection: true, iceServers: rtc.iceServers, turnConfigured: rtc.turnConfigured,
+    turnUrlsPresent: rtc.turnUrlsPresent, videoRelayRecommended: rtc.videoRelayRecommended,
+    iceTransportPolicy: rtc.iceTransportPolicy, androidSafeVideo: rtc.androidSafeVideo,
+    network: net, supportsVideo: true, supportsAudio: true, supportsGroupCalls: true,
+    ringTimeoutMs: CALL_RING_TIMEOUT_MS, layout: LAYOUT_SAFE_CONFIG
   });
 });
 
@@ -1998,7 +1939,6 @@ app.get("/api/calls/active", (_req, res) => {
   }));
   res.json({ ok: true, count: calls.length, calls });
 });
-
 app.get("/api/calls/signals", (req, res) => {
   const sanadId = normalizePeerId(req.query?.sanadId || "");
   if (!sanadId) return res.json({ ok: true, signals: [] });
@@ -2023,9 +1963,8 @@ app.post("/api/calls/signal", requireVerifiedClient({ minLevel: "otp" }), rateLi
   if (isGroupOrRoomId(rawTo)) {
     const members = getGroupOrRoomMembers(rawTo).filter((m) => m !== from);
     const normSig = {
-      ...sig, id: sig.id || ("sig_" + crypto.randomUUID()),
-      callId: String(sig.callId || `gcall_${rawTo}`), kind: callKind, callKind, direct: true,
-      iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo,
+      ...sig, id: sig.id || ("sig_" + crypto.randomUUID()), callId: String(sig.callId || `gcall_${rawTo}`),
+      kind: callKind, callKind, direct: true, iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo,
       from, to: rawTo, fromName: resolveDisplayName(from, rawTo), ts: Date.now()
     };
     applyCallLifecycle(normSig);
@@ -2045,9 +1984,8 @@ app.post("/api/calls/signal", requireVerifiedClient({ minLevel: "otp" }), rateLi
   const to = normalizePeerId(rawTo);
   if (!to) return res.status(400).json({ ok: false, error: "invalid_parties" });
   const normSig = {
-    ...sig, id: sig.id || ("sig_" + crypto.randomUUID()),
-    callId: String(sig.callId || `call_${from}_${to}`), kind: callKind, callKind, direct: true,
-    iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo,
+    ...sig, id: sig.id || ("sig_" + crypto.randomUUID()), callId: String(sig.callId || `call_${from}_${to}`),
+    kind: callKind, callKind, direct: true, iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo,
     from, to, fromName: resolveDisplayName(from, to), toName: resolveDisplayName(to, from), ts: Date.now()
   };
   applyCallLifecycle(normSig);
@@ -2073,12 +2011,8 @@ app.get("/api/presence/status", (req, res) => {
     const key = normalizeTargetKey(targetId);
     const rec = store.peerPresence[key] || null;
     return res.json({
-      ok: true,
-      sanadId: targetId,
-      presence,
-      online,
-      activity: online ? act.activity : "idle",
-      activityTo: online ? act.activityTo : "",
+      ok: true, sanadId: targetId, presence, online,
+      activity: online ? act.activity : "idle", activityTo: online ? act.activityTo : "",
       lastSeen: rec?.lastSeen || lastActivityMap.get(targetId) || null
     });
   }
@@ -2093,11 +2027,14 @@ app.post("/api/presence/update", rateLimit({ windowMs: 60_000, max: 120, keyPref
   if (req.body?.activity !== undefined) {
     const actState = normalizeActivityState(req.body.activity);
     if (actState === "idle") peerActivityState.delete(norm);
-    else peerActivityState.set(norm, { state: actState, to: String(req.body?.activityTo || "").trim(), updatedAt: Date.now() });
+    else peerActivityState.set(norm, { state: actState, to: normalizePeerId(req.body?.activityTo || ""), updatedAt: Date.now() });
   }
   const rec = setPeerPresenceRecord({ sanadId, mode: req.body?.mode || "online", platform: req.body?.platform || "mobile", ts: Date.now() });
   persistStore();
-  if (rec?.mode === "online") broadcast({ type: "presence_ping", ...rec }, null, { skipInvisible: true });
+  if (rec?.mode === "online") {
+    broadcast({ type: "presence_update", ...rec, online: true }, null, { skipInvisible: true });
+    broadcast({ type: "presence_ping", ...rec, online: true }, null, { skipInvisible: true });
+  }
   res.json({ ok: true, presence: rec });
 });
 
@@ -2157,20 +2094,8 @@ app.get("/api/sync/force", (req, res) => {
     ? store.messages.filter((m) => (!since || Number(m.ts || 0) > since) && (isGroupOrRoomId(m.to) ? (memberGroupIds.has(m.to) || m.from === sanadId) : (m.from === sanadId || m.to === sanadId))).slice(-300)
     : [];
   const notifications = sanadId ? (store.offlineNotifications[sanadId] || []) : [];
-  if (sanadId && notifications.length) {
-    delete store.offlineNotifications[sanadId];
-    persistStore();
-  }
-  res.json({
-    ok: true,
-    version: APP_BUILD_VERSION,
-    ts: Date.now(),
-    iconUrl: "/icon-192.png?v=" + Date.now(),
-    messages,
-    notifications,
-    presence: getPresenceSnapshotList(),
-    radio: readRadioCatalog()
-  });
+  if (sanadId && notifications.length) { delete store.offlineNotifications[sanadId]; persistStore(); }
+  res.json({ ok: true, version: APP_BUILD_VERSION, ts: Date.now(), iconUrl: "/icon-192.png?v=" + Date.now(), messages, notifications, presence: getPresenceSnapshotList(), radio: readRadioCatalog() });
 });
 
 /* Admin Endpoints */
@@ -2227,8 +2152,7 @@ function buildHealthPayload() {
     contacts: Object.keys(store.contacts).length, messages: store.messages.length, cards: Object.keys(store.cards).length,
     calls: store.calls.length, tabs: TABS_CONFIG, settingsIndex: SETTINGS_INDEX, layout: LAYOUT_SAFE_CONFIG,
     icon: { active: Boolean(iconInfo || iconAssetsMod), url: "/icon-192.png" },
-    shellAvailable: Boolean(resolveShellFile()),
-    rtc, iceServers: rtc.iceServers, presence: getPresenceSnapshotList(), radio: readRadioCatalog()
+    shellAvailable: Boolean(resolveShellFile()), rtc, iceServers: rtc.iceServers, presence: getPresenceSnapshotList(), radio: readRadioCatalog()
   };
 }
 app.get("/health", (_req, res) => res.json(buildHealthPayload()));
@@ -2256,21 +2180,18 @@ async function handleUploadRequest(req, res, forcedKind = "") {
     if (forcedKind === "audio") {
       if (req.file) {
         const fileName = req.file.filename;
-        const size = req.file.size;
         const mimeType = req.file.mimetype || mimeFromAudioExt(req.file.path);
         const url = `/api/uploads/audio/${encodeURIComponent(fileName)}`;
-        return res.status(201).json({ ok: true, msgId: String(req.body?.msgId || ""), kind: "audio", name: req.file.originalname || fileName, fileName, storedName: fileName, url, mimeType, size });
+        return res.status(201).json({ ok: true, msgId: String(req.body?.msgId || ""), kind: "audio", name: req.file.originalname || fileName, fileName, storedName: fileName, url, mimeType, size: req.file.size, fullQuality: true });
       }
       if (req.body && req.body.dataUrl) {
         const saved = saveBase64Audio(req.body.dataUrl, req.body.name);
         if (!saved) return res.status(400).json({ ok: false, error: "invalid_audio_data" });
         const mimeType = req.body.mimeType || saved.mime;
         const url = `/api/uploads/audio/${encodeURIComponent(saved.fileName)}`;
-        return res.status(201).json({ ok: true, msgId: String(req.body?.msgId || ""), kind: "audio", name: req.body.name || saved.fileName, fileName: saved.fileName, storedName: saved.fileName, url, mimeType, size: saved.size });
+        return res.status(201).json({ ok: true, msgId: String(req.body?.msgId || ""), kind: "audio", name: req.body.name || saved.fileName, fileName: saved.fileName, storedName: saved.fileName, url, mimeType, size: saved.size, fullQuality: true });
       }
-      if (!ct.includes("multipart/form-data")) {
-        return res.status(400).json({ ok: false, error: "missing_audio_file" });
-      }
+      if (!ct.includes("multipart/form-data")) return res.status(400).json({ ok: false, error: "missing_audio_file" });
     }
 
     if (ct.includes("multipart/form-data")) {
@@ -2282,16 +2203,10 @@ async function handleUploadRequest(req, res, forcedKind = "") {
       const savedItems = files.map((f) => persistAttachmentBuffer({
         originalName: f.fileName || "attachment.bin",
         kind: forcedKind || (f.mimeType?.startsWith("image/") ? "image" : kind),
-        explicitMime: f.mimeType || "",
-        buffer: f.buffer,
-        msgId
+        explicitMime: f.mimeType || "", buffer: f.buffer, msgId
       }));
       const first = savedItems[0];
-      return res.status(savedItems.length === 1 && kind === "audio" ? 201 : 200).json({
-        ...first,
-        count: savedItems.length,
-        attachments: savedItems
-      });
+      return res.status(savedItems.length === 1 && kind === "audio" ? 201 : 200).json({ ...first, count: savedItems.length, max: MAX_BATCH_ATTACHMENTS, attachments: savedItems });
     }
 
     const body = req.body || {};
@@ -2309,14 +2224,11 @@ async function handleUploadRequest(req, res, forcedKind = "") {
         return persistAttachmentBuffer({
           originalName: String(item?.name || "attachment.bin"),
           kind: forcedKind || String(item?.kind || kind).toLowerCase(),
-          explicitMime,
-          buffer,
-          folderEntries,
-          msgId
+          explicitMime, buffer, folderEntries, msgId
         });
       });
       const first = savedItems[0];
-      return res.json({ ...first, count: savedItems.length, attachments: savedItems });
+      return res.json({ ...first, count: savedItems.length, max: MAX_BATCH_ATTACHMENTS, attachments: savedItems });
     }
 
     const originalName = String(body.name || "attachment.bin");
@@ -2326,7 +2238,7 @@ async function handleUploadRequest(req, res, forcedKind = "") {
     const explicitMime = match ? match[1] : String(body.mimeType || "");
     const buffer = Buffer.from(match ? match[2] : rawData, "base64");
     const saved = persistAttachmentBuffer({ originalName, kind, explicitMime, buffer, folderEntries, msgId });
-    return res.status(kind === "audio" ? 201 : 200).json({ ...saved, count: 1, attachments: [saved] });
+    return res.status(kind === "audio" ? 201 : 200).json({ ...saved, count: 1, max: MAX_BATCH_ATTACHMENTS, attachments: [saved] });
   } catch (err) {
     res.status(err?.message === "file_too_large" ? 413 : 400).json({ ok: false, error: err?.message || "upload_failed" });
   }
@@ -2336,7 +2248,7 @@ app.post("/api/uploads", requireVerifiedClient({ minLevel: "otp" }), rateLimit({
 app.post("/api/uploads/batch", requireVerifiedClient({ minLevel: "otp" }), rateLimit({ windowMs: 60_000, max: 35, keyPrefix: "upload_batch" }), (req, res) => handleUploadRequest(req, res, ""));
 app.post("/api/upload/audio", requireVerifiedClient({ minLevel: "otp" }), rateLimit({ windowMs: 60_000, max: 45, keyPrefix: "upload_audio" }), runMulterAudioIfMultipart, (req, res) => handleUploadRequest(req, res, "audio"));
 
-/* Auth & Card Verification (Unified OTP + Verify OTP + Verify Card) */
+/* Auth & Card Verification */
 async function handleOtp(req, res) {
   const channel = String(req.body?.channel || "email").toLowerCase();
   const email = String(req.body?.email || "").trim();
@@ -2346,35 +2258,21 @@ async function handleOtp(req, res) {
   const code = String(crypto.randomInt(100000, 1000000));
   const protocolCode = buildSanadProtocolCode(req.body?.tier || "TIER_1", req.body?.countryCode || "YE");
   const rec = {
-    code,
-    channel,
-    target,
-    email,
-    phone,
-    tier: req.body?.tier || "TIER_1",
+    code, channel, target, email, phone, tier: req.body?.tier || "TIER_1",
     countryCode: String(req.body?.countryCode || "YE").toUpperCase(),
-    protocolCode,
-    subscriberName: String(req.body?.subscriberName || req.body?.fullName || "سَنَد").trim(),
+    protocolCode, subscriberName: String(req.body?.subscriberName || req.body?.fullName || "سَنَد").trim(),
     expiresAt: Date.now() + 900_000
   };
-  for (const k of [target.toLowerCase(), email.toLowerCase(), phone].filter(Boolean)) {
-    store.otps[k] = rec;
-  }
+  for (const k of [target.toLowerCase(), email.toLowerCase(), phone].filter(Boolean)) store.otps[k] = rec;
   persistStore();
   const mailResult = (channel === "email" || email.includes("@"))
     ? await trySendEmailBestEffort({ to: email || target, subject: "رمز التحقق — منظومة سَنَد", text: `رمز التحقق الخاص بك: ${code}` })
     : { sent: false };
   const exposeDevOtp = NODE_ENV !== "production";
   res.json({
-    ok: true,
-    channel,
-    otpDigits: OTP_LENGTH,
-    protocolCode,
-    devOtp: exposeDevOtp ? code : undefined,
-    autoFillCode: exposeDevOtp ? code : undefined,
-    mailDelivered: mailResult.sent,
-    gatewayDelivered: mailResult.sent,
-    expiresInSec: 900
+    ok: true, channel, otpDigits: OTP_LENGTH, protocolCode,
+    devOtp: exposeDevOtp ? code : undefined, autoFillCode: exposeDevOtp ? code : undefined,
+    mailDelivered: mailResult.sent, gatewayDelivered: mailResult.sent, expiresInSec: 900
   });
 }
 app.post("/api/otp", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "otp" }), handleOtp);
@@ -2382,29 +2280,19 @@ app.post("/api/auth/otp", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "otp
 app.post("/api/auth/request-otp", rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "otp_req" }), handleOtp);
 
 app.post("/api/auth/verify-otp", rateLimit({ windowMs: 60_000, max: 20, keyPrefix: "verify_otp" }), (req, res) => {
-  const keys = [req.body?.target, req.body?.email, cleanDigits(req.body?.phone || "")]
-    .map((x) => String(x || "").trim().toLowerCase())
-    .filter(Boolean);
+  const keys = [req.body?.target, req.body?.email, cleanDigits(req.body?.phone || "")].map((x) => String(x || "").trim().toLowerCase()).filter(Boolean);
   const key = keys[0] || "";
   const code = cleanDigits(req.body?.code || req.body?.otp || "");
   const rec = keys.map((k) => store.otps[k]).find(Boolean);
   if (!rec || Date.now() > Number(rec.expiresAt || 0)) return res.status(400).json({ ok: false, error: "otp_expired" });
   if (!/^\d{6}$/.test(code) || code !== rec.code) return res.status(400).json({ ok: false, error: "invalid_otp" });
-  for (const k of new Set([...keys, String(rec.target || "").toLowerCase(), String(rec.email || "").toLowerCase(), rec.phone].filter(Boolean))) {
-    delete store.otps[k];
-  }
+  for (const k of new Set([...keys, String(rec.target || "").toLowerCase(), String(rec.email || "").toLowerCase(), rec.phone].filter(Boolean))) delete store.otps[k];
   const issued = generateUniqueNumber(req.body?.planId || "vip10");
   const verification = { verified: true, level: "otp", method: rec.channel || "otp", verifiedAt: new Date().toISOString(), needsReverification: false };
   const contact = syncContactEverywhere({
-    code: issued.code,
-    name: req.body?.fullName || req.body?.subscriberName || rec.subscriberName || issued.code,
-    email: rec.email || "",
-    phone: rec.phone || "",
-    tier: rec.tier || "TIER_1",
-    countryCode: rec.countryCode || "YE",
-    plan: issued.plan.title,
-    planPrice: issued.plan.price,
-    verification
+    code: issued.code, name: req.body?.fullName || req.body?.subscriberName || rec.subscriberName || issued.code,
+    email: rec.email || "", phone: rec.phone || "", tier: rec.tier || "TIER_1", countryCode: rec.countryCode || "YE",
+    plan: issued.plan.title, planPrice: issued.plan.price, verification
   }, { attachToGroupId: "grp-8801", attachToRoomCode: "ROOM-8801" });
   if (key) registerIdentityForAccount({ accountKey: key, sanadCode: issued.code, setActive: true });
   const sessionToken = issueSessionToken(issued.code, "otp");
@@ -2416,16 +2304,13 @@ app.post("/api/auth/verify-card", rateLimit({ windowMs: 60_000, max: 20, keyPref
   const enteredCode = cleanDigits(req.body?.code || "");
   const keys = [req.body?.target, req.body?.email, cleanDigits(req.body?.phone || "")].map((x) => String(x || "").trim().toLowerCase()).filter(Boolean);
   const pending = keys.map((k) => store.otps[k]).find(Boolean);
-  if (!/^\d{6}$/.test(enteredCode) || !pending || pending.code !== enteredCode) {
-    return res.status(401).json({ ok: false, error: "invalid_otp" });
-  }
+  if (!/^\d{6}$/.test(enteredCode) || !pending || pending.code !== enteredCode) return res.status(401).json({ ok: false, error: "invalid_otp" });
   for (const k of keys) delete store.otps[k];
   const protocolCode = pending.protocolCode || buildSanadProtocolCode(pending.tier, pending.countryCode);
   const verification = { verified: true, level: "card", method: "card", verifiedAt: new Date().toISOString(), needsReverification: false };
   const contact = syncContactEverywhere({
     code: protocolCode, name: req.body?.subscriberName || pending.subscriberName,
-    phone: pending.phone, email: pending.email, tier: pending.tier, countryCode: pending.countryCode,
-    verification
+    phone: pending.phone, email: pending.email, tier: pending.tier, countryCode: pending.countryCode, verification
   });
   const sessionToken = issueSessionToken(protocolCode, "card");
   persistStore();
@@ -2465,12 +2350,8 @@ app.get("/api/contacts/directory", (req, res) => {
     const presence = getClientPresence(c.code);
     const act = getPeerActivitySnapshot(c.code);
     return {
-      ...c,
-      name: ownerBook[c.code]?.name || c.name,
-      online: presence === "online",
-      presence,
-      activity: presence === "online" ? act.activity : "idle",
-      activityTo: presence === "online" ? act.activityTo : "",
+      ...c, name: ownerBook[c.code]?.name || c.name, online: presence === "online", presence,
+      activity: presence === "online" ? act.activity : "idle", activityTo: presence === "online" ? act.activityTo : "",
       vcardUrl: `/api/contacts/${encodeURIComponent(c.code)}/vcard`
     };
   });
@@ -2526,12 +2407,9 @@ app.post("/api/messages/ack", requireVerifiedClient({ minLevel: "otp" }), (req, 
   const actorId = req.verifiedActor?.id || normalizePeerId(req.body?.actorId || req.body?.from || "");
   const msg = messagesById.get(id);
   if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
-  msg.status = status;
-  msg.deliveryStatus = mode;
+  msg.status = status; msg.deliveryStatus = mode;
   persistStore();
-  if (actorId) {
-    broadcast({ type: mode === "read" ? "read_receipt" : "message_ack", id, from: actorId, status, deliveryStatus: mode }, [msg.from]);
-  }
+  if (actorId) broadcast({ type: mode === "read" ? "read_receipt" : "message_ack", id, from: actorId, status, deliveryStatus: mode }, [msg.from]);
   res.json({ ok: true, id, status, deliveryStatus: mode });
 });
 app.post("/api/messages/edit", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
@@ -2618,9 +2496,7 @@ function pipeUpstreamWithRedirects(rawUrl, res, cleanupRef, fallbackPump, redire
     const upMime = String(upRes.headers["content-type"] || "").toLowerCase();
     if (upRes.statusCode && upRes.statusCode >= 400) { upRes.destroy(); return fallbackPump ? fallbackPump() : res.status(503).end(); }
     if (upMime.includes("text/html")) { upRes.destroy(); return fallbackPump ? fallbackPump() : res.status(503).end(); }
-    if (!res.headersSent && upMime) {
-      res.setHeader("Content-Type", String(upRes.headers["content-type"]));
-    }
+    if (!res.headersSent && upMime) res.setHeader("Content-Type", String(upRes.headers["content-type"]));
     upRes.pipe(res);
     upRes.on("error", () => { try { upRes.destroy(); } catch (_) {} if (fallbackPump) fallbackPump(); else if (!res.writableEnded) res.end(); });
   });
@@ -2647,8 +2523,7 @@ function handleRadioStream(stationKey, req, res) {
 
   const tracks = getLocalRadioTrackPaths();
   const cleanupRef = { active: null };
-  let closed = false;
-  let cursor = Number(store.radioState?.sanadCursor || 0);
+  let closed = false, cursor = Number(store.radioState?.sanadCursor || 0);
   if (!Number.isFinite(cursor) || cursor < 0) cursor = 0;
 
   const cleanup = () => { closed = true; try { cleanupRef.active?.destroy?.(); } catch (_) {} };
@@ -2660,7 +2535,6 @@ function handleRadioStream(stationKey, req, res) {
     const filePath = tracks[cursor % tracks.length];
     cursor = (cursor + 1) % tracks.length;
     store.radioState.sanadCursor = cursor;
-
     const rs = fs.createReadStream(filePath, { highWaterMark: Math.max(16 * 1024, net.chunkSizeKb * 1024) });
     cleanupRef.active = rs;
     rs.on("data", (chunk) => {
@@ -2686,9 +2560,7 @@ function handleRadioStream(stationKey, req, res) {
 app.get("/api/radio/state", (_req, res) => res.json({ ok: true, radio: readRadioCatalog() }));
 app.post("/api/radio/state", requireAdminToken, (req, res) => {
   if (typeof req.body?.live === "boolean") store.radioState.live = req.body.live;
-  if (req.body?.activeStation === "quran" || req.body?.activeStation === "sanad") {
-    store.radioState.activeStation = req.body.activeStation;
-  }
+  if (req.body?.activeStation === "quran" || req.body?.activeStation === "sanad") store.radioState.activeStation = req.body.activeStation;
   if (req.body?.activeIndex !== undefined) {
     const idxNum = Number(cleanDigits(req.body.activeIndex));
     if (Number.isFinite(idxNum) && idxNum >= 0) store.radioState.activeIndex = Math.floor(idxNum);
@@ -2710,12 +2582,9 @@ app.get("/api/radio/diagnostics", (_req, res) => {
   const quranUpstream = String(process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || RADIO_LIVE_META.quran.defaultUpstream || "").trim();
   const sanadUpstream = String(process.env.RADIO_SANAD_URL || "").trim();
   res.json({
-    ok: true,
-    activeStation: catalog.activeStation,
-    localFallbackCount: catalog.localFallbackCount,
+    ok: true, activeStation: catalog.activeStation, localFallbackCount: catalog.localFallbackCount,
     quranUpstreamConfigured: Boolean(quranUpstream && isValidHttpUrl(quranUpstream)),
-    sanadUpstreamConfigured: Boolean(sanadUpstream && isValidHttpUrl(sanadUpstream)),
-    tracksDir: RADIO_TRACKS_DIR
+    sanadUpstreamConfigured: Boolean(sanadUpstream && isValidHttpUrl(sanadUpstream)), tracksDir: RADIO_TRACKS_DIR
   });
 });
 
@@ -2725,32 +2594,13 @@ app.get("/api/client/bootstrap", (req, res) => {
   if (sanadId) markPeerActivity(sanadId);
   const net = detectNetworkProfile(req);
   const rtc = buildIceServersConfig(net.profile);
-  const radio = readRadioCatalog();
-  const presence = getPresenceSnapshotList();
-  res.json({
-    ok: true,
-    version: APP_BUILD_VERSION,
-    supportLine: SUPPORT_LINE,
-    sanadId: sanadId || null,
-    online: sanadId ? isPeerOnline(sanadId) : false,
-    network: net,
-    rtc,
-    radio,
-    presence,
-    layout: LAYOUT_SAFE_CONFIG
-  });
+  res.json({ ok: true, version: APP_BUILD_VERSION, supportLine: SUPPORT_LINE, sanadId: sanadId || null, online: sanadId ? isPeerOnline(sanadId) : false, network: net, rtc, radio: readRadioCatalog(), presence: getPresenceSnapshotList(), layout: LAYOUT_SAFE_CONFIG });
 });
 
 app.get("/api/radio/health", (_req, res) => {
   const catalog = readRadioCatalog();
   const upstream = String(process.env.RADIO_QURAN_URL || process.env.RADIO_SANAD_URL || RADIO_LIVE_META.quran.defaultUpstream || "").trim();
-  res.json({
-    ok: true,
-    live: catalog.live,
-    localFallbackCount: catalog.localFallbackCount,
-    upstreamConfigured: Boolean(upstream && isValidHttpUrl(upstream)),
-    stations: catalog.stations
-  });
+  res.json({ ok: true, live: catalog.live, localFallbackCount: catalog.localFallbackCount, upstreamConfigured: Boolean(upstream && isValidHttpUrl(upstream)), stations: catalog.stations });
 });
 
 /* Admin Console Page */
@@ -2764,10 +2614,7 @@ app.get("*", (req, res, next) => {
   if (req.path.startsWith("/api/") || req.path.startsWith("/uploads/") || req.path === "/health") return next();
   if (path.extname(req.path)) return res.status(404).end();
   const indexHtml = path.join(PUBLIC_DIR, "index.html");
-  if (fs.existsSync(indexHtml)) {
-    res.setHeader("Cache-Control", "no-store, must-revalidate");
-    return res.sendFile(indexHtml);
-  }
+  if (fs.existsSync(indexHtml)) { res.setHeader("Cache-Control", "no-store, must-revalidate"); return res.sendFile(indexHtml); }
   if (serveShell(res)) return;
   return next();
 });
@@ -2816,13 +2663,7 @@ wss.on("connection", (ws, req) => {
         const contact = store.contacts[requestedId];
         const ver = normalizeVerification(contact?.verification);
         if (!tokenData || normalizePeerId(tokenData.sub) !== requestedId || !ver.verified || contact?.status === "suspended") {
-          try {
-            ws.send(JSON.stringify({
-              type: "auth_required",
-              error: contact?.status === "suspended" ? "account_suspended" : "mandatory_verification_required",
-              needsReverification: true
-            }));
-          } catch (_) {}
+          try { ws.send(JSON.stringify({ type: "auth_required", error: contact?.status === "suspended" ? "account_suspended" : "mandatory_verification_required", needsReverification: true })); } catch (_) {}
           return;
         }
       }
@@ -2837,9 +2678,7 @@ wss.on("connection", (ws, req) => {
         onlineClients.get(boundId).add(clientEntry);
         for (const msg of (store.offlineInbox[boundId] || [])) {
           try { ws.send(JSON.stringify({ type: "new_message", message: msg })); } catch (_) {}
-          if (msg.from && msg.id) {
-            broadcast({ type: "message_ack", id: msg.id, to: boundId, delivered: true, status: "✓✓", deliveryStatus: "delivered" }, [msg.from]);
-          }
+          if (msg.from && msg.id) broadcast({ type: "message_ack", id: msg.id, to: boundId, delivered: true, status: "✓✓", deliveryStatus: "delivered" }, [msg.from]);
         }
         delete store.offlineInbox[boundId];
         for (const notif of (store.offlineNotifications[boundId] || [])) { try { ws.send(JSON.stringify({ type: "app_notification", notification: notif })); } catch (_) {} }
@@ -2850,22 +2689,10 @@ wss.on("connection", (ws, req) => {
         }
         pendingCallSignals.delete(boundId);
         persistStore();
-        if (presence === "online") {
-          broadcast({ type: "presence_update", sanadId: boundId, presence: "online", online: true, activity: "idle" }, null, { skipInvisible: true });
-        }
+        if (presence === "online") broadcast({ type: "presence_update", sanadId: boundId, presence: "online", online: true, activity: "idle" }, null, { skipInvisible: true });
       }
       const rtc = buildIceServersConfig(profile);
-      ws.send(JSON.stringify({
-        type: "registered",
-        sanadId: boundId,
-        presence,
-        online: presence === "online",
-        networkProfile: profile,
-        rtc,
-        iceServers: rtc.iceServers,
-        layout: LAYOUT_SAFE_CONFIG,
-        presenceSnapshot: getPresenceSnapshotList()
-      }));
+      ws.send(JSON.stringify({ type: "registered", sanadId: boundId, presence, online: presence === "online", networkProfile: profile, rtc, iceServers: rtc.iceServers, layout: LAYOUT_SAFE_CONFIG, presenceSnapshot: getPresenceSnapshotList() }));
       return;
     }
 
@@ -2885,16 +2712,13 @@ wss.on("connection", (ws, req) => {
           else peerActivityState.set(targetId, { state: actState, to: normalizePeerId(data.activityTo || ""), updatedAt: Date.now() });
         }
         const rec = setPeerPresenceRecord({ sanadId: targetId, mode: presence, platform: data.platform || "mobile", ts: Date.now() });
-        if (presence === "online") {
-          broadcast({ type: "presence_update", sanadId: targetId, presence, online: true, ...rec }, null, { skipInvisible: true });
-        }
+        if (presence === "online") broadcast({ type: "presence_update", sanadId: targetId, presence, online: true, ...rec }, null, { skipInvisible: true });
       }
       return;
     }
 
     if (data.type === "webrtc_offer" || data.type === "webrtc_answer" || data.type === "ice_candidate") {
-      const from = getVerifiedWsSender(boundId, data.from);
-      const rawTo = String(data.to || "").trim();
+      const from = getVerifiedWsSender(boundId, data.from), rawTo = String(data.to || "").trim();
       if (!from || !rawTo) return;
       const targets = isGroupOrRoomId(rawTo) ? getGroupOrRoomMembers(rawTo).filter((m) => m !== from) : [normalizePeerId(rawTo)].filter(Boolean);
       if (targets.length) broadcast({ ...data, from, to: rawTo }, targets);
@@ -2903,11 +2727,9 @@ wss.on("connection", (ws, req) => {
 
     if (data.type === "key_exchange") { const from = getVerifiedWsSender(boundId, data.from), to = normalizePeerId(data.to); if (from && to && data.pubKey) broadcast({ type: "key_exchange", from, to, pubKey: data.pubKey }, [to]); return; }
     if (data.type === "typing") {
-      const from = getVerifiedWsSender(boundId, data.from);
-      const rawTo = String(data.to || "").trim();
+      const from = getVerifiedWsSender(boundId, data.from), rawTo = String(data.to || "").trim();
       if (!from || !rawTo || from === rawTo || clientEntry?.presence !== "online") return;
-      const isGroup = isGroupOrRoomId(rawTo);
-      const to = isGroup ? rawTo : normalizePeerId(rawTo);
+      const isGroup = isGroupOrRoomId(rawTo), to = isGroup ? rawTo : normalizePeerId(rawTo);
       if (!to) return;
       const requestedState = normalizeActivityState(data.activity || data.state || (data.active === false ? "idle" : "typing"));
       const active = data.active === false ? false : (requestedState !== "idle");
@@ -2916,8 +2738,7 @@ wss.on("connection", (ws, req) => {
       if (active) peerActivityState.set(from, { state: activity, to, updatedAt: Date.now() });
       else peerActivityState.delete(from);
       const targets = isGroup ? getGroupOrRoomMembers(to).filter((m) => m !== from) : [to];
-      const payload = { type: "typing", from, to, active, activity, state: activity, ts: Date.now() };
-      if (targets.length) broadcast(payload, targets);
+      if (targets.length) broadcast({ type: "typing", from, to, active, activity, state: activity, ts: Date.now() }, targets);
       return;
     }
     if (data.type === "read_receipt") {
@@ -2928,22 +2749,16 @@ wss.on("connection", (ws, req) => {
       return;
     }
     if (data.type === "edit_message") {
-      const id = String(data.id || "").trim();
-      const msg = messagesById.get(id);
-      const actor = getVerifiedWsSender(boundId, data.from);
+      const id = String(data.id || "").trim(), msg = messagesById.get(id), actor = getVerifiedWsSender(boundId, data.from);
       if (msg && actor && normalizePeerId(msg.from) === actor) {
-        msg.text = String(data.text ?? msg.text).slice(0, 8000);
-        msg.edited = true;
-        msg.editedAt = Date.now();
+        msg.text = String(data.text ?? msg.text).slice(0, 8000); msg.edited = true; msg.editedAt = Date.now();
         persistStore();
         broadcast({ type: "edit_message", id, text: msg.text, to: msg.to, edited: true }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
       }
       return;
     }
     if (data.type === "reaction_update") {
-      const id = String(data.id || "").trim();
-      const msg = messagesById.get(id);
-      const actor = getVerifiedWsSender(boundId, data.from);
+      const id = String(data.id || "").trim(), msg = messagesById.get(id), actor = getVerifiedWsSender(boundId, data.from);
       if (msg && actor) {
         msg.reactions = data.reactions && typeof data.reactions === "object" ? data.reactions : {};
         persistStore();
@@ -2957,16 +2772,13 @@ wss.on("connection", (ws, req) => {
         const actor = getVerifiedWsSender(boundId, data.from);
         const allowed = new Set(isGroupOrRoomId(msg.to) ? [...getGroupOrRoomMembers(msg.to), SUPPORT_LINE] : [msg.from, msg.to, SUPPORT_LINE]);
         if (!actor || !allowed.has(actor)) return;
-        store.messages = store.messages.filter((m) => m.id !== id);
-        messagesById.delete(id);
-        persistStore();
+        store.messages = store.messages.filter((m) => m.id !== id); messagesById.delete(id); persistStore();
         broadcast({ type: "delete_message", id, to: msg.to }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
       }
       return;
     }
     if ((data.type === "new_message" || data.type === "chat") && (data.message || data.text)) {
-      const rawMsg = data.message || data;
-      const verifiedFrom = getVerifiedWsSender(boundId, rawMsg.from);
+      const rawMsg = data.message || data, verifiedFrom = getVerifiedWsSender(boundId, rawMsg.from);
       if (verifiedFrom) storeAndDeliverMessage({ ...rawMsg, from: verifiedFrom }, ws);
       return;
     }
@@ -2982,32 +2794,19 @@ wss.on("connection", (ws, req) => {
         applyCallLifecycle(sig);
         broadcast({ type: "call_signal", signal: sig }, members);
         if (sig.action === "offer" || sig.action === "start" || sig.action === "group_join") {
-          for (const m of members) {
-            deliverNotificationToPeer(m, buildAppNotification({
-              kind: "call", from, to: m, threadId: rawTo,
-              title: `${callKind === "video" ? "مكالمة فيديو جماعية" : "مكالمة صوتية جماعية"} (${rawTo})`,
-              body: `من ${resolveDisplayName(from, m)}`, callKind, callId: sig.callId, ring: true
-            }));
-          }
+          for (const m of members) deliverNotificationToPeer(m, buildAppNotification({ kind: "call", from, to: m, threadId: rawTo, title: `${callKind === "video" ? "مكالمة فيديو جماعية" : "مكالمة صوتية جماعية"} (${rawTo})`, body: `من ${resolveDisplayName(from, m)}`, callKind, callId: sig.callId, ring: true }));
         }
         return;
       }
       const to = normalizePeerId(rawTo);
       if (!to) return;
       const callId = String(data.signal.callId || `call_${from}_${to}`);
-      const sig = {
-        ...data.signal, callId, kind: callKind, callKind, direct: true, iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo,
-        from, to, fromName: resolveDisplayName(from, to), toName: resolveDisplayName(to, from)
-      };
+      const sig = { ...data.signal, callId, kind: callKind, callKind, direct: true, iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo, from, to, fromName: resolveDisplayName(from, to), toName: resolveDisplayName(to, from) };
       applyCallLifecycle(sig);
       if (sig.action === "offer" || sig.action === "start") {
         deliverNotificationToPeer(to, buildAppNotification({ kind: "call", from, to, threadId: from, callKind, callId, ring: true }));
         const delivered = broadcast({ type: "call_signal", signal: sig }, [to]) > 0;
-        if (!delivered) {
-          queueCallSignalForPeer(to, sig);
-          const sess = activeCalls.get(callId);
-          if (sess) sess.state = "queued";
-        }
+        if (!delivered) { queueCallSignalForPeer(to, sig); const sess = activeCalls.get(callId); if (sess) sess.state = "queued"; }
         return;
       }
       if (sig.action === "candidate" && sig.candidate) {
@@ -3016,9 +2815,7 @@ wss.on("connection", (ws, req) => {
         return;
       }
       const delivered = broadcast({ type: "call_signal", signal: sig }, [to]) > 0;
-      if (!delivered && (sig.action === "answer" || sig.action === "accept" || sig.action === "ringing_ack" || sig.action === "end" || sig.action === "reject" || sig.action === "keyframe_request")) {
-        queueCallSignalForPeer(to, sig);
-      }
+      if (!delivered && ["answer", "accept", "ringing_ack", "end", "reject", "keyframe_request"].includes(sig.action)) queueCallSignalForPeer(to, sig);
     }
   });
 
@@ -3026,8 +2823,7 @@ wss.on("connection", (ws, req) => {
     if (boundId && onlineClients.has(boundId) && clientEntry) {
       onlineClients.get(boundId).delete(clientEntry);
       if (!onlineClients.get(boundId).size) {
-        onlineClients.delete(boundId);
-        peerActivityState.delete(boundId);
+        onlineClients.delete(boundId); peerActivityState.delete(boundId);
         const rec = setPeerPresenceRecord({ sanadId: boundId, mode: "offline", ts: Date.now() });
         if (rec) broadcast({ type: "presence_update", sanadId: boundId, presence: "offline", online: false, activity: "idle" }, null, { skipInvisible: true });
       }

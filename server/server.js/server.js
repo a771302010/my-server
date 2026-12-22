@@ -42,7 +42,7 @@ const ADMIN_ACCESS_KEY = String(
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
 const STRICT_VERIFICATION = String(process.env.SANAD_STRICT_VERIFICATION || "true").toLowerCase() !== "false";
 const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
-const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.14.1-sanad");
+const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.14.2-sanad");
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -606,14 +606,26 @@ const reservedCodes = new Set();
 let issuanceLock = Promise.resolve();
 const startedAt = Date.now();
 
+function reserveCodeWithTtl(code, ttlMs = 120_000) {
+  reservedCodes.add(code);
+  const timer = setTimeout(() => reservedCodes.delete(code), ttlMs);
+  timer.unref?.();
+}
+
 function writeStoreAtomicAsync(done = null) {
   if (isPersisting) { pendingPersist = true; if (done) done(); return; }
   isPersisting = true;
   store.updatedAt = Date.now();
   const tmp = `${STORE_FILE}.${process.pid}.tmp`;
   fs.writeFile(tmp, JSON.stringify(store, null, 2), "utf8", (writeErr) => {
-    if (writeErr) { isPersisting = false; if (done) done(); return; }
-    fs.rename(tmp, STORE_FILE, () => {
+    if (writeErr) {
+      try { fs.unlinkSync(tmp); } catch (_) {}
+      isPersisting = false;
+      if (done) done();
+      return;
+    }
+    fs.rename(tmp, STORE_FILE, (renameErr) => {
+      if (renameErr) { try { fs.unlinkSync(tmp); } catch (_) {} }
       isPersisting = false;
       if (done) done();
       if (pendingPersist) { pendingPersist = false; setImmediate(() => writeStoreAtomicAsync()); }
@@ -916,7 +928,7 @@ const pendingCallSignals = new Map();
 const activeCalls = new Map();
 const pendingIceByCall = new Map();
 const recentCallPushDedup = new Map();
-const peerActivityState = new Map(); // peerId -> { state: "typing"|"recording"|"idle", to: string, updatedAt: number }
+const peerActivityState = new Map();
 
 function queueIceCandidate(callId, to, candidate) {
   if (!callId || !to || !candidate) return;
@@ -924,10 +936,11 @@ function queueIceCandidate(callId, to, candidate) {
   const list = pendingIceByCall.get(key) || [];
   list.push(candidate);
   pendingIceByCall.set(key, list.slice(-80));
-  setTimeout(() => {
+  const t = setTimeout(() => {
     const cur = pendingIceByCall.get(key);
     if (cur && cur.length === list.length) pendingIceByCall.delete(key);
   }, CALL_RING_TIMEOUT_MS + 15000);
+  t.unref?.();
 }
 
 function flushIceCandidates(callId, peerId, targetIds) {
@@ -949,12 +962,13 @@ function queueCallSignalForPeer(targetId, sig) {
   const list = pendingCallSignals.get(norm) || [];
   list.push(item);
   pendingCallSignals.set(norm, list.slice(-30));
-  setTimeout(() => {
+  const t = setTimeout(() => {
     const cur = pendingCallSignals.get(norm) || [];
     const next = cur.filter((x) => x.id !== item.id);
     if (next.length) pendingCallSignals.set(norm, next);
     else pendingCallSignals.delete(norm);
   }, CALL_RING_TIMEOUT_MS);
+  t.unref?.();
 }
 
 function pruneExpiredMessages() {
@@ -1020,11 +1034,11 @@ function generateUniqueNumber(planId) {
   for (let guard = 0; guard < 1200; guard++) {
     const { prefix, suffix } = buildTieredSuffix(plan.id);
     const code = `${prefix}${suffix}`.slice(0, 8);
-    if (/^88\d{6}$/.test(code) && !isCodeUsed(code)) { reservedCodes.add(code); return { code, plan }; }
+    if (/^88\d{6}$/.test(code) && !isCodeUsed(code)) { reserveCodeWithTtl(code); return { code, plan }; }
   }
   for (let n = 100000; n <= 999999; n++) {
     const code = `88${n}`;
-    if (!isCodeUsed(code)) { reservedCodes.add(code); return { code, plan }; }
+    if (!isCodeUsed(code)) { reserveCodeWithTtl(code); return { code, plan }; }
   }
   throw new Error("number_pool_exhausted");
 }
@@ -1345,10 +1359,18 @@ const isOriginAllowed = (origin) => (!origin || !allowedOrigins.length || allowe
 
 app.use(cors({ origin: (origin, cb) => (isOriginAllowed(origin) ? cb(null, true) : cb(new Error("cors_blocked"))) }));
 app.use(express.json({ limit: "35mb" }));
+app.use((err, _req, res, next) => {
+  if (err && err.type === "entity.parse.failed") {
+    return res.status(400).json({ ok: false, error: "invalid_json" });
+  }
+  next(err);
+});
+
 app.use((req, res, next) => {
   res.setHeader("X-Request-Id", crypto.randomBytes(6).toString("hex"));
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("X-DNS-Prefetch-Control", "off");
   res.setHeader("Referrer-Policy", "no-referrer");
   res.setHeader("Vary", "X-Sanad-Network, Accept-Encoding");
   if (
@@ -1436,7 +1458,7 @@ app.get("/share", (req, res) => {
 
 /* External Route Modules */
 app.use(async (req, res, next) => {
-  const sendJson = (status, payload) => res.status(status).json(payload);
+  const sendJson = (status, payload) => { if (!res.headersSent) res.status(status).json(payload); };
   try {
     if (handleVoiceCallsApi && req.path.startsWith("/api/client/calls")) {
       const handled = await handleVoiceCallsApi({ pathname: req.path, method: req.method, query: req.query, body: req.body, headers: req.headers, sendJson });
@@ -1637,12 +1659,14 @@ function applyCallLifecycle(sig) {
       const cur = activeCalls.get(callId);
       if (!cur || (cur.state !== "ringing" && cur.state !== "ringing_confirmed" && cur.state !== "queued")) return;
       activeCalls.delete(callId);
+      pendingCallSignals.delete(sig.to);
       if (!cur.logged) {
         cur.logged = true;
         appendCallLog({ callId, from: sig.from, to: sig.to, direction: "outgoing", kind: callKind, status: "missed" });
       }
       broadcast({ type: "call_signal", signal: { action: "timeout", callId, from: sig.to, to: sig.from, status: "missed" } }, [sig.from]);
     }, CALL_RING_TIMEOUT_MS);
+    ringTimer.unref?.();
     activeCalls.set(callId, { callId, from: sig.from, to: sig.to, callKind, state: "ringing", startedAt: Date.now(), ringTimer, logged: false });
     return;
   }
@@ -1794,8 +1818,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
     msg.deliveryStatus = "delivered";
     broadcast({ type: "message_ack", id: msg.id, to, scope, delivered: true, status: "✓✓", deliveryStatus: "delivered" }, [from]);
   }
-  if (membershipChanged || !delivered) persistStore();
-  else persistStore();
+  persistStore();
 
   if (senderWs && senderWs.readyState === 1) {
     try { senderWs.send(JSON.stringify({ type: "message_ack", id: msg.id, to, scope, delivered, status: msg.status, deliveryStatus: msg.deliveryStatus })); } catch (_) {}
@@ -2504,8 +2527,10 @@ function pipeUpstreamWithRedirects(rawUrl, res, cleanupRef, fallbackPump, redire
       upRes.destroy();
       return pipeUpstreamWithRedirects(new URL(upRes.headers.location, rawUrl).toString(), res, cleanupRef, fallbackPump, redirectsLeft - 1);
     }
+    const upMime = String(upRes.headers["content-type"] || "").toLowerCase();
     if (upRes.statusCode && upRes.statusCode >= 400) { upRes.destroy(); return fallbackPump ? fallbackPump() : res.status(503).end(); }
-    if (!res.headersSent && upRes.headers["content-type"]) {
+    if (upMime.includes("text/html")) { upRes.destroy(); return fallbackPump ? fallbackPump() : res.status(503).end(); }
+    if (!res.headersSent && upMime) {
       res.setHeader("Content-Type", String(upRes.headers["content-type"]));
     }
     upRes.pipe(res);
@@ -2820,7 +2845,7 @@ wss.on("connection", (ws, req) => {
         msg.edited = true;
         msg.editedAt = Date.now();
         persistStore();
-        broadcast({ type: "edit_message", id, text: msg.text, to: data.to || msg.to, edited: true }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
+        broadcast({ type: "edit_message", id, text: msg.text, to: msg.to, edited: true }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
       }
       return;
     }
@@ -2831,7 +2856,7 @@ wss.on("connection", (ws, req) => {
       if (msg && actor) {
         msg.reactions = data.reactions && typeof data.reactions === "object" ? data.reactions : {};
         persistStore();
-        broadcast({ type: "reaction_update", id, reactions: msg.reactions, to: data.to || msg.to }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
+        broadcast({ type: "reaction_update", id, reactions: msg.reactions, to: msg.to }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
       }
       return;
     }

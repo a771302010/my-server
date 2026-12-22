@@ -4,13 +4,16 @@
 const crypto = require("crypto");
 const path = require("path");
 
-const MODULE_VERSION = "20.0.0-sanad";
+const MODULE_VERSION = "20.1.0-sanad";
 const MAX_CARD_GENERATION_ATTEMPTS = 50;
 const MAX_PAID_ORDERS = 500;
 const MAX_STORED_MESSAGES = 200;
 const WORKSPACE_MESSAGES_LIMIT = 30;
 const MAX_AUDIO_DATA_CHARS = 2600000;
 const MAX_ATTACHMENT_DATA_CHARS = 3600000;
+const SESSION_LOOKUP_TIMEOUT_MS = 2500;
+const SUPPORT_LINE = "88885059";
+const LEGACY_SUPPORT_LINES = new Set(["88888888", "88885050"]);
 const CARD_NUMBER_REGEX = /^88\d{6}$/;
 
 const OTP_INITIAL_TTL_MS = 5 * 60 * 1000;
@@ -85,7 +88,10 @@ function toAsciiDigits(value) {
 }
 
 function normalizeCardNumber(rawCard) {
-  return toAsciiDigits(rawCard).replace(/\D/g, "").trim().slice(0, 8);
+  const digits = toAsciiDigits(rawCard).replace(/\D/g, "").trim().slice(0, 16);
+  if (!digits) return "";
+  if (digits === SUPPORT_LINE || LEGACY_SUPPORT_LINES.has(digits)) return SUPPORT_LINE;
+  return digits.slice(0, 8);
 }
 
 function saveStateSafe() {
@@ -413,6 +419,36 @@ function sanitizeAudioUrl(rawUrl) {
   return "";
 }
 
+function withTimeout(fn, timeoutMs = SESSION_LOOKUP_TIMEOUT_MS) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(null);
+      }
+    }, timeoutMs);
+    timer.unref?.();
+
+    Promise.resolve()
+      .then(() => fn())
+      .then((val) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(val || null);
+        }
+      })
+      .catch(() => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          resolve(null);
+        }
+      });
+  });
+}
+
 async function resolveActiveSession({ token, cardNumber, injectedHelper }) {
   const helper = injectedHelper && typeof injectedHelper.resolveSession === "function"
     ? injectedHelper
@@ -424,7 +460,7 @@ async function resolveActiveSession({ token, cardNumber, injectedHelper }) {
 
   const lookupObj = { token: cleanToken, cardNumber: cleanCard };
 
-  if (helper && typeof helper.resolveSession === "function') {
+  if (helper && typeof helper.resolveSession === "function") {
     const attempts = [
       () => helper.resolveSession(sessionService, lookupObj),
       () => (cleanToken ? helper.resolveSession(sessionService, cleanToken) : null),
@@ -432,15 +468,13 @@ async function resolveActiveSession({ token, cardNumber, injectedHelper }) {
       () => (state && state.sessions ? helper.resolveSession(state.sessions, lookupObj) : null)
     ];
     for (const run of attempts) {
-      try {
-        const res = await run();
-        if (res) return res;
-      } catch (_) {}
+      const res = await withTimeout(run);
+      if (res) return res;
     }
   }
 
   if (sessionService && typeof sessionService.findSession === "function") {
-    return sessionService.findSession(lookupObj);
+    return withTimeout(() => sessionService.findSession(lookupObj));
   }
 
   return null;
@@ -629,6 +663,8 @@ async function handleClientApi({
         priceUsd: 0,
         currency: countryRule.currency,
         freeIssued: true,
+        activated: false,
+        status: "pending",
         subscriberName,
         email: normEmail || null,
         phone: contactCheck.phone || null,
@@ -731,6 +767,7 @@ async function handleClientApi({
 
       card.activated = true;
       card.permanent = true;
+      card.status = "active";
       card.activatedAt = card.activatedAt || new Date().toISOString();
       card.subscriberName = resolvedName;
       card.segment = resolvedSegment;

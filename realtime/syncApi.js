@@ -59,6 +59,7 @@ function createFallbackStore() {
       return state.messages
         .filter((m) => {
           if (!m || m.deletedForAll) return false;
+          if (viewer && m.deletedForMe && cleanId(m.from) === viewer && !gid) return false;
           const ts = Number(m.timestamp || m.ts || 0);
           if (sinceTs && ts && ts <= sinceTs) return false;
 
@@ -109,7 +110,11 @@ function createFallbackStore() {
         actor &&
         sender &&
         actor !== sender &&
-        (action === 'edit' || payload.text !== undefined || action === 'delete_both' || action === 'both' || action === 'delete')
+        (action === 'edit' ||
+          payload.text !== undefined ||
+          action === 'delete_both' ||
+          action === 'both' ||
+          action === 'delete')
       ) {
         return { error: 'forbidden', message: target };
       }
@@ -119,6 +124,7 @@ function createFallbackStore() {
         target.deletedAt = Date.now();
       } else if (action === 'delete_me' || action === 'me') {
         target.deletedForMe = true;
+        target.deletedForMeAt = Date.now();
       } else if (payload.text !== undefined) {
         target.text = String(payload.text);
         target.edited = true;
@@ -161,6 +167,13 @@ function createFallbackStore() {
     },
     addPushSubscription(sub) {
       if (!sub) return;
+      const endpoint = typeof sub === 'string' ? sub : String(sub.endpoint || '').trim();
+      if (endpoint) {
+        state.pushSubscriptions = state.pushSubscriptions.filter((item) => {
+          const itemEp = item && item.sub && typeof item.sub === 'object' ? item.sub.endpoint : item && item.sub;
+          return String(itemEp || '').trim() !== endpoint;
+        });
+      }
       state.pushSubscriptions.push({ sub, createdAt: Date.now() });
       if (state.pushSubscriptions.length > 500) {
         state.pushSubscriptions = state.pushSubscriptions.slice(-500);
@@ -175,10 +188,11 @@ function tryRequire(candidates) {
       const loaded = require(modPath);
       if (loaded) return loaded;
     } catch (err) {
+      const baseName = modPath.split('/').pop();
       const isMissingTarget =
         err &&
         err.code === 'MODULE_NOT_FOUND' &&
-        String(err.message || '').includes(modPath.split('/').pop());
+        (String(err.message || '').includes(baseName) || String(err.message || '').includes(modPath));
       if (!isMissingTarget && (!err || err.code !== 'MODULE_NOT_FOUND')) {
         throw err;
       }
@@ -229,6 +243,8 @@ function sendJson(res, statusCode, payload) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Content-Length': Buffer.byteLength(body, 'utf8'),
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization'
@@ -366,7 +382,10 @@ async function handleSyncApi(req, res) {
       return true;
     }
 
-    if (req.method === 'GET' && (pathname === '/api/sync' || pathname === '/api/sync/state' || pathname === '/api/messages/sync')) {
+    if (
+      req.method === 'GET' &&
+      (pathname === '/api/sync' || pathname === '/api/sync/state' || pathname === '/api/messages/sync')
+    ) {
       const viewerId = cleanId(query.viewerId || query.sanadId || query.peerId || query.userId || '');
       const peerId = cleanId(query.peerId || '');
       const groupId = cleanId(query.groupId || '');
@@ -417,12 +436,14 @@ async function handleSyncApi(req, res) {
       const body = await readBody(req);
       const msg = body && typeof body === 'object' ? body.message || body : null;
       const textVal = msg && msg.text !== undefined && msg.text !== null ? String(msg.text).trim() : '';
-      const mediaVal = msg && (msg.mediaUrl || msg.audioUrl || msg.audioDataUrl || msg.attachmentDataUrl)
-        ? String(msg.mediaUrl || msg.audioUrl || msg.audioDataUrl || msg.attachmentDataUrl).trim()
-        : '';
-      const kindVal = msg && (msg.kind || msg.attachmentName || msg.attachName)
-        ? String(msg.kind || msg.attachmentName || msg.attachName).trim()
-        : '';
+      const mediaVal =
+        msg && (msg.mediaUrl || msg.audioUrl || msg.audioDataUrl || msg.attachmentDataUrl)
+          ? String(msg.mediaUrl || msg.audioUrl || msg.audioDataUrl || msg.attachmentDataUrl).trim()
+          : '';
+      const kindVal =
+        msg && (msg.kind || msg.attachmentName || msg.attachName)
+          ? String(msg.kind || msg.attachmentName || msg.attachName).trim()
+          : '';
 
       if (!msg || (!textVal && !mediaVal && !kindVal)) {
         sendJson(res, 400, { ok: false, error: 'Message content is required' });
@@ -454,9 +475,7 @@ async function handleSyncApi(req, res) {
 
       const saved = typeof db.saveMessage === 'function' ? db.saveMessage(normalizedMsg) : normalizedMsg;
       const state = (db && db.state) || {};
-      const targets = gid
-        ? getGroupMembers(state, gid).filter((m) => m !== fromId)
-        : [toId];
+      const targets = gid ? getGroupMembers(state, gid).filter((m) => m !== fromId) : [toId];
 
       notifyRealtime({ type: 'new_message', message: saved }, targets);
       sendJson(res, 200, { ok: true, delivered: Boolean(targets.length), message: saved });
@@ -471,9 +490,30 @@ async function handleSyncApi(req, res) {
         sendJson(res, 400, { ok: false, error: 'msgId and status are required' });
         return true;
       }
-      const updated = typeof db.updateMessageStatus === 'function'
-        ? db.updateMessageStatus(msgId, status)
-        : { id: msgId, status };
+      const updated =
+        typeof db.updateMessageStatus === 'function'
+          ? db.updateMessageStatus(msgId, status)
+          : { id: msgId, status };
+
+      const state = (db && db.state) || {};
+      const existing =
+        updated ||
+        (Array.isArray(state.messages) ? state.messages.find((m) => m && String(m.id) === msgId) : null);
+      const targets = existing
+        ? [cleanId(existing.from), cleanId(existing.to)].filter(Boolean)
+        : null;
+
+      notifyRealtime(
+        {
+          type: 'message_status',
+          id: msgId,
+          msgId,
+          status,
+          updatedAt: Date.now()
+        },
+        targets
+      );
+
       sendJson(res, 200, { ok: Boolean(updated), message: updated });
       return true;
     }
@@ -497,32 +537,40 @@ async function handleSyncApi(req, res) {
       safeBody.action = action;
       safeBody.actorId = cleanId(safeBody.actorId || safeBody.from || safeBody.senderId || '');
 
-      const updated = typeof db.editOrDeleteMessage === 'function'
-        ? db.editOrDeleteMessage(safeBody)
-        : (targetId ? { id: targetId, action } : null);
+      const updated =
+        typeof db.editOrDeleteMessage === 'function'
+          ? db.editOrDeleteMessage(safeBody)
+          : targetId
+            ? { id: targetId, action }
+            : null;
 
       if (updated && updated.error === 'forbidden') {
         sendJson(res, 403, { ok: false, error: 'Forbidden: cannot modify another user message' });
         return true;
       }
 
-      if (targetId) {
+      if (targetId && action !== 'delete_me' && action !== 'me') {
         const state = (db && db.state) || {};
-        const existing = Array.isArray(state.messages) ? state.messages.find((m) => m && String(m.id) === targetId) : null;
+        const existing = Array.isArray(state.messages)
+          ? state.messages.find((m) => m && String(m.id) === targetId)
+          : null;
         const targets = existing
-          ? (isGroupOrRoomId(existing.groupId || existing.to)
-              ? getGroupMembers(state, existing.groupId || existing.to)
-              : [cleanId(existing.from), cleanId(existing.to)].filter(Boolean))
+          ? isGroupOrRoomId(existing.groupId || existing.to)
+            ? getGroupMembers(state, existing.groupId || existing.to)
+            : [cleanId(existing.from), cleanId(existing.to)].filter(Boolean)
           : null;
 
-        notifyRealtime({
-          type: action === 'edit' ? 'edit_message' : 'delete_message',
-          id: targetId,
-          messageId: targetId,
-          text: safeBody.text,
-          action,
-          scope: action === 'delete_me' ? 'me' : 'both'
-        }, targets);
+        notifyRealtime(
+          {
+            type: action === 'edit' ? 'edit_message' : 'delete_message',
+            id: targetId,
+            messageId: targetId,
+            text: safeBody.text,
+            action,
+            scope: 'both'
+          },
+          targets
+        );
       }
 
       sendJson(res, 200, { ok: Boolean(updated || targetId), message: updated || null });
@@ -552,9 +600,12 @@ async function handleSyncApi(req, res) {
       };
 
       const state = (db && db.state) || {};
-      const targets = mode === 'group' && isGroupOrRoomId(roomCode || toId)
-        ? getGroupMembers(state, roomCode || toId).filter((m) => m !== fromId)
-        : (toId && !isGroupOrRoomId(toId) ? [toId] : []);
+      const targets =
+        mode === 'group' && isGroupOrRoomId(roomCode || toId)
+          ? getGroupMembers(state, roomCode || toId).filter((m) => m !== fromId)
+          : toId && !isGroupOrRoomId(toId)
+            ? [toId]
+            : [];
 
       if (!targets.length) {
         sendJson(res, 400, { ok: false, error: 'Valid call target is required' });
@@ -575,9 +626,10 @@ async function handleSyncApi(req, res) {
       }
       const online = body && body.online !== undefined ? Boolean(body.online) : true;
       const name = String((body && body.name) || '').trim();
-      const entry = typeof db.updatePresence === 'function'
-        ? db.updatePresence(peerId, online, name)
-        : { peerId, online, name, updatedAt: Date.now() };
+      const entry =
+        typeof db.updatePresence === 'function'
+          ? db.updatePresence(peerId, online, name)
+          : { peerId, online, name, updatedAt: Date.now() };
       const allPresence = typeof db.getPresenceMap === 'function' ? db.getPresenceMap() : { [peerId]: entry };
       notifyRealtime({ type: 'presence_updated', presence: entry });
       sendJson(res, 200, { ok: true, presence: entry, allPresence });
@@ -591,9 +643,12 @@ async function handleSyncApi(req, res) {
         rawUser && typeof rawUser === 'object'
           ? Object.assign({}, rawUser, { id: cleanId(rawUser.id) })
           : null;
-      const user = typeof db.upsertUser === 'function'
-        ? db.upsertUser(normalizedUser)
-        : (normalizedUser && normalizedUser.id ? normalizedUser : null);
+      const user =
+        typeof db.upsertUser === 'function'
+          ? db.upsertUser(normalizedUser)
+          : normalizedUser && normalizedUser.id
+            ? normalizedUser
+            : null;
       if (!user) {
         sendJson(res, 400, { ok: false, error: 'User id is required' });
         return true;
@@ -614,9 +669,12 @@ async function handleSyncApi(req, res) {
                 : rawGroup.members
             })
           : null;
-      const group = typeof db.upsertGroup === 'function'
-        ? db.upsertGroup(normalizedGroup)
-        : (normalizedGroup && normalizedGroup.id ? normalizedGroup : null);
+      const group =
+        typeof db.upsertGroup === 'function'
+          ? db.upsertGroup(normalizedGroup)
+          : normalizedGroup && normalizedGroup.id
+            ? normalizedGroup
+            : null;
       if (!group) {
         sendJson(res, 400, { ok: false, error: 'Group id is required' });
         return true;
@@ -627,10 +685,15 @@ async function handleSyncApi(req, res) {
 
     if (req.method === 'POST' && pathname === '/api/sync/push-subscription') {
       const body = await readBody(req);
-      if (typeof db.addPushSubscription === 'function') {
-        db.addPushSubscription((body && body.subscription) || body);
+      const sub = (body && body.subscription) || body;
+      if (!sub || (typeof sub === 'object' && !sub.endpoint)) {
+        sendJson(res, 400, { ok: false, error: 'Valid push subscription is required' });
+        return true;
       }
-      sendJson(res, 200, { ok: true });
+      if (typeof db.addPushSubscription === 'function') {
+        db.addPushSubscription(sub);
+      }
+      sendJson(res, 200, { ok: true, serverTime: Date.now() });
       return true;
     }
 

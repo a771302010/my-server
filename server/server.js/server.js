@@ -35,7 +35,7 @@ const ADMIN_ACCESS_KEY = String(
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
 const STRICT_VERIFICATION = String(process.env.SANAD_STRICT_VERIFICATION || "true").toLowerCase() !== "false";
 const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
-const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.17.0-sanad-ai");
+const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.18.0-sanad-ai");
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -1169,13 +1169,27 @@ function buildVCard(contact) {
 }
 
 function getLocalRadioTrackPaths() {
-  const dirs = [RADIO_TRACKS_DIR, RADIO_DIR];
+  const dirs = [
+    RADIO_TRACKS_DIR,
+    RADIO_DIR,
+    path.join(RADIO_DIR, "jukebox"),
+    path.join(RADIO_DIR, "jubilee"),
+    path.join(PUBLIC_DIR, "jukebox"),
+    path.join(PUBLIC_DIR, "jubilee")
+  ];
   const seen = new Set(), list = [];
   for (const dir of dirs) {
     if (!fs.existsSync(dir)) continue;
     let files = [];
-    try { files = fs.readdirSync(dir).filter((f) => /\.(mp3|ogg|aac|m4a|wav)$/i.test(f)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })); } catch (_) { continue; }
-    for (const f of files) { const full = path.join(dir, f); if (!seen.has(full)) { seen.add(full); list.push(full); } }
+    try {
+      files = fs.readdirSync(dir)
+        .filter((f) => /\.(mp3|ogg|aac|m4a|wav)$/i.test(f))
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    } catch (_) { continue; }
+    for (const f of files) {
+      const full = path.join(dir, f);
+      if (!seen.has(full)) { seen.add(full); list.push(full); }
+    }
   }
   return list;
 }
@@ -1401,6 +1415,7 @@ app.use((req, res, next) => {
     req.path === "/sw.js" ||
     req.path === "/sanad-hotfix.js" ||
     req.path === "/sanad-runtime-fix.js" ||
+    req.path === "/sanad-audio-engine.js" ||
     req.path === "/sanad-client-shell.html" ||
     req.path === "/index.html"
   ) {
@@ -1689,7 +1704,7 @@ function applyCallLifecycle(sig) {
     return;
   }
 
-  if (sig.action === "ringing_ack") {
+  if (sig.action === "ringing_ack" || sig.action === "call_ack") {
     const s = activeCalls.get(callId);
     if (s && s.state !== "connected") s.state = "ringing_confirmed";
     return;
@@ -2534,7 +2549,7 @@ function handleRadioStream(stationKey, req, res) {
   const key = stationKey === "sanad" ? "sanad" : "quran";
   const meta = RADIO_LIVE_META[key] || RADIO_LIVE_META.quran;
   const preferLive = String(process.env.RADIO_PREFER_LIVE || "true").toLowerCase() !== "false";
-  const quranUpstream = process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || RADIO_LIVE_META.quran.defaultUpstream || "";
+  const quranUpstream = process.env.RADIO_QURAN_URL || process.env.RADIO_MAKKAH_URL || process.env.RADIO_UPSTREAM_URL || RADIO_LIVE_META.quran.defaultUpstream || "";
   const sanadUpstream = process.env.RADIO_SANAD_URL || RADIO_LIVE_META.sanad.defaultUpstream || "";
   const net = detectNetworkProfile(req);
 
@@ -2604,7 +2619,7 @@ app.get("/api/radio/frequencies", (_req, res) => res.json({ ok: true, frequencie
 
 app.get("/api/radio/diagnostics", (_req, res) => {
   const catalog = readRadioCatalog();
-  const quranUpstream = String(process.env.RADIO_QURAN_URL || process.env.RADIO_UPSTREAM_URL || RADIO_LIVE_META.quran.defaultUpstream || "").trim();
+  const quranUpstream = String(process.env.RADIO_QURAN_URL || process.env.RADIO_MAKKAH_URL || process.env.RADIO_UPSTREAM_URL || RADIO_LIVE_META.quran.defaultUpstream || "").trim();
   const sanadUpstream = String(process.env.RADIO_SANAD_URL || RADIO_LIVE_META.sanad.defaultUpstream || "").trim();
   res.json({
     ok: true, activeStation: catalog.activeStation, localFallbackCount: catalog.localFallbackCount,
@@ -2624,7 +2639,7 @@ app.get("/api/client/bootstrap", (req, res) => {
 
 app.get("/api/radio/health", (_req, res) => {
   const catalog = readRadioCatalog();
-  const upstream = String(process.env.RADIO_QURAN_URL || process.env.RADIO_SANAD_URL || RADIO_LIVE_META.quran.defaultUpstream || "").trim();
+  const upstream = String(process.env.RADIO_QURAN_URL || process.env.RADIO_MAKKAH_URL || process.env.RADIO_SANAD_URL || RADIO_LIVE_META.quran.defaultUpstream || "").trim();
   res.json({ ok: true, live: catalog.live, localFallbackCount: catalog.localFallbackCount, upstreamConfigured: Boolean(upstream && isValidHttpUrl(upstream)), stations: catalog.stations });
 });
 
@@ -2701,9 +2716,12 @@ wss.on("connection", (ws, req) => {
         setPeerPresenceRecord({ sanadId: boundId, mode: presence, platform: data.platform || "mobile", ts: Date.now() });
         if (!onlineClients.has(boundId)) onlineClients.set(boundId, new Set());
         onlineClients.get(boundId).add(clientEntry);
+        const deliveredInboxIds = new Set();
         for (const msg of (store.offlineInbox[boundId] || [])) {
+          if (!msg?.id || deliveredInboxIds.has(msg.id)) continue;
+          deliveredInboxIds.add(msg.id);
           try { ws.send(JSON.stringify({ type: "new_message", message: msg })); } catch (_) {}
-          if (msg.from && msg.id) broadcast({ type: "message_ack", id: msg.id, to: boundId, delivered: true, status: "✓✓", deliveryStatus: "delivered" }, [msg.from]);
+          if (msg.from) broadcast({ type: "message_ack", id: msg.id, to: boundId, delivered: true, status: "✓✓", deliveryStatus: "delivered" }, [msg.from]);
         }
         delete store.offlineInbox[boundId];
         for (const notif of (store.offlineNotifications[boundId] || [])) { try { ws.send(JSON.stringify({ type: "app_notification", notification: notif })); } catch (_) {} }
@@ -2840,7 +2858,7 @@ wss.on("connection", (ws, req) => {
         return;
       }
       const delivered = broadcast({ type: "call_signal", signal: sig }, [to]) > 0;
-      if (!delivered && ["answer", "accept", "ringing_ack", "end", "reject", "keyframe_request"].includes(sig.action)) queueCallSignalForPeer(to, sig);
+      if (!delivered && ["answer", "accept", "ringing_ack", "call_ack", "end", "reject", "keyframe_request", "ice_restart"].includes(sig.action)) queueCallSignalForPeer(to, sig);
     }
   });
 

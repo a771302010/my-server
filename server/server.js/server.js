@@ -41,7 +41,7 @@ const ADMIN_ACCESS_KEY = String(
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
 const STRICT_VERIFICATION = String(process.env.SANAD_STRICT_VERIFICATION || "true").toLowerCase() !== "false";
 const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
-const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.13.0-sanad");
+const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.14.0-sanad");
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -206,7 +206,7 @@ const LAYOUT_SAFE_CONFIG = {
     lockHandsFree: true,
     autoSendOnStop: true,
     waveformThrottleMs: 100,
-    androidMimeFallback: ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg"]
+    androidMimeFallback: ["audio/mp4", "audio/webm;codecs=opus", "audio/ogg"]
   }
 };
 
@@ -654,7 +654,7 @@ if (webpush) {
       const generated = webpush.generateVAPIDKeys();
       effectiveVapidPublic = generated.publicKey;
       effectiveVapidPrivate = generated.privateKey;
-      console.warn("VAPID keys were missing; generated ephemeral keys for runtime. Set VAPID_PUBLIC_KEY & VAPID_PRIVATE_KEY in production.");
+      console.warn("VAPID keys were missing; generated ephemeral keys for runtime.");
     } catch (_) {}
   }
   if (effectiveVapidPublic && effectiveVapidPrivate) {
@@ -727,14 +727,10 @@ function requireVerifiedClient({ minLevel = "otp", allowSupportBypass = true } =
       return next();
     }
 
-    if (!actorId) {
-      return res.status(401).json({ ok: false, error: "identity_required" });
-    }
+    if (!actorId) return res.status(401).json({ ok: false, error: "identity_required" });
 
     const contact = store.contacts[actorId];
-    if (contact?.status === "suspended") {
-      return res.status(403).json({ ok: false, error: "account_suspended" });
-    }
+    if (contact?.status === "suspended") return res.status(403).json({ ok: false, error: "account_suspended" });
 
     if (!STRICT_VERIFICATION) {
       req.verifiedActor = { id: actorId, level: "otp" };
@@ -791,8 +787,10 @@ function sniffBufferMime(buf) {
   if (buf.slice(0, 6).toString("ascii") === "GIF87a" || buf.slice(0, 6).toString("ascii") === "GIF89a") return "image/gif";
   if (buf.slice(0, 4).toString("ascii") === "RIFF" && buf.slice(8, 12).toString("ascii") === "WEBP") return "image/webp";
   if (buf.slice(0, 4).toString("ascii") === "%PDF") return "application/pdf";
-  if (buf[0] === 0x50 && buf[1] === 0x4B && (buf[2] === 0x03 || buf[2] === 0x05)) return "application/zip";
   if (buf.slice(0, 3).toString("ascii") === "ID3" || (buf[0] === 0xFF && (buf[1] & 0xE0) === 0xE0)) return "audio/mpeg";
+  if (buf.length >= 8 && buf.slice(4, 8).toString("ascii") === "ftyp") return "audio/mp4";
+  if (buf[0] === 0x1A && buf[1] === 0x45 && buf[2] === 0xDF && buf[3] === 0xA3) return "audio/webm";
+  if (buf.slice(0, 4).toString("ascii") === "OggS") return "audio/ogg";
   return "";
 }
 
@@ -807,32 +805,35 @@ function detectMime(fileName, kind, explicitMime, buf = null) {
     ".mp4": "video/mp4", ".mov": "video/quicktime", ".pdf": "application/pdf", ".vcf": "text/vcard; charset=utf-8",
     ".txt": "text/plain; charset=utf-8", ".csv": "text/csv; charset=utf-8", ".zip": "application/zip", ".json": "application/json"
   };
-  return map[ext] || (kind === "image" ? "image/jpeg" : kind === "audio" ? "audio/webm" : kind === "video" ? "video/mp4" : kind === "folder" ? "application/zip" : "application/octet-stream");
+  return map[ext] || (kind === "image" ? "image/jpeg" : kind === "audio" ? "audio/mp4" : kind === "video" ? "video/mp4" : kind === "folder" ? "application/zip" : "application/octet-stream");
 }
 
 function mimeFromAudioExt(filePath) {
   const ext = path.extname(String(filePath || "")).toLowerCase();
-  return AUDIO_EXT_MIME[ext] || "application/octet-stream";
+  return AUDIO_EXT_MIME[ext] || "audio/mp4";
 }
 
-function saveBase64Audio(dataUrl, originalName = "voice.webm") {
+function saveBase64Audio(dataUrl, originalName = "voice.m4a") {
   const match = String(dataUrl || "").match(/^data:(audio\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/);
   if (!match) return null;
   const mime = match[1].toLowerCase();
   const buf = Buffer.from(match[2], "base64");
   if (!buf.length || buf.length > MAX_UPLOAD_BYTES) return null;
 
-  const ext = mime.includes("mp4") || mime.includes("m4a") ? ".m4a"
-    : mime.includes("ogg") ? ".ogg"
-    : mime.includes("wav") ? ".wav"
-    : mime.includes("mpeg") || mime.includes("mp3") ? ".mp3"
-    : (Object.keys(AUDIO_EXT_MIME).includes(path.extname(originalName).toLowerCase()) ? path.extname(originalName).toLowerCase() : ".webm");
+  const sniffed = sniffBufferMime(buf);
+  const effectiveMime = sniffed || mime;
+  const ext = effectiveMime.includes("mp4") || effectiveMime.includes("m4a") ? ".m4a"
+    : effectiveMime.includes("ogg") ? ".ogg"
+    : effectiveMime.includes("wav") ? ".wav"
+    : effectiveMime.includes("mpeg") || effectiveMime.includes("mp3") ? ".mp3"
+    : effectiveMime.includes("webm") ? ".webm"
+    : (Object.keys(AUDIO_EXT_MIME).includes(path.extname(originalName).toLowerCase()) ? path.extname(originalName).toLowerCase() : ".m4a");
 
   const fileName = `vn_${Date.now()}_${crypto.randomBytes(4).toString("hex")}${ext}`;
   const fullPath = path.resolve(AUDIO_UPLOAD_DIR, fileName);
   if (!fullPath.startsWith(path.resolve(AUDIO_UPLOAD_DIR) + path.sep)) return null;
   fs.writeFileSync(fullPath, buf);
-  return { fileName, fullPath, size: buf.length, mime };
+  return { fileName, fullPath, size: buf.length, mime: AUDIO_EXT_MIME[ext] || effectiveMime };
 }
 
 const uploadAudioMw = multer
@@ -840,8 +841,8 @@ const uploadAudioMw = multer
       storage: multer.diskStorage({
         destination: (_req, _file, cb) => cb(null, AUDIO_UPLOAD_DIR),
         filename: (_req, file, cb) => {
-          const ext = path.extname(file.originalname || "").toLowerCase() || ".webm";
-          const safeExt = Object.keys(AUDIO_EXT_MIME).includes(ext) ? ext : ".webm";
+          const ext = path.extname(file.originalname || "").toLowerCase() || ".m4a";
+          const safeExt = Object.keys(AUDIO_EXT_MIME).includes(ext) ? ext : ".m4a";
           cb(null, `vn_${Date.now()}_${crypto.randomBytes(4).toString("hex")}${safeExt}`);
         }
       }),
@@ -1668,7 +1669,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
 
   let resolvedAudioUrl = String(body.audioUrl || "").trim();
   if (!resolvedAudioUrl && body.audioDataUrl) {
-    const saved = saveBase64Audio(body.audioDataUrl, body.mediaName || "voice.webm");
+    const saved = saveBase64Audio(body.audioDataUrl, body.mediaName || "voice.m4a");
     if (saved) resolvedAudioUrl = `/api/uploads/audio/${encodeURIComponent(saved.fileName)}`;
   }
 
@@ -2127,14 +2128,18 @@ async function handleUploadRequest(req, res, forcedKind = "") {
     if (buffer.length > MAX_UPLOAD_BYTES) return res.status(413).json({ ok: false, error: "file_too_large" });
 
     if (kind === "audio") {
+      const sniffed = sniffBufferMime(buffer);
       const ext = Object.keys(AUDIO_EXT_MIME).includes(path.extname(originalName).toLowerCase())
         ? path.extname(originalName).toLowerCase()
-        : (explicitMime.includes("mp4") || explicitMime.includes("m4a") ? ".m4a" : ".webm");
+        : (sniffed.includes("mp4") || explicitMime.includes("mp4") || explicitMime.includes("m4a") ? ".m4a"
+          : sniffed.includes("ogg") ? ".ogg"
+          : sniffed.includes("mpeg") ? ".mp3"
+          : ".webm");
       const fileName = `vn_${Date.now()}_${crypto.randomBytes(4).toString("hex")}${ext}`;
       const destPath = path.resolve(AUDIO_UPLOAD_DIR, fileName);
       if (!destPath.startsWith(path.resolve(AUDIO_UPLOAD_DIR) + path.sep)) return res.status(400).json({ ok: false, error: "invalid_path" });
       fs.writeFileSync(destPath, buffer);
-      const mimeType = explicitMime || mimeFromAudioExt(destPath);
+      const mimeType = AUDIO_EXT_MIME[ext] || explicitMime || mimeFromAudioExt(destPath);
       const url = `/api/uploads/audio/${encodeURIComponent(fileName)}`;
       return res.status(201).json({ ok: true, msgId, kind: "audio", name: originalName, fileName, storedName: fileName, url, mimeType, size: buffer.length });
     }

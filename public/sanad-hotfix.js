@@ -1,11 +1,11 @@
 /**
- * Sanad Hotfix (v2.3.1 - Unified iOS & Android Stability, Video Calls & Auto-Binding)
+ * Sanad Hotfix (v2.4.1 - Unified iOS & Android Stability, Video Calls & Auto-Binding)
  * منظومة سند الرقمية الذكية - حزمة الاستقرار الكاملة، تثبيت الشاشات، المكالمات المرئية، والربط التلقائي
  */
 (function attachSanadHotfix() {
   'use strict';
 
-  var VERSION = '2.4.0';
+  var VERSION = '2.4.1';
   var SUPPORT_LINE = '88885059';
   var LEGACY_DUPLICATE = '88885050';
   var LEGACY_WILDCARD = '88888888';
@@ -17,6 +17,7 @@
       window.SanadHotfix.bindApp();
       window.SanadHotfix.applyDirectionArrows();
       window.SanadHotfix.syncViewport();
+      window.SanadHotfix.syncPrivacyCopyDom();
     } catch (_) {}
     return;
   }
@@ -26,9 +27,13 @@
   }
 
   function normalizeArabicDigits(str) {
-    return String(str || '').replace(/[٠-٩]/g, function (d) {
-      return String.fromCharCode(d.charCodeAt(0) - 1632);
-    });
+    return String(str || '')
+      .replace(/[٠-٩]/g, function (d) {
+        return String.fromCharCode(d.charCodeAt(0) - 1632);
+      })
+      .replace(/[۰-۹]/g, function (d) {
+        return String.fromCharCode(d.charCodeAt(0) - 1776);
+      });
   }
 
   function normalizePeer(id) {
@@ -233,6 +238,8 @@
     });
   }
 
+  var viewportGuardsInstalled = false;
+
   function installViewportGuards() {
     if (document.documentElement) {
       if (isAndroidDevice()) document.documentElement.classList.add('sanad-platform-android');
@@ -241,6 +248,9 @@
 
     syncViewport();
     syncPrivacyCopyDom();
+
+    if (viewportGuardsInstalled) return;
+    viewportGuardsInstalled = true;
 
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', syncViewport, { passive: true });
@@ -269,7 +279,6 @@
           document.body.classList.remove('sanad-typing-active');
         }
         syncViewport();
-    syncPrivacyCopyDom();
       }, 120);
     }, true);
   }
@@ -465,7 +474,7 @@
       var dedup = new Map();
       for (var i = 0; i < store.contacts.length; i += 1) {
         var c = store.contacts[i];
-        var code = normalizePeer(c && c.code);
+        var code = normalizePeer(c && (c.code || c.sanadCode || c.cardNumber));
         if (!code) continue;
         var prev = dedup.get(code);
         dedup.set(code, prev ? Object.assign({}, prev, c, { code: code }) : Object.assign({}, c, { code: code }));
@@ -483,7 +492,7 @@
           m.threadId = threadId || to;
         } else {
           m.scope = 'personal';
-          m.from = normalizePeer(m.from);
+          m.from = normalizePeer(m.from || m.senderId);
           m.to = normalizePeer(m.to);
         }
         return true;
@@ -556,6 +565,7 @@
       deduplicateContactsDom();
       applyDirectionArrows();
       hardenAllCallVideos();
+      syncPrivacyCopyDom();
     };
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(run);
@@ -615,10 +625,9 @@
       return function (messages, threadId, viewerId) {
         var list = Array.isArray(messages) ? messages : [];
         if (!threadId) return orig.call(this, list, threadId, viewerId);
-        var filtered = list.filter(function (m) {
+        return list.filter(function (m) {
           return messageMatchesThread(m, threadId, viewerId);
         });
-        return filtered.length ? filtered : orig.call(this, list, threadId, viewerId);
       };
     });
 
@@ -775,10 +784,6 @@
     }, { once: true });
   }
 
-  neutralizeForcedReload();
-  installStabilityGuards();
-  bindApp();
-
   // -------------------------------------------------------------------------
   // 6) نصوص الخصوصية الموحّدة (SanadPrivacyCopy) وربطها بالواجهة
   // -------------------------------------------------------------------------
@@ -830,10 +835,15 @@
     });
   }
 
+  neutralizeForcedReload();
+  installStabilityGuards();
+  bindApp();
+
   window.SanadHotfix = {
     __version: VERSION,
     SUPPORT_LINE: SUPPORT_LINE,
     LEGACY_DUPLICATE: LEGACY_DUPLICATE,
+    LEGACY_WILDCARD: LEGACY_WILDCARD,
     normalizePeer: normalizePeer,
     isGroupId: isGroupId,
     messageMatchesThread: messageMatchesThread,

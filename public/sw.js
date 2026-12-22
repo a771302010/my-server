@@ -1,11 +1,14 @@
 /* Service Worker — SANAD / سَنَد (public/sw.js) */
-const CACHE_VERSION = 'sanad-sw-v8';
+const CACHE_VERSION = 'sanad-sw-v9';
 const CACHE_NAME = CACHE_VERSION;
 
 const CORE_ASSETS = [
   '/',
   '/index.html',
+  '/client.html',
+  '/admin.html',
   '/manifest.webmanifest',
+  '/icon.svg',
   '/icon-192.png',
   '/apple-touch-icon.png',
   '/manifest-client.json',
@@ -15,6 +18,7 @@ const CORE_ASSETS = [
   '/sanad-runtime-fix.js',
   '/sanad-server-bridge.js',
   '/sanad-sync-api.js',
+  '/sanad-hotfix.js',
   '/sanad-tabs.css'
 ];
 
@@ -42,7 +46,9 @@ function shouldBypassRequest(url, request) {
 }
 
 async function cachePutSafe(cacheName, requestOrUrl, response) {
-  if (!response || !response.ok || response.type !== 'basic' || response.redirected) return;
+  if (!response || !response.ok || response.status === 206 || response.type !== 'basic' || response.redirected) {
+    return;
+  }
   try {
     const cache = await caches.open(cacheName);
     await cache.put(requestOrUrl, response.clone());
@@ -58,7 +64,7 @@ self.addEventListener('install', (event) => {
         Promise.allSettled(
           CORE_ASSETS.map((asset) =>
             fetch(new Request(asset, { cache: 'no-store' }))
-              .then((res) => (res && res.ok ? cache.put(asset, res) : null))
+              .then((res) => (res && res.ok && res.status !== 206 ? cache.put(asset, res) : null))
               .catch(() => null)
           )
         )
@@ -109,7 +115,7 @@ self.addEventListener('message', (event) => {
   }
 
   if (data.type === 'GET_SW_VERSION' && event.ports && event.ports[0]) {
-    event.ports[0].postMessage({ version: CACHE_VERSION });
+    event.ports[0].postMessage({ version: CACHE_VERSION, coreCount: CORE_ASSETS.length });
   }
 });
 
@@ -135,6 +141,7 @@ self.addEventListener('fetch', (event) => {
         .catch(async () => {
           const cachedPage =
             (await caches.match(request)) ||
+            (await caches.match('/client.html')) ||
             (await caches.match('/index.html'));
           return (
             cachedPage ||
@@ -213,7 +220,11 @@ self.addEventListener('notificationclick', (event) => {
 
   const notifData = event.notification.data || {};
   const action = event.action || '';
-  const targetUrl = new URL(notifData.url || '/', self.location.origin).href;
+  const candidateUrl = new URL(notifData.url || '/', self.location.origin);
+  const targetUrl =
+    candidateUrl.origin === self.location.origin
+      ? candidateUrl.href
+      : `${self.location.origin}/`;
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {

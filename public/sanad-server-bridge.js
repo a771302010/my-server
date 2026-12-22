@@ -1,9 +1,17 @@
 function attachSanadServerBridge() {
   'use strict';
 
-  if (!window.SanadSyncApi || window.SanadBridge) return window.SanadBridge || null;
+  const existing = window.SanadServerBridge || window.SanadBridge;
+  if (!window.SanadSyncApi || existing) {
+    if (existing) {
+      window.SanadServerBridge = window.SanadServerBridge || existing;
+      window.SanadBridge = window.SanadBridge || existing;
+    }
+    return existing || null;
+  }
 
   const Sync = window.SanadSyncApi;
+  const CLIENT_STORAGE_KEY = 'sanad_clean_v2';
   let syncClient = null;
   let lifecycleBound = false;
 
@@ -14,13 +22,24 @@ function attachSanadServerBridge() {
       .replace(/[^\d]/g, '');
   }
 
+  function readLocalFallbackSession() {
+    try {
+      if (typeof localStorage === 'undefined') return null;
+      const raw = localStorage.getItem(CLIENT_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   function safeLoadSession() {
     try {
       if (typeof Sync.loadSession === 'function') {
-        return Sync.loadSession() || null;
+        const s = Sync.loadSession();
+        if (s && typeof s === 'object') return s;
       }
     } catch (_) {}
-    return null;
+    return readLocalFallbackSession();
   }
 
   function safeSaveSession(nextPatch) {
@@ -29,6 +48,9 @@ function attachSanadServerBridge() {
       const merged = Object.assign({}, current, nextPatch && typeof nextPatch === 'object' ? nextPatch : {});
       if (typeof Sync.saveSession === 'function') {
         return Sync.saveSession(merged);
+      }
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(CLIENT_STORAGE_KEY, JSON.stringify(merged));
       }
       return merged;
     } catch (_) {
@@ -50,7 +72,9 @@ function attachSanadServerBridge() {
 
   function getActiveSanadId() {
     const sess = safeLoadSession() || {};
-    const fromSess = clean88Local(sess.cardNumber || sess.cardDigits || sess.sanadCode || sess.sanadId || '');
+    const fromSess = clean88Local(
+      sess.cardNumber || sess.cardDigits || sess.sanadCode || sess.sanadId || sess.myNum || ''
+    );
     if (fromSess) return fromSess;
     try {
       const stUser = globalThis.state && globalThis.state.user ? globalThis.state.user : null;
@@ -60,12 +84,72 @@ function attachSanadServerBridge() {
     return '';
   }
 
+  function buildAuthHeaders(extraHeaders) {
+    const sess = safeLoadSession() || {};
+    const headers = Object.assign({}, extraHeaders || {});
+    const token = sess.sessionToken || sess.token || '';
+    const activeId = getActiveSanadId();
+    if (token && !headers.Authorization && !headers.authorization) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    if (activeId && !headers['X-Sanad-Id'] && !headers['x-sanad-id']) {
+      headers['X-Sanad-Id'] = activeId;
+    }
+    return headers;
+  }
+
+  async function bridgeFetch(url, options = {}) {
+    const opts = options && typeof options === 'object' ? options : {};
+    const timeoutMs = typeof opts.timeoutMs === 'number' ? opts.timeoutMs : 9000;
+    const mergedHeaders = buildAuthHeaders(opts.headers);
+    const hasJsonBody =
+      opts.body &&
+      typeof opts.body === 'object' &&
+      !(opts.body instanceof FormData) &&
+      !(opts.body instanceof Blob) &&
+      !(opts.body instanceof URLSearchParams);
+
+    const reqInit = Object.assign({}, opts, {
+      headers: Object.assign(
+        hasJsonBody && !mergedHeaders['Content-Type'] && !mergedHeaders['content-type']
+          ? { 'Content-Type': 'application/json' }
+          : {},
+        mergedHeaders
+      ),
+      body: hasJsonBody ? JSON.stringify(opts.body) : opts.body
+    });
+
+    if (typeof Sync.apiRequest === 'function' && String(url || '').startsWith('/api/') && !opts.rawFetch) {
+      try {
+        const apiRes = await Sync.apiRequest(url, {
+          method: reqInit.method || 'GET',
+          headers: reqInit.headers,
+          body: opts.body
+        });
+        if (apiRes && typeof apiRes === 'object' && ('ok' in apiRes || 'status' in apiRes)) {
+          return new Response(JSON.stringify(apiRes), {
+            status: apiRes.status || (apiRes.ok === false ? 400 : 200),
+            headers: { 'Content-Type': 'application/json' }
+          });
+        }
+      } catch (_) {}
+    }
+
+    const ctrl = typeof AbortController !== 'undefined' && !reqInit.signal ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      return await fetch(url, ctrl ? Object.assign({}, reqInit, { signal: ctrl.signal }) : reqInit);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   function syncUiFromSession() {
     const sess = safeLoadSession();
     if (!sess) return null;
 
     const subscriberName = sess.subscriberName || sess.name || 'مشترك سند';
-    const cardNumber = clean88Local(sess.cardNumber || sess.sanadCode || '');
+    const cardNumber = clean88Local(sess.cardNumber || sess.sanadCode || sess.myNum || '');
     const tier = sess.tier || 'TIER_1_VIP_10';
     const activated = Boolean(sess.activated || cardNumber);
 
@@ -159,7 +243,7 @@ function attachSanadServerBridge() {
   async function pushMessageToServer(msgObj) {
     const msg = msgObj && typeof msgObj === 'object' ? msgObj : {};
     const sess = safeLoadSession() || {};
-    const senderId = clean88Local(msg.senderId || sess.cardNumber || sess.cardDigits || '') || 'guest';
+    const senderId = clean88Local(msg.senderId || sess.cardNumber || sess.cardDigits || sess.myNum || '') || 'guest';
     const recipientPhone = clean88Local(msg.recipientPhone || msg.to || msg.peer88 || '');
     const audioUrl = msg.audioUrl || msg.audioDataUrl || '';
     const attachName = msg.attachName || msg.attachmentName || '';
@@ -240,7 +324,7 @@ function attachSanadServerBridge() {
       if (typeof globalThis.handleServerCallSignal === 'function') {
         globalThis.handleServerCallSignal(ev);
       }
-    } else if (ev.type === 'message_deleted' && ev.messageId) {
+    } else if (ev.type === 'message_deleted' && (ev.messageId || ev.id)) {
       if (typeof globalThis.handleServerMessageDeleted === 'function') {
         globalThis.handleServerMessageDeleted(ev);
       }
@@ -282,10 +366,20 @@ function attachSanadServerBridge() {
           try { syncClient.start(); } catch (_) {}
         }
       });
+      window.addEventListener('storage', (ev) => {
+        if (ev && ev.key === CLIENT_STORAGE_KEY) {
+          syncUiFromSession();
+        }
+      });
       window.addEventListener('sanad:session-synced', () => {
         const nextId = getActiveSanadId();
         if (syncClient && typeof syncClient.setSanadId === 'function' && nextId) {
           try { syncClient.setSanadId(nextId); } catch (_) {}
+        }
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && syncClient && typeof syncClient.start === 'function') {
+          try { syncClient.start(); } catch (_) {}
         }
       });
       window.addEventListener('pagehide', () => {
@@ -297,6 +391,7 @@ function attachSanadServerBridge() {
   }
 
   const bridge = {
+    fetch: bridgeFetch,
     syncUiFromSession,
     activateOnServer,
     verifyCardOnServer,
@@ -308,6 +403,7 @@ function attachSanadServerBridge() {
   };
 
   window.SanadBridge = bridge;
+  window.SanadServerBridge = bridge;
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {

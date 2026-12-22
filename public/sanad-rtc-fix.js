@@ -6,6 +6,8 @@
   const MAX_EVENTS = 250;
   const DEDUP_TTL_MS = 120_000;
   const FETCH_TIMEOUT_MS = 9_000;
+  const ICE_CACHE_KEY = "sanad_rtc_ice_cache_v1";
+  const ICE_CACHE_TTL_MS = 15 * 60 * 1000;
 
   const diag = {
     startedAt: Date.now(),
@@ -20,7 +22,8 @@
     remoteAudioTracks: new Map(), // callId/pc -> MediaStream
     remoteVideoTracks: new Map(),
     lastSignalPayload: null,
-    lastWs: null
+    lastWs: null,
+    presenceMap: new Map() // peerId -> { online, ts }
   };
 
   function logEvent(type, detail = {}) {
@@ -204,8 +207,102 @@
   window.addEventListener("focusout", () => setTimeout(unlockAndroidViewport, 180));
   window.addEventListener("pageshow", unlockAndroidViewport);
 
-  // 4) جلب ICE/TURN وتغليف RTCPeerConnection مع فصل الصوت عن الفيديو وإعادة الاتصال
+  // 4) مزامنة حالة الحضور (متصل / غير متصل)
+  function syncPresenceBadge(peerId, online = true) {
+    const id = digitsOnly(peerId);
+    const state = { online: Boolean(online), ts: Date.now() };
+    if (id) diag.presenceMap.set(id, state);
+    document.querySelectorAll("[data-presence-id], .peer-status, #peerStatus").forEach((el) => {
+      const targetId = digitsOnly(el.dataset.presenceId || el.dataset.peerId || id);
+      if (id && targetId && targetId !== id) return;
+      el.textContent = state.online ? "متصل الآن" : "غير متصل";
+      el.dataset.online = state.online ? "true" : "false";
+    });
+  }
+
+  // 5) تشغيل آمن للمقاطع الصوتية في الدردشة لتفادي «تعذر تشغيل المقطع الصوتي»
+  function base64ToBlob(b64, mime = "audio/mp4") {
+    const clean = String(b64 || "").replace(/^data:[^;]+;base64,/, "");
+    const bin = atob(clean);
+    const len = bin.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: mime });
+  }
+
+  async function playAudioSafe(source, existingAudioEl = null) {
+    if (!source) return { ok: false, reason: "empty_source" };
+    const audioEl = existingAudioEl || new Audio();
+    audioEl.preload = "auto";
+    audioEl.playsInline = true;
+    audioEl.muted = false;
+
+    let objectUrl = null;
+    try {
+      if (source instanceof MediaStream) {
+        audioEl.srcObject = source;
+      } else if (source instanceof Blob) {
+        objectUrl = URL.createObjectURL(source);
+        audioEl.src = objectUrl;
+      } else if (typeof source === "string") {
+        if (source.startsWith("data:audio/") || source.length > 1800) {
+          const mimeMatch = /^data:([^;]+);base64,/.exec(source);
+          const blob = base64ToBlob(source, mimeMatch?.[1] || "audio/mp4");
+          objectUrl = URL.createObjectURL(blob);
+          audioEl.src = objectUrl;
+        } else {
+          const sep = source.includes("?") ? "&" : "?";
+          audioEl.src = source.startsWith("blob:") ? source : `${source}${sep}_t=${Date.now()}`;
+        }
+      }
+
+      await audioEl.play();
+      if (objectUrl) {
+        audioEl.addEventListener("ended", () => URL.revokeObjectURL(objectUrl), { once: true });
+      }
+      logEvent("audio_play_ok", { isStream: source instanceof MediaStream });
+      return { ok: true, audioEl };
+    } catch (err) {
+      if (objectUrl) {
+        try { URL.revokeObjectURL(objectUrl); } catch (_) {}
+      }
+      diag.lastError = err?.message || String(err);
+      logEvent("audio_play_error", { error: diag.lastError });
+      return { ok: false, reason: diag.lastError };
+    }
+  }
+
+  // 6) جلب ICE/TURN وتغليف RTCPeerConnection مع فصل الصوت عن الفيديو وإعادة الاتصال
+  function readCachedIce() {
+    try {
+      const raw = localStorage.getItem(ICE_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed?.ts || Date.now() - parsed.ts > ICE_CACHE_TTL_MS) return null;
+      return Array.isArray(parsed.iceServers) && parsed.iceServers.length ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeCachedIce(iceServers, turnConfigured) {
+    try {
+      localStorage.setItem(ICE_CACHE_KEY, JSON.stringify({
+        ts: Date.now(),
+        iceServers,
+        turnConfigured: Boolean(turnConfigured)
+      }));
+    } catch (_) {}
+  }
+
   async function loadRtcConfig(retries = 2) {
+    const cached = readCachedIce();
+    if (cached && !diag.iceServersLoaded.length) {
+      diag.iceServersLoaded = cached.iceServers;
+      diag.turnConfigured = cached.turnConfigured;
+      window.__SANAD_ICE_SERVERS__ = cached.iceServers;
+    }
+
     for (let i = 0; i <= retries; i++) {
       try {
         const res = await fetchApi("/api/rtc/config", { cache: "no-store" });
@@ -214,6 +311,7 @@
           diag.iceServersLoaded = data.iceServers;
           diag.turnConfigured = Boolean(data.turnConfigured);
           window.__SANAD_ICE_SERVERS__ = data.iceServers;
+          writeCachedIce(data.iceServers, diag.turnConfigured);
           logEvent("rtc_config_loaded", {
             count: data.iceServers.length,
             turnConfigured: diag.turnConfigured
@@ -225,6 +323,9 @@
         logEvent("rtc_config_error", { attempt: i + 1, error: diag.lastError });
         if (i < retries) await new Promise((r) => setTimeout(r, 700 * (i + 1)));
       }
+    }
+    if (!diag.turnConfigured) {
+      updateCallBanner("تحذير: خادم TURN غير مضبوط — قد تفشل المكالمات خلف الجوال", "warn");
     }
     return null;
   }
@@ -402,6 +503,7 @@
     if (!signal) return;
     const callId = String(signal.callId || "default");
     const action = signal.action;
+    if (signal.from) syncPresenceBadge(signal.from, true);
 
     if (action === "offer" && signal.sdp && pc) {
       if (pc.signalingState !== "stable" && pc.signalingState !== "have-remote-offer") {
@@ -518,6 +620,8 @@
     canEditMessage,
     enforceEditPermissionsDom,
     unlockAndroidViewport,
+    syncPresenceBadge,
+    playAudioSafe,
     sendMessageSafe,
     handleIncomingSignal,
     sendSignalSafe,
@@ -538,6 +642,7 @@
         activePeerConnections: diag.pcs.size,
         remoteAudioStreams: diag.remoteAudioTracks.size,
         remoteVideoStreams: diag.remoteVideoTracks.size,
+        trackedPeers: diag.presenceMap.size,
         recentEvents: diag.events.slice(-30)
       };
     }

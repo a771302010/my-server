@@ -179,12 +179,17 @@ function attachSanadSyncApi() {
     return next;
   }
 
-  function clearSession() {
+  function clearSession(options) {
     const store = getStorage();
     if (!store) return;
+    const includeLegacy = Boolean(options && options.includeLegacy);
     try {
       store.removeItem(SESSION_STORAGE_KEY);
       store.removeItem(ACTIVE_SESSION_FALLBACK_KEY);
+      if (includeLegacy) {
+        store.removeItem(LEGACY_ACC_KEY);
+        store.removeItem(V15_STATE_KEY);
+      }
     } catch (_) {}
   }
 
@@ -329,6 +334,9 @@ function attachSanadSyncApi() {
     const sess = loadSession();
     const senderId = String(p.senderId || sess.cardDigits || sess.cardNumber || 'guest').trim();
     const senderName = String(p.senderName || sess.subscriberName || 'مشترك سند').trim();
+    const audioUrl = String(p.audioUrl || p.audioDataUrl || '');
+    const attachName = String(p.attachName || p.attachmentName || '');
+    const attachmentUrl = String(p.attachmentUrl || p.attachmentDataUrl || '');
 
     const body = {
       id: String(p.id || `m-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`),
@@ -338,9 +346,12 @@ function attachSanadSyncApi() {
       senderName,
       recipientPhone: normalizeCardDigits(p.recipientPhone || p.to || ''),
       text: String(p.text || ''),
-      audioUrl: String(p.audioUrl || p.audioDataUrl || ''),
-      attachName: String(p.attachName || p.attachmentName || ''),
-      attachmentUrl: String(p.attachmentUrl || p.attachmentDataUrl || ''),
+      audioUrl,
+      audioDataUrl: audioUrl,
+      attachName,
+      attachmentName: attachName,
+      attachmentUrl,
+      attachmentDataUrl: attachmentUrl,
       attachmentType: String(p.attachmentType || ''),
       createdAt: p.createdAt || new Date().toISOString()
     };
@@ -408,6 +419,16 @@ function attachSanadSyncApi() {
         });
       }
 
+      const deletedList = Array.isArray(data.deletedMessageIds)
+        ? data.deletedMessageIds
+        : (Array.isArray(data.deletedMessages) ? data.deletedMessages : []);
+      deletedList.forEach((item) => {
+        const msgId = typeof item === 'string' ? item : (item && (item.id || item.messageId));
+        if (msgId) {
+          onEvent({ type: 'message_deleted', id: String(msgId), messageId: String(msgId) });
+        }
+      });
+
       if (data.radio && typeof data.radio === 'object') {
         onEvent({ type: 'radio_state', radio: data.radio });
       }
@@ -468,7 +489,10 @@ function attachSanadSyncApi() {
 
         if (res && res.ok) {
           backoffMultiplier = 1;
-          sinceCursor = String(res.cursor || res.nextSince || res.ts || res.time || sinceCursor || '');
+          const nextCursor = res.cursor || res.nextSince || res.ts || res.time;
+          if (nextCursor !== undefined && nextCursor !== null && String(nextCursor).trim() !== '') {
+            sinceCursor = String(nextCursor);
+          }
           emitEvents(res);
           scheduleNext(baseIntervalMs);
         } else {
@@ -525,13 +549,18 @@ function attachSanadSyncApi() {
       stop,
       setSanadId,
       pollNow: pollOnce,
-      isRunning: () => running
+      isRunning: () => running,
+      getCursor: () => sinceCursor,
+      getSeenCount: () => seenMessageIds.size
     };
   }
 
   const api = {
     SESSION_STORAGE_KEY,
+    ACTIVE_SESSION_FALLBACK_KEY,
+    LEGACY_ACC_KEY,
     V15_STATE_KEY,
+    DEFAULT_API_BASES,
     normalizeCode,
     normalizeCardNumber: normalizeCardDigits,
     normalizeCardDigits,

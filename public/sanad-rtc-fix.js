@@ -3,27 +3,39 @@
   "use strict";
 
   const API_BASES = ["", "https://my-server-t0s5.onrender.com"];
-  const MAX_EVENTS = 250;
+  const MAX_EVENTS = 300;
   const DEDUP_TTL_MS = 120_000;
   const FETCH_TIMEOUT_MS = 9_000;
   const ICE_CACHE_KEY = "sanad_rtc_ice_cache_v1";
   const ICE_CACHE_TTL_MS = 15 * 60 * 1000;
+  const SIGNAL_POLL_MS = 2200;
 
   const diag = {
     startedAt: Date.now(),
     iceServersLoaded: [],
     turnConfigured: false,
+    iceTransportPolicy: "all",
     lastError: null,
     events: [],
-    pendingIce: new Map(), // callId -> RTCIceCandidateInit[]
+    pendingIce: new Map(),         // callId -> RTCIceCandidateInit[]
     pcs: new Set(),
+    pcMeta: new WeakMap(),
     inflightMsgIds: new Set(),
     sentMsgIds: new Set(),
-    remoteAudioTracks: new Map(), // callId/pc -> MediaStream
+    remoteAudioTracks: new Map(),
     remoteVideoTracks: new Map(),
     lastSignalPayload: null,
     lastWs: null,
-    presenceMap: new Map() // peerId -> { online, ts }
+    presenceMap: new Map(),
+    activeCallState: {
+      callId: "",
+      peerId: "",
+      kind: "audio",
+      phase: "idle", // idle | ringing | connecting | connected | reconnecting | ended
+      updatedAt: 0
+    },
+    pollTimer: null,
+    lastPollSignalsAt: 0
   };
 
   function logEvent(type, detail = {}) {
@@ -220,7 +232,7 @@
     });
   }
 
-  // 5) تشغيل آمن للمقاطع الصوتية في الدردشة لتفادي «تعذر تشغيل المقطع الصوتي»
+  // 5) تشغيل آمن للمقاطع الصوتية والبث المباشر
   function base64ToBlob(b64, mime = "audio/mp4") {
     const clean = String(b64 || "").replace(/^data:[^;]+;base64,/, "");
     const bin = atob(clean);
@@ -272,7 +284,23 @@
     }
   }
 
-  // 6) جلب ICE/TURN وتغليف RTCPeerConnection مع فصل الصوت عن الفيديو وإعادة الاتصال
+  function attachLiveStreamSafe(mediaEl, streamUrl) {
+    if (!mediaEl || !streamUrl) return;
+    let retries = 0;
+    const reconnect = () => {
+      if (retries >= 5) return;
+      retries += 1;
+      const sep = streamUrl.includes("?") ? "&" : "?";
+      mediaEl.src = `${streamUrl}${sep}_r=${Date.now()}`;
+      mediaEl.play?.().catch(() => {});
+    };
+    mediaEl.addEventListener("error", reconnect);
+    mediaEl.addEventListener("stalled", () => setTimeout(reconnect, 1200));
+    mediaEl.src = streamUrl;
+    mediaEl.play?.().catch(() => {});
+  }
+
+  // 6) جلب ICE/TURN وتغليف RTCPeerConnection مع إعادة الاتصال والتعافي
   function readCachedIce() {
     try {
       const raw = localStorage.getItem(ICE_CACHE_KEY);
@@ -285,12 +313,13 @@
     }
   }
 
-  function writeCachedIce(iceServers, turnConfigured) {
+  function writeCachedIce(iceServers, turnConfigured, iceTransportPolicy = "all") {
     try {
       localStorage.setItem(ICE_CACHE_KEY, JSON.stringify({
         ts: Date.now(),
         iceServers,
-        turnConfigured: Boolean(turnConfigured)
+        turnConfigured: Boolean(turnConfigured),
+        iceTransportPolicy
       }));
     } catch (_) {}
   }
@@ -300,6 +329,7 @@
     if (cached && !diag.iceServersLoaded.length) {
       diag.iceServersLoaded = cached.iceServers;
       diag.turnConfigured = cached.turnConfigured;
+      diag.iceTransportPolicy = cached.iceTransportPolicy || "all";
       window.__SANAD_ICE_SERVERS__ = cached.iceServers;
     }
 
@@ -310,8 +340,9 @@
         if (Array.isArray(data?.iceServers) && data.iceServers.length) {
           diag.iceServersLoaded = data.iceServers;
           diag.turnConfigured = Boolean(data.turnConfigured);
+          diag.iceTransportPolicy = data.iceTransportPolicy || "all";
           window.__SANAD_ICE_SERVERS__ = data.iceServers;
-          writeCachedIce(data.iceServers, diag.turnConfigured);
+          writeCachedIce(data.iceServers, diag.turnConfigured, diag.iceTransportPolicy);
           logEvent("rtc_config_loaded", {
             count: data.iceServers.length,
             turnConfigured: diag.turnConfigured
@@ -364,7 +395,7 @@
 
   function attachRemoteVideoStream(stream) {
     const remoteVideo = document.querySelector("#remoteVideo, [data-role='remote-video'], video.remote");
-    bindVideoPlayback(remoteVideo, stream, true); // الصوت يُشغّل عبر #remoteAudio لتفادي الصدى وحجب التشغيل التلقائي
+    bindVideoPlayback(remoteVideo, stream, true);
   }
 
   async function acquireMediaSafe(wantVideo = false) {
@@ -390,6 +421,15 @@
     }
   }
 
+  function ensureMediaTracksAlive() {
+    for (const [pc, stream] of diag.remoteAudioTracks.entries()) {
+      if (pc && pc.connectionState !== "closed" && stream) ensureRemoteAudioElement(stream);
+    }
+    for (const [pc, stream] of diag.remoteVideoTracks.entries()) {
+      if (pc && pc.connectionState !== "closed" && stream) attachRemoteVideoStream(stream);
+    }
+  }
+
   const NativePC = window.RTCPeerConnection;
   if (NativePC && !NativePC.__sanadWrapped) {
     function SanadPeerConnection(config = {}) {
@@ -402,7 +442,7 @@
         ];
 
       const mergedConfig = {
-        iceTransportPolicy: "all",
+        iceTransportPolicy: diag.iceTransportPolicy || "all",
         bundlePolicy: "max-bundle",
         rtcpMuxPolicy: "require",
         ...config,
@@ -411,10 +451,11 @@
 
       const pc = new NativePC(mergedConfig);
       diag.pcs.add(pc);
+      const meta = { restartAttempts: 0, lastIceRestartAt: 0 };
+      diag.pcMeta.set(pc, meta);
 
       const audioStream = new MediaStream();
       const videoStream = new MediaStream();
-      let restartAttempts = 0;
 
       const cleanup = () => {
         diag.pcs.delete(pc);
@@ -423,24 +464,46 @@
         logEvent("pc_closed", { remaining: diag.pcs.size });
       };
 
+      const triggerIceRecovery = (reason) => {
+        const now = Date.now();
+        if (meta.restartAttempts >= 3 || now - meta.lastIceRestartAt < 2500) return;
+        meta.restartAttempts += 1;
+        meta.lastIceRestartAt = now;
+        diag.activeCallState.phase = "reconnecting";
+        updateCallBanner("إعادة تثبيت مسار الصوت والفيديو...", "warn");
+        logEvent("pc_ice_recovery", { reason, attempt: meta.restartAttempts });
+        try {
+          if (typeof pc.restartIce === "function") pc.restartIce();
+        } catch (_) {}
+        if (diag.lastSignalPayload && ["offer", "answer", "accept"].includes(diag.lastSignalPayload.action)) {
+          sendSignalSafe(diag.lastWs, { ...diag.lastSignalPayload, iceRestart: true }, 1).catch(() => {});
+        }
+      };
+
       pc.addEventListener("connectionstatechange", () => {
         logEvent("pc_state", { state: pc.connectionState });
-        if (pc.connectionState === "failed" && restartAttempts < 2 && typeof pc.restartIce === "function") {
-          restartAttempts += 1;
-          try {
-            pc.restartIce();
-            updateCallBanner("إعادة ضبط اتصال المكالمة...", "warn");
-          } catch (_) {}
+        if (pc.connectionState === "connected") {
+          meta.restartAttempts = 0;
+          diag.activeCallState.phase = "connected";
+          ensureMediaTracksAlive();
+          updateCallBanner("متصل — الصوت والفيديو نشطان", "ok");
+        } else if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
+          triggerIceRecovery(pc.connectionState);
+        } else if (pc.connectionState === "closed") {
+          diag.activeCallState.phase = "ended";
+          cleanup();
         }
-        if (pc.connectionState === "closed") cleanup();
       });
 
       pc.addEventListener("iceconnectionstatechange", () => {
         logEvent("ice_state", { state: pc.iceConnectionState });
         if (pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed") {
+          meta.restartAttempts = 0;
+          diag.activeCallState.phase = "connected";
+          ensureMediaTracksAlive();
           updateCallBanner("متصل — الصوت والفيديو نشطان", "ok");
         } else if (pc.iceConnectionState === "failed") {
-          updateCallBanner("جاري إعادة محاولة الاتصال...", "warn");
+          triggerIceRecovery("ice_failed");
         }
       });
 
@@ -505,6 +568,14 @@
     const action = signal.action;
     if (signal.from) syncPresenceBadge(signal.from, true);
 
+    diag.activeCallState = {
+      callId,
+      peerId: digitsOnly(signal.from || diag.activeCallState.peerId),
+      kind: signal.callKind || signal.kind || "audio",
+      phase: action === "end" || action === "reject" || action === "timeout" ? "ended" : "ringing",
+      updatedAt: Date.now()
+    };
+
     if (action === "offer" && signal.sdp && pc) {
       if (pc.signalingState !== "stable" && pc.signalingState !== "have-remote-offer") {
         logEvent("sdp_offer_skipped", { callId, state: pc.signalingState });
@@ -512,11 +583,13 @@
       }
       await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
       await flushBufferedIce(pc, callId);
+      sendSignalSafe(diag.lastWs, { action: "ringing_ack", callId, from: getActiveSanadId(), to: signal.from }, 0).catch(() => {});
     } else if ((action === "answer" || action === "accept") && signal.sdp && pc) {
       if (pc.signalingState === "have-local-offer") {
         await pc.setRemoteDescription(new RTCSessionDescription(signal.sdp));
         await flushBufferedIce(pc, callId);
       }
+      diag.activeCallState.phase = "connecting";
       updateCallBanner("تم الرد — جاري فتح الصوت/الفيديو", "ok");
     } else if ((action === "candidate" || action === "ice") && (signal.candidate || signal.ice)) {
       const cand = signal.candidate || signal.ice;
@@ -537,6 +610,7 @@
       updateCallBanner("الطرف غير متصل حالياً — تم إرسال إشعار الرنين", "warn");
     } else if (action === "timeout" || action === "reject" || action === "end") {
       diag.pendingIce.delete(callId);
+      diag.activeCallState.phase = "ended";
       updateCallBanner(action === "timeout" ? "لم يتم الرد" : "انتهت المكالمة", "info");
     }
   }
@@ -582,6 +656,7 @@
         if (typeof pc.restartIce === "function") pc.restartIce();
       } catch (_) {}
     }
+    ensureMediaTracksAlive();
     if (diag.lastSignalPayload) {
       return sendSignalSafe(diag.lastWs, diag.lastSignalPayload, 1);
     }
@@ -594,10 +669,30 @@
     try {
       const res = await fetchApi(`/api/calls/signals?sanadId=${encodeURIComponent(id)}`, { cache: "no-store" });
       const data = await res.json().catch(() => ({}));
-      return Array.isArray(data?.signals) ? data.signals : [];
+      diag.lastPollSignalsAt = Date.now();
+      const signals = Array.isArray(data?.signals) ? data.signals : [];
+      if (signals.length && typeof window.onSanadCallSignals === "function") {
+        for (const sig of signals) {
+          try { window.onSanadCallSignals(sig); } catch (_) {}
+        }
+      }
+      return signals;
     } catch (_) {
       return [];
     }
+  }
+
+  function startSignalPolling() {
+    if (diag.pollTimer) return;
+    diag.pollTimer = setInterval(() => {
+      if (document.hidden) return;
+      const id = getActiveSanadId();
+      if (!id) return;
+      const wsOpen = diag.lastWs && diag.lastWs.readyState === WebSocket.OPEN;
+      if (!wsOpen || diag.activeCallState.phase === "ringing" || diag.activeCallState.phase === "connecting") {
+        pollPendingCallSignals(id).catch(() => {});
+      }
+    }, SIGNAL_POLL_MS);
   }
 
   const observer = new MutationObserver(() => {
@@ -622,6 +717,7 @@
     unlockAndroidViewport,
     syncPresenceBadge,
     playAudioSafe,
+    attachLiveStreamSafe,
     sendMessageSafe,
     handleIncomingSignal,
     sendSignalSafe,
@@ -629,6 +725,7 @@
     acquireMediaSafe,
     attachLocalVideoStream,
     attachRemoteVideoStream,
+    ensureMediaTracksAlive,
     retryCallConnection,
     report() {
       return {
@@ -638,6 +735,8 @@
             String(Array.isArray(s?.urls) ? s.urls.join(",") : s?.urls || "").includes("turn:")
           ),
         iceServersCount: diag.iceServersLoaded.length,
+        iceTransportPolicy: diag.iceTransportPolicy,
+        activeCallState: diag.activeCallState,
         lastError: diag.lastError,
         activePeerConnections: diag.pcs.size,
         remoteAudioStreams: diag.remoteAudioTracks.size,
@@ -650,4 +749,5 @@
 
   unlockAndroidViewport();
   loadRtcConfig();
+  startSignalPolling();
 })();

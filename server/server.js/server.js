@@ -35,7 +35,7 @@ const ADMIN_ACCESS_KEY = String(
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
 const STRICT_VERIFICATION = String(process.env.SANAD_STRICT_VERIFICATION || "true").toLowerCase() !== "false";
 const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
-const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.19.0-sanad-unified");
+const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.20.0-sanad-protocol-plus");
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -194,6 +194,19 @@ const LAYOUT_SAFE_CONFIG = {
   aiAssistantEnabled: true,
   presenceBroadcastEnabled: true,
   typingAndRecordingIndicators: true,
+  protocolFeatures: {
+    onlineGreenLamp: true,
+    receiptPeerLamp: true,
+    compactMessageSheet: true,
+    strictSenderOnlyEdit: true,
+    mutualAndAdminDelete: true,
+    blockStopsMessagingAndCalls: true,
+    multiAdminGroups: true,
+    channelSettingsPanel: true,
+    roomLockControls: true,
+    profileSecurityVault: true,
+    liveVideoInChat: true
+  },
   composerComfort: {
     autoGrowTextarea: true,
     keepFocusOnSend: true,
@@ -364,6 +377,8 @@ const defaultStore = {
   pushTokens: {},
   peerPresence: {},
   userIdentities: {},
+  blockedPeers: {},
+  privacySettings: {},
   webhookEvents: [],
   adminAuditLogs: [],
   waDeliveryStatuses: {},
@@ -378,11 +393,25 @@ const defaultStore = {
   },
   supportTickets: [],
   groups: [
-    { id: "grp-8801", name: "مجموعة سند الرئيسية", kind: "group", owner: SUPPORT_LINE, admins: [SUPPORT_LINE], members: [SUPPORT_LINE] },
-    { id: "chn-8802", name: "قناة إعلانات سند الرسمية", kind: "channel", owner: SUPPORT_LINE, admins: [SUPPORT_LINE], members: [SUPPORT_LINE] }
+    {
+      id: "grp-8801", name: "مجموعة سند الرئيسية", kind: "group",
+      description: "مجموعة رسمية للتنسيق والتواصل",
+      owner: SUPPORT_LINE, admins: [SUPPORT_LINE], members: [SUPPORT_LINE],
+      settings: { onlyAdminsPost: false, approveMembers: false, hideMembers: false, allowMemberInvites: true, locked: false }
+    },
+    {
+      id: "chn-8802", name: "قناة إعلانات سند الرسمية", kind: "channel",
+      description: "قناة بث رسمية من إدارة سند",
+      owner: SUPPORT_LINE, admins: [SUPPORT_LINE], members: [SUPPORT_LINE],
+      settings: { onlyAdminsPost: true, approveMembers: false, hideMembers: true, allowMemberInvites: false, locked: false }
+    }
   ],
   rooms: [
-    { code: "ROOM-8801", name: "غرفة العمليات المغلقة 8801", host: SUPPORT_LINE, members: [SUPPORT_LINE] }
+    {
+      code: "ROOM-8801", name: "غرفة العمليات المغلقة 8801",
+      host: SUPPORT_LINE, coHosts: [], members: [SUPPORT_LINE],
+      settings: { locked: false, maxParticipants: 25, e2eeStrict: true, allowVideo: true }
+    }
   ],
   calls: [],
   callSignals: {},
@@ -486,6 +515,30 @@ function verifySessionToken(token) {
   }
 }
 
+function isPeerBlocked(ownerId, targetId) {
+  const owner = normalizePeerId(ownerId);
+  const target = normalizePeerId(targetId);
+  if (!owner || !target || owner === target) return false;
+  const ownerBlocks = store.blockedPeers?.[owner] || [];
+  const targetBlocks = store.blockedPeers?.[target] || [];
+  return ownerBlocks.includes(target) || targetBlocks.includes(owner);
+}
+
+function getPrivacyForPeer(peerId) {
+  const norm = normalizePeerId(peerId);
+  const rec = store.privacySettings?.[norm] || {};
+  return {
+    hideOnlineStatus: Boolean(rec.hideOnlineStatus),
+    hideLastSeen: Boolean(rec.hideLastSeen),
+    readReceipts: rec.readReceipts !== false,
+    allowCallsFrom: ["everyone", "contacts", "nobody"].includes(rec.allowCallsFrom) ? rec.allowCallsFrom : "everyone",
+    allowMessagesFrom: ["everyone", "contacts", "nobody"].includes(rec.allowMessagesFrom) ? rec.allowMessagesFrom : "everyone",
+    screenLockPinEnabled: Boolean(rec.screenLockPinEnabled),
+    antiForward: Boolean(rec.antiForward),
+    updatedAt: rec.updatedAt || null
+  };
+}
+
 function scrubContactsMap(rawContacts, fallbackBase) {
   const out = { ...(fallbackBase || {}) };
   if (!rawContacts || typeof rawContacts !== "object") return out;
@@ -559,9 +612,40 @@ function scrubStoreData(candidate) {
         .slice(-MAX_STORED_MESSAGES)
     : [];
 
+  const groups = Array.isArray(src.groups) && src.groups.length
+    ? src.groups.map((g) => ({
+        ...g,
+        admins: Array.isArray(g.admins) && g.admins.length ? [...new Set(g.admins.map(normalizePeerId).filter(Boolean))] : [normalizePeerId(g.owner || SUPPORT_LINE)],
+        members: Array.isArray(g.members) ? [...new Set(g.members.map(normalizePeerId).filter(Boolean))] : [],
+        settings: {
+          onlyAdminsPost: g.kind === "channel" ? (g.settings?.onlyAdminsPost !== false) : Boolean(g.settings?.onlyAdminsPost),
+          approveMembers: Boolean(g.settings?.approveMembers),
+          hideMembers: g.kind === "channel" ? (g.settings?.hideMembers !== false) : Boolean(g.settings?.hideMembers),
+          allowMemberInvites: g.kind === "channel" ? false : (g.settings?.allowMemberInvites !== false),
+          locked: Boolean(g.settings?.locked)
+        }
+      }))
+    : base.groups;
+
+  const rooms = Array.isArray(src.rooms) && src.rooms.length
+    ? src.rooms.map((r) => ({
+        ...r,
+        coHosts: Array.isArray(r.coHosts) ? [...new Set(r.coHosts.map(normalizePeerId).filter(Boolean))] : [],
+        members: Array.isArray(r.members) ? [...new Set(r.members.map(normalizePeerId).filter(Boolean))] : [],
+        settings: {
+          locked: Boolean(r.settings?.locked),
+          maxParticipants: Number(r.settings?.maxParticipants || 25),
+          e2eeStrict: r.settings?.e2eeStrict !== false,
+          allowVideo: r.settings?.allowVideo !== false
+        }
+      }))
+    : base.rooms;
+
   return {
     ...base, ...src, users, contacts,
     cards: src.cards && typeof src.cards === "object" ? src.cards : {},
+    blockedPeers: src.blockedPeers && typeof src.blockedPeers === "object" ? src.blockedPeers : {},
+    privacySettings: src.privacySettings && typeof src.privacySettings === "object" ? src.privacySettings : {},
     offlineInbox: src.offlineInbox && typeof src.offlineInbox === "object" ? src.offlineInbox : {},
     offlineNotifications: src.offlineNotifications && typeof src.offlineNotifications === "object" ? src.offlineNotifications : {},
     pushSubscriptions: src.pushSubscriptions && typeof src.pushSubscriptions === "object" ? src.pushSubscriptions : {},
@@ -579,8 +663,8 @@ function scrubStoreData(candidate) {
       : base.preferences,
     supportTickets: Array.isArray(src.supportTickets) ? src.supportTickets.slice(-500) : [],
     messages,
-    groups: Array.isArray(src.groups) && src.groups.length ? src.groups : base.groups,
-    rooms: Array.isArray(src.rooms) && src.rooms.length ? src.rooms : base.rooms,
+    groups,
+    rooms,
     calls: Array.isArray(src.calls) ? src.calls.slice(-400) : [],
     callSignals: src.callSignals && typeof src.callSignals === "object" ? src.callSignals : {},
     stations: Object.values(RADIO_LIVE_META),
@@ -991,9 +1075,11 @@ function setPeerPresenceRecord({ sanadId, mode = "online", platform = "mobile", 
   const key = normalizeTargetKey(norm);
   const validMode = ["online", "offline", "stealth", "invisible"].includes(mode) ? mode : "online";
   const act = getPeerActivitySnapshot(norm);
+  const priv = getPrivacyForPeer(norm);
+  const effectiveMode = (priv.hideOnlineStatus && validMode === "online") ? "invisible" : validMode;
   const record = {
-    sanadId: norm, mode: validMode, activity: act.activity, activityTo: act.activityTo,
-    platform: String(platform || "mobile"), lastSeen: Number(ts) || Date.now(),
+    sanadId: norm, mode: effectiveMode, activity: act.activity, activityTo: act.activityTo,
+    platform: String(platform || "mobile"), lastSeen: priv.hideLastSeen ? null : (Number(ts) || Date.now()),
     updatedAt: new Date(Number(ts) || Date.now()).toISOString()
   };
   store.peerPresence[key] = record;
@@ -1002,6 +1088,8 @@ function setPeerPresenceRecord({ sanadId, mode = "online", platform = "mobile", 
 
 function isPeerOnline(peerId) {
   const norm = normalizePeerId(peerId);
+  const priv = getPrivacyForPeer(norm);
+  if (priv.hideOnlineStatus) return false;
   const set = onlineClients.get(norm);
   if (set && set.size) {
     return Array.from(set).some((e) => e.ws && e.ws.readyState === 1 && e.presence === "online");
@@ -1011,6 +1099,8 @@ function isPeerOnline(peerId) {
 
 function getClientPresence(sanadId) {
   const norm = normalizePeerId(sanadId);
+  const priv = getPrivacyForPeer(norm);
+  if (priv.hideOnlineStatus) return "invisible";
   const set = onlineClients.get(norm);
   if (set && set.size) {
     const entries = Array.from(set).filter((e) => e.ws && e.ws.readyState === 1);
@@ -1024,16 +1114,19 @@ function getClientPresence(sanadId) {
 function getPresenceSnapshotList() {
   const now = Date.now();
   return Object.values(store.peerPresence || {}).map((rec) => {
+    const priv = getPrivacyForPeer(rec.sanadId);
     const activeBySocket = isPeerOnline(rec.sanadId);
     const freshPing = now - (rec.lastSeen || 0) < PRESENCE_TTL_MS;
-    const effectiveMode = (rec.mode === "stealth" || rec.mode === "invisible")
-      ? rec.mode
+    const effectiveMode = (priv.hideOnlineStatus || rec.mode === "stealth" || rec.mode === "invisible")
+      ? "invisible"
       : ((activeBySocket || freshPing) && rec.mode === "online" ? "online" : "offline");
     const act = getPeerActivitySnapshot(rec.sanadId);
     return {
       ...rec,
       mode: effectiveMode,
       online: effectiveMode === "online",
+      lampColor: effectiveMode === "online" ? "green" : "gray",
+      lastSeen: priv.hideLastSeen ? null : rec.lastSeen,
       activity: effectiveMode === "online" ? act.activity : "idle",
       activityTo: effectiveMode === "online" ? act.activityTo : ""
     };
@@ -1055,8 +1148,27 @@ function broadcast(payload, targetIds = null, { skipInvisible = false } = {}) {
   return deliveredCount;
 }
 
+function findGroupById(targetId) {
+  return store.groups.find((g) => g.id === targetId) || null;
+}
+
+function findRoomByCode(code) {
+  return store.rooms.find((r) => r.code === code) || null;
+}
+
+function isSpaceAdmin(space, actorId) {
+  if (!space || !actorId) return false;
+  const norm = normalizePeerId(actorId);
+  if (norm === SUPPORT_LINE) return true;
+  if (space.owner && normalizePeerId(space.owner) === norm) return true;
+  if (space.host && normalizePeerId(space.host) === norm) return true;
+  const admins = Array.isArray(space.admins) ? space.admins.map(normalizePeerId) : [];
+  const coHosts = Array.isArray(space.coHosts) ? space.coHosts.map(normalizePeerId) : [];
+  return admins.includes(norm) || coHosts.includes(norm);
+}
+
 function getGroupOrRoomMembers(targetId) {
-  return store.groups.find((g) => g.id === targetId)?.members || store.rooms.find((r) => r.code === targetId)?.members || [];
+  return findGroupById(targetId)?.members || findRoomByCode(targetId)?.members || [];
 }
 
 function queueOfflineMessage(targetId, msg) {
@@ -1419,11 +1531,11 @@ function syncContactEverywhere(rawContact, { attachToGroupId = "", attachToRoomC
   if (contact.email) registerIdentityForAccount({ accountKey: contact.email, sanadCode: code, setActive: false });
   if (contact.phone) registerIdentityForAccount({ accountKey: contact.phone, sanadCode: code, setActive: false });
   if (attachToGroupId) {
-    const grp = store.groups.find((g) => g.id === attachToGroupId);
+    const grp = findGroupById(attachToGroupId);
     if (grp && !grp.members.includes(code)) grp.members.push(code);
   }
   if (attachToRoomCode) {
-    const room = store.rooms.find((r) => r.code === attachToRoomCode);
+    const room = findRoomByCode(attachToRoomCode);
     if (room) {
       room.members = Array.isArray(room.members) ? room.members : [];
       if (!room.members.includes(code)) room.members.push(code);
@@ -1553,6 +1665,21 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   const from = normalizePeerId(body.from || body.senderId || "");
   const to = normalizePeerId(body.to || body.recipientPhone || body.toNumber || body.threadId || "");
   if (!from || !to) return { ok: false, error: "invalid_parties" };
+
+  const isGroup = isGroupOrRoomId(to);
+  if (!isGroup && isPeerBlocked(from, to)) {
+    return { ok: false, error: "blocked_by_peer" };
+  }
+  if (!isGroup) {
+    const targetPrivacy = getPrivacyForPeer(to);
+    if (targetPrivacy.allowMessagesFrom === "nobody" && from !== SUPPORT_LINE) {
+      return { ok: false, error: "messages_disabled_by_peer" };
+    }
+    if (targetPrivacy.allowMessagesFrom === "contacts" && !isSavedInContacts(from, to) && from !== SUPPORT_LINE) {
+      return { ok: false, error: "contacts_only_messaging" };
+    }
+  }
+
   markPeerActivity(from);
   peerActivityState.delete(from);
   setPeerPresenceRecord({ sanadId: from, mode: "online", platform: "mobile", ts: Date.now() });
@@ -1588,22 +1715,21 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   );
   if (!hasContent) return { ok: false, error: "empty_message" };
 
-  const isGroup = isGroupOrRoomId(to);
   const scope = classifyThreadScope(to, body.scope);
   if (isGroup) {
-    const ch = store.groups.find((g) => g.id === to);
-    if (ch && ch.kind === "channel") {
-      const allowed = new Set([...(ch.admins || []), ch.owner, SUPPORT_LINE].filter(Boolean));
-      if (!allowed.has(from)) return { ok: false, error: "channel_read_only" };
+    const ch = findGroupById(to);
+    const room = findRoomByCode(to);
+    if (ch && (ch.kind === "channel" || ch.settings?.onlyAdminsPost)) {
+      if (!isSpaceAdmin(ch, from)) return { ok: false, error: "channel_read_only" };
+    }
+    if (ch?.settings?.locked && !isSpaceAdmin(ch, from)) return { ok: false, error: "space_locked" };
+    if (room?.settings?.locked && !isSpaceAdmin(room, from) && !room.members?.includes(from)) {
+      return { ok: false, error: "room_locked" };
     }
     const members = getGroupOrRoomMembers(to);
     if (!members.includes(from) && from !== SUPPORT_LINE) {
-      const grp = store.groups.find((g) => g.id === to);
-      if (grp) grp.members.push(from);
-      else {
-        const room = store.rooms.find((r) => r.code === to);
-        if (room) { room.members = room.members || []; room.members.push(from); }
-      }
+      if (ch && !ch.settings?.approveMembers) ch.members.push(from);
+      else if (room && !room.settings?.locked) { room.members = room.members || []; room.members.push(from); }
     }
   }
 
@@ -1623,7 +1749,8 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
     fullQuality: true, attachments: normalizedAttachments,
     folderEntries: Array.isArray(body.folderEntries) ? body.folderEntries.slice(0, 200) : [],
     viewOnce: Boolean(body.viewOnce || body.oneTime), openedOnce: Boolean(body.openedOnce), silent: Boolean(body.silent),
-    status: "✓", deliveryStatus: "sent", ttlSec, expiresAt: ttlSec > 0 ? Number(body.expiresAt || ts + ttlSec * 1000) : 0,
+    status: "✓", deliveryStatus: "sent", peerDelivered: false, peerRead: false,
+    ttlSec, expiresAt: ttlSec > 0 ? Number(body.expiresAt || ts + ttlSec * 1000) : 0,
     ts, time: body.time || new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
   };
 
@@ -1640,7 +1767,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
 
   let delivered = false;
   if (isGroup) {
-    const recipients = getGroupOrRoomMembers(to).filter((m) => m !== from);
+    const recipients = getGroupOrRoomMembers(to).filter((m) => m !== from && !isPeerBlocked(from, m));
     delivered = broadcast({ type: "new_message", message: msg }, recipients) > 0;
     if (!msg.silent) {
       for (const r of recipients) {
@@ -1660,13 +1787,21 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
     }
   }
   if (delivered) {
-    msg.status = "✓✓"; msg.deliveryStatus = "delivered";
-    broadcast({ type: "message_ack", id: msg.id, to, scope, delivered: true, status: "✓✓", deliveryStatus: "delivered" }, [from]);
+    msg.status = "✓✓"; msg.deliveryStatus = "delivered"; msg.peerDelivered = true;
+    broadcast({
+      type: "message_ack", id: msg.id, to, scope, delivered: true,
+      peerDelivered: true, status: "✓✓", deliveryStatus: "delivered"
+    }, [from]);
   }
   persistStore();
 
   if (senderWs && senderWs.readyState === 1) {
-    try { senderWs.send(JSON.stringify({ type: "message_ack", id: msg.id, to, scope, delivered, status: msg.status, deliveryStatus: msg.deliveryStatus })); } catch (_) {}
+    try {
+      senderWs.send(JSON.stringify({
+        type: "message_ack", id: msg.id, to, scope, delivered,
+        peerDelivered: Boolean(msg.peerDelivered), status: msg.status, deliveryStatus: msg.deliveryStatus
+      }));
+    } catch (_) {}
   }
   return { message: msg, deduped: false, delivered };
 }
@@ -1974,6 +2109,19 @@ app.post("/api/calls/signal", requireVerifiedClient({ minLevel: "otp" }), rateLi
   const from = req.verifiedActor?.id || normalizePeerId(sig.from);
   const rawTo = String(sig.to || "").trim();
   if (!from || !rawTo) return res.status(400).json({ ok: false, error: "invalid_parties" });
+
+  if (!isGroupOrRoomId(rawTo)) {
+    const toNorm = normalizePeerId(rawTo);
+    if (isPeerBlocked(from, toNorm)) return res.status(403).json({ ok: false, error: "blocked_by_peer" });
+    const targetPrivacy = getPrivacyForPeer(toNorm);
+    if (targetPrivacy.allowCallsFrom === "nobody" && from !== SUPPORT_LINE) {
+      return res.status(403).json({ ok: false, error: "calls_disabled_by_peer" });
+    }
+    if (targetPrivacy.allowCallsFrom === "contacts" && !isSavedInContacts(from, toNorm) && from !== SUPPORT_LINE) {
+      return res.status(403).json({ ok: false, error: "contacts_only_calls" });
+    }
+  }
+
   markPeerActivity(from);
   setPeerPresenceRecord({ sanadId: from, mode: "online", platform: "mobile", ts: Date.now() });
   const callKind = (sig.callKind || sig.kind) === "video" ? "video" : "audio";
@@ -1981,10 +2129,11 @@ app.post("/api/calls/signal", requireVerifiedClient({ minLevel: "otp" }), rateLi
   const rtc = buildIceServersConfig(sig.networkProfile || net.profile);
 
   if (isGroupOrRoomId(rawTo)) {
-    const members = getGroupOrRoomMembers(rawTo).filter((m) => m !== from);
+    const members = getGroupOrRoomMembers(rawTo).filter((m) => m !== from && !isPeerBlocked(from, m));
     const normSig = {
       ...sig, id: sig.id || ("sig_" + crypto.randomUUID()), callId: String(sig.callId || `gcall_${rawTo}`),
-      kind: callKind, callKind, direct: true, iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo,
+      kind: callKind, callKind, videoMode: sig.videoMode || (callKind === "video" ? "live_in_chat" : "audio_only"),
+      cameraFacing: sig.cameraFacing || "user", direct: true, iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo,
       from, to: rawTo, fromName: resolveDisplayName(from, rawTo), ts: Date.now()
     };
     applyCallLifecycle(normSig);
@@ -2005,7 +2154,8 @@ app.post("/api/calls/signal", requireVerifiedClient({ minLevel: "otp" }), rateLi
   if (!to) return res.status(400).json({ ok: false, error: "invalid_parties" });
   const normSig = {
     ...sig, id: sig.id || ("sig_" + crypto.randomUUID()), callId: String(sig.callId || `call_${from}_${to}`),
-    kind: callKind, callKind, direct: true, iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo,
+    kind: callKind, callKind, videoMode: sig.videoMode || (callKind === "video" ? "live_in_chat" : "audio_only"),
+    cameraFacing: sig.cameraFacing || "user", direct: true, iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo,
     from, to, fromName: resolveDisplayName(from, to), toName: resolveDisplayName(to, from), ts: Date.now()
   };
   applyCallLifecycle(normSig);
@@ -2028,12 +2178,13 @@ app.get("/api/presence/status", (req, res) => {
     const act = getPeerActivitySnapshot(targetId);
     const presence = getClientPresence(targetId);
     const online = presence === "online";
+    const priv = getPrivacyForPeer(targetId);
     const key = normalizeTargetKey(targetId);
     const rec = store.peerPresence[key] || null;
     return res.json({
-      ok: true, sanadId: targetId, presence, online,
+      ok: true, sanadId: targetId, presence, online, lampColor: online ? "green" : "gray",
       activity: online ? act.activity : "idle", activityTo: online ? act.activityTo : "",
-      lastSeen: rec?.lastSeen || lastActivityMap.get(targetId) || null
+      lastSeen: priv.hideLastSeen ? null : (rec?.lastSeen || lastActivityMap.get(targetId) || null)
     });
   }
   res.json({ ok: true, presence: getPresenceSnapshotList() });
@@ -2046,11 +2197,12 @@ app.get("/api/presence/peer/:id", (req, res) => {
   const act = getPeerActivitySnapshot(targetId);
   const presence = getClientPresence(targetId);
   const online = presence === "online";
+  const priv = getPrivacyForPeer(targetId);
   const rec = store.peerPresence[normalizeTargetKey(targetId)] || null;
   res.json({
-    ok: true, sanadId: targetId, presence, online,
+    ok: true, sanadId: targetId, presence, online, lampColor: online ? "green" : "gray",
     activity: online ? act.activity : "idle", activityTo: online ? act.activityTo : "",
-    lastSeen: rec?.lastSeen || lastActivityMap.get(targetId) || null
+    lastSeen: priv.hideLastSeen ? null : (rec?.lastSeen || lastActivityMap.get(targetId) || null)
   });
 });
 
@@ -2076,6 +2228,7 @@ app.post("/api/presence/update", rateLimit({ windowMs: 60_000, max: 240, keyPref
       mode: rec.mode,
       presence: rec.mode,
       online: true,
+      lampColor: "green",
       activity: actState,
       activityTo: actTo,
       lastSeen: rec.lastSeen,
@@ -2143,10 +2296,53 @@ app.post("/api/push/unsubscribe", (req, res) => {
   res.json({ ok: true });
 });
 
+/* Privacy & Block Endpoints */
+app.get("/api/privacy/settings", (req, res) => {
+  const sanadId = normalizePeerId(req.query?.sanadId || "");
+  if (!sanadId) return res.status(400).json({ ok: false, error: "missing_sanadId" });
+  res.json({ ok: true, sanadId, privacy: getPrivacyForPeer(sanadId), blocked: store.blockedPeers[sanadId] || [] });
+});
+
+app.post("/api/privacy/settings", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
+  const actor = req.verifiedActor.id;
+  const cur = getPrivacyForPeer(actor);
+  const next = {
+    hideOnlineStatus: req.body?.hideOnlineStatus !== undefined ? Boolean(req.body.hideOnlineStatus) : cur.hideOnlineStatus,
+    hideLastSeen: req.body?.hideLastSeen !== undefined ? Boolean(req.body.hideLastSeen) : cur.hideLastSeen,
+    readReceipts: req.body?.readReceipts !== undefined ? Boolean(req.body.readReceipts) : cur.readReceipts,
+    allowCallsFrom: ["everyone", "contacts", "nobody"].includes(req.body?.allowCallsFrom) ? req.body.allowCallsFrom : cur.allowCallsFrom,
+    allowMessagesFrom: ["everyone", "contacts", "nobody"].includes(req.body?.allowMessagesFrom) ? req.body.allowMessagesFrom : cur.allowMessagesFrom,
+    screenLockPinEnabled: req.body?.screenLockPinEnabled !== undefined ? Boolean(req.body.screenLockPinEnabled) : cur.screenLockPinEnabled,
+    antiForward: req.body?.antiForward !== undefined ? Boolean(req.body.antiForward) : cur.antiForward,
+    updatedAt: new Date().toISOString()
+  };
+  store.privacySettings[actor] = next;
+  persistStore();
+  res.json({ ok: true, sanadId: actor, privacy: next });
+});
+
+app.post("/api/contacts/block", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
+  const actor = req.verifiedActor.id;
+  const target = normalizePeerId(req.body?.targetId || req.body?.code || req.body?.sanadCode || "");
+  const action = req.body?.action === "unblock" ? "unblock" : "block";
+  if (!target || isGroupOrRoomId(target) || target === actor) return res.status(400).json({ ok: false, error: "invalid_target" });
+  const list = new Set(store.blockedPeers[actor] || []);
+  if (action === "block") list.add(target);
+  else list.delete(target);
+  store.blockedPeers[actor] = Array.from(list);
+  persistStore();
+  res.json({ ok: true, action, target, blocked: store.blockedPeers[actor] });
+});
+
 /* Groups, Channels & Closed Rooms Management */
 app.get("/api/spaces", (req, res) => {
   const sanadId = normalizePeerId(req.query?.sanadId || "");
-  const groups = store.groups.filter((g) => !sanadId || g.kind === "channel" || g.members?.includes(sanadId) || g.owner === sanadId);
+  const groups = store.groups
+    .filter((g) => !sanadId || g.kind === "channel" || g.members?.includes(sanadId) || g.owner === sanadId)
+    .map((g) => ({
+      ...g,
+      members: g.kind === "channel" && g.settings?.hideMembers && !isSpaceAdmin(g, sanadId) ? [] : g.members
+    }));
   const rooms = store.rooms.filter((r) => !sanadId || r.members?.includes(sanadId) || r.host === sanadId);
   res.json({ ok: true, groups, rooms });
 });
@@ -2155,11 +2351,19 @@ app.post("/api/spaces/create", requireVerifiedClient({ minLevel: "otp" }), (req,
   const actor = req.verifiedActor.id;
   const kind = req.body?.kind === "channel" ? "channel" : (req.body?.kind === "room" ? "room" : "group");
   const name = String(req.body?.name || "").trim().slice(0, 100);
+  const description = String(req.body?.description || "").trim().slice(0, 240);
+  const initialMembers = Array.isArray(req.body?.members)
+    ? [...new Set([actor, ...req.body.members.map(normalizePeerId).filter((m) => m && !isGroupOrRoomId(m))])]
+    : [actor];
   if (!name) return res.status(400).json({ ok: false, error: "name_required" });
 
   if (kind === "room") {
     const code = `ROOM-${crypto.randomInt(1000, 9999)}`;
-    const room = { code, name, host: actor, members: [actor], createdAt: new Date().toISOString() };
+    const room = {
+      code, name, description, host: actor, coHosts: [], members: initialMembers,
+      settings: { locked: false, maxParticipants: 25, e2eeStrict: true, allowVideo: true },
+      createdAt: new Date().toISOString()
+    };
     store.rooms.push(room);
     persistStore();
     broadcast({ type: "space_created", kind: "room", room });
@@ -2168,7 +2372,17 @@ app.post("/api/spaces/create", requireVerifiedClient({ minLevel: "otp" }), (req,
 
   const prefix = kind === "channel" ? "chn-" : "grp-";
   const id = `${prefix}${crypto.randomInt(1000, 9999)}`;
-  const group = { id, name, kind, owner: actor, admins: [actor], members: [actor], createdAt: new Date().toISOString() };
+  const group = {
+    id, name, description, kind, owner: actor, admins: [actor], members: initialMembers,
+    settings: {
+      onlyAdminsPost: kind === "channel" ? true : Boolean(req.body?.onlyAdminsPost),
+      approveMembers: Boolean(req.body?.approveMembers),
+      hideMembers: kind === "channel" ? true : Boolean(req.body?.hideMembers),
+      allowMemberInvites: kind === "channel" ? false : true,
+      locked: false
+    },
+    createdAt: new Date().toISOString()
+  };
   store.groups.push(group);
   persistStore();
   broadcast({ type: "space_created", kind, group });
@@ -2178,21 +2392,111 @@ app.post("/api/spaces/create", requireVerifiedClient({ minLevel: "otp" }), (req,
 app.post("/api/spaces/join", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
   const actor = req.verifiedActor.id;
   const targetId = String(req.body?.id || req.body?.code || "").trim();
-  const grp = store.groups.find((g) => g.id === targetId);
+  const grp = findGroupById(targetId);
   if (grp) {
+    if (grp.settings?.locked && !isSpaceAdmin(grp, actor)) return res.status(403).json({ ok: false, error: "space_locked" });
     grp.members = grp.members || [];
     if (!grp.members.includes(actor)) grp.members.push(actor);
     persistStore();
+    broadcast({ type: "space_updated", kind: grp.kind, group: grp });
     return res.json({ ok: true, kind: grp.kind, group: grp });
   }
-  const room = store.rooms.find((r) => r.code === targetId);
+  const room = findRoomByCode(targetId);
   if (room) {
+    if (room.settings?.locked && !isSpaceAdmin(room, actor)) return res.status(403).json({ ok: false, error: "room_locked" });
     room.members = room.members || [];
     if (!room.members.includes(actor)) room.members.push(actor);
     persistStore();
+    broadcast({ type: "space_updated", kind: "room", room });
     return res.json({ ok: true, kind: "room", room });
   }
   return res.status(404).json({ ok: false, error: "space_not_found" });
+});
+
+app.post("/api/spaces/members", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
+  const actor = req.verifiedActor.id;
+  const targetId = String(req.body?.id || req.body?.code || "").trim();
+  const memberId = normalizePeerId(req.body?.memberId || req.body?.sanadCode || "");
+  const action = ["add", "remove", "leave"].includes(req.body?.action) ? req.body.action : "add";
+  if (!targetId) return res.status(400).json({ ok: false, error: "missing_space_id" });
+
+  const space = findGroupById(targetId) || findRoomByCode(targetId);
+  if (!space) return res.status(404).json({ ok: false, error: "space_not_found" });
+
+  const isGrp = Boolean(space.id);
+  const canManage = isSpaceAdmin(space, actor) || (action === "add" && isGrp && space.kind === "group" && space.settings?.allowMemberInvites && space.members?.includes(actor));
+  if (action !== "leave" && !canManage) return res.status(403).json({ ok: false, error: "forbidden_member_manage" });
+
+  space.members = Array.isArray(space.members) ? space.members : [];
+  if (action === "leave") {
+    space.members = space.members.filter((m) => m !== actor);
+    if (Array.isArray(space.admins)) space.admins = space.admins.filter((m) => m !== actor);
+  } else if (action === "add") {
+    if (!memberId || isGroupOrRoomId(memberId)) return res.status(400).json({ ok: false, error: "invalid_member" });
+    if (!space.members.includes(memberId)) space.members.push(memberId);
+  } else if (action === "remove") {
+    if (!memberId) return res.status(400).json({ ok: false, error: "invalid_member" });
+    if (memberId === space.owner || memberId === space.host) return res.status(403).json({ ok: false, error: "cannot_remove_owner" });
+    space.members = space.members.filter((m) => m !== memberId);
+    if (Array.isArray(space.admins)) space.admins = space.admins.filter((m) => m !== memberId);
+  }
+
+  persistStore();
+  broadcast({ type: "space_updated", kind: isGrp ? space.kind : "room", [isGrp ? "group" : "room"]: space });
+  res.json({ ok: true, action, space });
+});
+
+app.post("/api/spaces/admins", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
+  const actor = req.verifiedActor.id;
+  const targetId = String(req.body?.id || req.body?.code || "").trim();
+  const memberId = normalizePeerId(req.body?.memberId || req.body?.sanadCode || "");
+  const action = req.body?.action === "demote" ? "demote" : "promote";
+  const space = findGroupById(targetId) || findRoomByCode(targetId);
+  if (!space) return res.status(404).json({ ok: false, error: "space_not_found" });
+  if (!isSpaceAdmin(space, actor)) return res.status(403).json({ ok: false, error: "forbidden_admin_manage" });
+  if (!memberId) return res.status(400).json({ ok: false, error: "invalid_member" });
+
+  if (space.id) {
+    space.members = space.members || [];
+    if (!space.members.includes(memberId)) space.members.push(memberId);
+    const admins = new Set(space.admins || []);
+    if (action === "promote") admins.add(memberId);
+    else if (memberId !== space.owner) admins.delete(memberId);
+    space.admins = Array.from(admins);
+  } else {
+    space.members = space.members || [];
+    if (!space.members.includes(memberId)) space.members.push(memberId);
+    const coHosts = new Set(space.coHosts || []);
+    if (action === "promote") coHosts.add(memberId);
+    else if (memberId !== space.host) coHosts.delete(memberId);
+    space.coHosts = Array.from(coHosts);
+  }
+
+  persistStore();
+  broadcast({ type: "space_updated", kind: space.kind || "room", [space.id ? "group" : "room"]: space });
+  res.json({ ok: true, action, space });
+});
+
+app.post("/api/spaces/settings", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
+  const actor = req.verifiedActor.id;
+  const targetId = String(req.body?.id || req.body?.code || "").trim();
+  const space = findGroupById(targetId) || findRoomByCode(targetId);
+  if (!space) return res.status(404).json({ ok: false, error: "space_not_found" });
+  if (!isSpaceAdmin(space, actor)) return res.status(403).json({ ok: false, error: "forbidden_settings" });
+
+  if (typeof req.body?.name === "string" && req.body.name.trim()) space.name = req.body.name.trim().slice(0, 100);
+  if (typeof req.body?.description === "string") space.description = req.body.description.trim().slice(0, 240);
+  space.settings = { ...(space.settings || {}) };
+  if (req.body?.settings && typeof req.body.settings === "object") {
+    for (const [k, v] of Object.entries(req.body.settings)) {
+      if (["onlyAdminsPost", "approveMembers", "hideMembers", "allowMemberInvites", "locked", "e2eeStrict", "allowVideo"].includes(k)) {
+        space.settings[k] = Boolean(v);
+      }
+    }
+  }
+  persistStore();
+  broadcast({ type: "space_updated", kind: space.kind || "room", [space.id ? "group" : "room"]: space });
+  res.json({ ok: true, space });
 });
 
 /* Force Sync Endpoint */
@@ -2457,11 +2761,16 @@ app.post("/api/cards/issue", requireCardAuthIfEnabled, requireVerifiedClient({ m
 /* Contacts, Messages, Calls, Support, AI */
 app.get("/api/contacts/directory", (req, res) => {
   const owner = normalizePeerId(req.query?.sanadId || ""), ownerBook = owner ? (store.users[owner]?.addressBook || {}) : {};
+  const blockedSet = new Set(owner ? (store.blockedPeers[owner] || []) : []);
   const contacts = Object.values(store.contacts).map((c) => {
     const presence = getClientPresence(c.code);
     const act = getPeerActivitySnapshot(c.code);
+    const priv = getPrivacyForPeer(c.code);
     return {
       ...c, name: ownerBook[c.code]?.name || c.name, online: presence === "online", presence,
+      lampColor: presence === "online" ? "green" : "gray",
+      lastSeen: priv.hideLastSeen ? null : (store.peerPresence[normalizeTargetKey(c.code)]?.lastSeen || null),
+      blocked: blockedSet.has(c.code),
       activity: presence === "online" ? act.activity : "idle", activityTo: presence === "online" ? act.activityTo : "",
       vcardUrl: `/api/contacts/${encodeURIComponent(c.code)}/vcard`
     };
@@ -2497,7 +2806,17 @@ app.get("/api/messages/sync", (req, res) => {
   const threadFilter = normalizePeerId(req.query?.threadId || "");
   const memberGroupIds = new Set([...store.groups.filter((g) => g.members?.includes(sanadId)).map((g) => g.id), ...store.rooms.filter((r) => r.members?.includes(sanadId)).map((r) => r.code)]);
   const offline = store.offlineInbox[sanadId] || [];
-  if (offline.length) delete store.offlineInbox[sanadId];
+  if (offline.length) {
+    for (const m of offline) {
+      if (m?.from) {
+        broadcast({
+          type: "delivery_receipt", id: m.id, by: sanadId, to: m.from,
+          peerDelivered: true, status: "✓✓", deliveryStatus: "delivered", ts: Date.now()
+        }, [m.from]);
+      }
+    }
+    delete store.offlineInbox[sanadId];
+  }
   const list = store.messages.filter((m) => {
     if (since && Number(m.ts || 0) <= since) return false;
     const allowed = isGroupOrRoomId(m.to) ? (memberGroupIds.has(m.to) || m.from === sanadId) : (m.from === sanadId || m.to === sanadId);
@@ -2512,20 +2831,31 @@ app.get("/api/messages/sync", (req, res) => {
 app.post("/api/messages/send", requireVerifiedClient({ minLevel: "otp" }), rateLimit({ windowMs: 60_000, max: 180, keyPrefix: "msg_send" }), (req, res) => {
   const payload = { ...(req.body || {}), from: req.verifiedActor?.id || req.body?.from };
   const result = storeAndDeliverMessage(payload, null);
-  if (result.error) return res.status(400).json({ ok: false, error: result.error });
+  if (result.error) return res.status(result.error === "blocked_by_peer" ? 403 : 400).json({ ok: false, error: result.error });
   res.json({ ok: true, deliveredRealtime: result.delivered, ...result });
 });
 app.post("/api/messages/ack", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
   const id = String(req.body?.id || "").trim();
   const mode = req.body?.status === "read" || req.body?.deliveryStatus === "read" ? "read" : "delivered";
-  const status = mode === "read" ? "👁" : "✓✓";
   const actorId = req.verifiedActor?.id || normalizePeerId(req.body?.actorId || req.body?.from || "");
   const msg = messagesById.get(id);
   if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
-  msg.status = status; msg.deliveryStatus = mode;
+  const senderPriv = getPrivacyForPeer(actorId);
+  const allowReadReceipt = mode !== "read" || senderPriv.readReceipts;
+  const effectiveMode = allowReadReceipt ? mode : "delivered";
+  const status = effectiveMode === "read" ? "👁" : "✓✓";
+  msg.peerDelivered = true;
+  if (effectiveMode === "read") msg.peerRead = true;
+  msg.status = status; msg.deliveryStatus = effectiveMode;
   persistStore();
-  if (actorId) broadcast({ type: mode === "read" ? "read_receipt" : "message_ack", id, from: actorId, status, deliveryStatus: mode }, [msg.from]);
-  res.json({ ok: true, id, status, deliveryStatus: mode });
+  if (actorId) {
+    broadcast({
+      type: effectiveMode === "read" ? "read_receipt" : "delivery_receipt",
+      id, by: actorId, from: actorId, peerDelivered: true, peerRead: Boolean(msg.peerRead),
+      status, deliveryStatus: effectiveMode
+    }, [msg.from]);
+  }
+  res.json({ ok: true, id, status, deliveryStatus: effectiveMode, peerDelivered: true, peerRead: Boolean(msg.peerRead) });
 });
 app.post("/api/messages/edit", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
   const id = String(req.body?.id || "").trim();
@@ -2533,25 +2863,38 @@ app.post("/api/messages/edit", requireVerifiedClient({ minLevel: "otp" }), (req,
   const editorId = req.verifiedActor?.id || normalizePeerId(req.headers["x-sanad-id"] || req.body?.editorId || req.body?.from || "");
   const msg = messagesById.get(id);
   if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
-  if (editorId && normalizePeerId(msg.from) !== editorId) return res.status(403).json({ ok: false, error: "forbidden_edit_not_sender" });
-  msg.text = text || msg.text; msg.edited = true; msg.editedAt = Date.now();
+  if (!editorId || normalizePeerId(msg.from) !== editorId) return res.status(403).json({ ok: false, error: "forbidden_edit_not_sender" });
+  if (!text) return res.status(400).json({ ok: false, error: "empty_text" });
+  msg.text = text; msg.edited = true; msg.editedAt = Date.now();
   persistStore();
-  broadcast({ type: "edit_message", id, text: msg.text, to: msg.to, edited: true }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
+  broadcast({ type: "edit_message", id, from: editorId, text: msg.text, to: msg.to, edited: true }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
   res.json({ ok: true, message: msg });
 });
 app.post("/api/messages/delete", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
   const id = String(req.body?.id || "").trim();
+  const scope = req.body?.scope === "me" ? "me" : "both";
   const actorId = req.verifiedActor?.id || normalizePeerId(req.headers["x-sanad-id"] || req.body?.actorId || req.body?.from || "");
   const msg = messagesById.get(id);
-  const to = msg?.to || "";
   if (!msg) return res.status(404).json({ ok: false, error: "not_found" });
-  const allowedParties = new Set(isGroupOrRoomId(msg.to) ? [...getGroupOrRoomMembers(msg.to), SUPPORT_LINE] : [normalizePeerId(msg.from), normalizePeerId(msg.to), SUPPORT_LINE]);
-  if (actorId && !allowedParties.has(actorId)) return res.status(403).json({ ok: false, error: "forbidden_delete" });
+  const to = msg.to || "";
+  const space = isGroupOrRoomId(to) ? (findGroupById(to) || findRoomByCode(to)) : null;
+  const isSender = actorId && normalizePeerId(msg.from) === actorId;
+  const isAdmin = space ? isSpaceAdmin(space, actorId) : false;
+  const allowedParties = new Set(isGroupOrRoomId(to) ? [...getGroupOrRoomMembers(to), SUPPORT_LINE] : [normalizePeerId(msg.from), normalizePeerId(to), SUPPORT_LINE]);
+  if (!actorId || !allowedParties.has(actorId)) return res.status(403).json({ ok: false, error: "forbidden_delete" });
+  if (scope === "both" && isGroupOrRoomId(to) && !isSender && !isAdmin) {
+    return res.status(403).json({ ok: false, error: "forbidden_delete_group_message" });
+  }
+  if (scope === "me") {
+    msg.hiddenFor = Array.from(new Set([...(msg.hiddenFor || []), actorId]));
+    persistStore();
+    return res.json({ ok: true, deleted: id, deletedId: id, scope: "me" });
+  }
   store.messages = store.messages.filter((m) => m.id !== id);
   messagesById.delete(id);
   persistStore();
-  broadcast({ type: "delete_message", id, to }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
-  res.json({ ok: true, deleted: id, deletedId: id });
+  broadcast({ type: "delete_message", id, by: actorId, to, scope: "both" }, isGroupOrRoomId(to) ? getGroupOrRoomMembers(to) : [msg.from, msg.to]);
+  res.json({ ok: true, deleted: id, deletedId: id, scope: "both" });
 });
 
 app.get("/api/calls", (req, res) => {
@@ -2805,7 +3148,9 @@ wss.on("connection", (ws, req) => {
         }
       }
       boundId = requestedId;
-      const presence = normalizePresence(data.presence || data.mode);
+      const priv = getPrivacyForPeer(boundId);
+      const requestedPresence = normalizePresence(data.presence || data.mode);
+      const presence = priv.hideOnlineStatus ? "invisible" : requestedPresence;
       const profile = normalizeNetworkProfile(data.networkProfile || connNet.profile);
       clientEntry = { ws, presence, networkProfile: profile };
 
@@ -2819,7 +3164,15 @@ wss.on("connection", (ws, req) => {
         if (!msg?.id || deliveredInboxIds.has(msg.id)) continue;
         deliveredInboxIds.add(msg.id);
         try { ws.send(JSON.stringify({ type: "new_message", message: msg })); } catch (_) {}
-        if (msg.from) broadcast({ type: "message_ack", id: msg.id, to: boundId, delivered: true, status: "✓✓", deliveryStatus: "delivered" }, [msg.from]);
+        if (msg.from) {
+          msg.peerDelivered = true;
+          msg.status = "✓✓";
+          msg.deliveryStatus = "delivered";
+          broadcast({
+            type: "delivery_receipt", id: msg.id, by: boundId, to: msg.from,
+            peerDelivered: true, status: "✓✓", deliveryStatus: "delivered", ts: Date.now()
+          }, [msg.from]);
+        }
       }
       delete store.offlineInbox[boundId];
       for (const notif of (store.offlineNotifications[boundId] || [])) { try { ws.send(JSON.stringify({ type: "app_notification", notification: notif })); } catch (_) {} }
@@ -2832,7 +3185,7 @@ wss.on("connection", (ws, req) => {
       persistStore();
 
       if (presence === "online") {
-        broadcast({ type: "presence_update", sanadId: boundId, mode: "online", presence: "online", online: true, activity: "idle", activityTo: "" }, null, { skipInvisible: true });
+        broadcast({ type: "presence_update", sanadId: boundId, mode: "online", presence: "online", online: true, lampColor: "green", activity: "idle", activityTo: "" }, null, { skipInvisible: true });
       }
       const rtc = buildIceServersConfig(profile);
       ws.send(JSON.stringify({
@@ -2846,7 +3199,8 @@ wss.on("connection", (ws, req) => {
     if (data.type === "presence_update" || data.type === "presence_ping") {
       const targetId = normalizePeerId(data.sanadId || data.from || boundId);
       if (boundId && targetId && targetId !== boundId) return;
-      const presence = normalizePresence(data.presence || data.mode);
+      const priv = getPrivacyForPeer(targetId);
+      const presence = priv.hideOnlineStatus ? "invisible" : normalizePresence(data.presence || data.mode);
       if (boundId && targetId === boundId && clientEntry) {
         clientEntry.presence = presence;
         if (data.networkProfile) clientEntry.networkProfile = normalizeNetworkProfile(data.networkProfile);
@@ -2860,7 +3214,7 @@ wss.on("connection", (ws, req) => {
         }
         const rec = setPeerPresenceRecord({ sanadId: targetId, mode: presence, platform: data.platform || "mobile", ts: Date.now() });
         if (presence === "online") {
-          broadcast({ type: "presence_update", sanadId: targetId, presence, online: true, ...rec }, null, { skipInvisible: true });
+          broadcast({ type: "presence_update", sanadId: targetId, presence, online: true, lampColor: "green", ...rec }, null, { skipInvisible: true });
         }
       }
       return;
@@ -2869,14 +3223,15 @@ wss.on("connection", (ws, req) => {
     if (data.type === "webrtc_offer" || data.type === "webrtc_answer" || data.type === "ice_candidate") {
       const from = getVerifiedWsSender(boundId, data.from), rawTo = String(data.to || "").trim();
       if (!from || !rawTo) return;
-      const targets = isGroupOrRoomId(rawTo) ? getGroupOrRoomMembers(rawTo).filter((m) => m !== from) : [normalizePeerId(rawTo)].filter(Boolean);
+      if (!isGroupOrRoomId(rawTo) && isPeerBlocked(from, rawTo)) return;
+      const targets = isGroupOrRoomId(rawTo) ? getGroupOrRoomMembers(rawTo).filter((m) => m !== from && !isPeerBlocked(from, m)) : [normalizePeerId(rawTo)].filter(Boolean);
       if (targets.length) broadcast({ ...data, from, to: rawTo }, targets);
       return;
     }
 
     if (data.type === "key_exchange") {
       const from = getVerifiedWsSender(boundId, data.from), to = normalizePeerId(data.to);
-      if (from && to && data.pubKey) broadcast({ type: "key_exchange", from, to, pubKey: data.pubKey }, [to]);
+      if (from && to && data.pubKey && !isPeerBlocked(from, to)) broadcast({ type: "key_exchange", from, to, pubKey: data.pubKey }, [to]);
       return;
     }
 
@@ -2885,6 +3240,7 @@ wss.on("connection", (ws, req) => {
       if (!from || !rawTo || from === rawTo || clientEntry?.presence !== "online") return;
       const isGroup = isGroupOrRoomId(rawTo), to = isGroup ? rawTo : normalizePeerId(rawTo);
       if (!to) return;
+      if (!isGroup && isPeerBlocked(from, to)) return;
       const requestedState = normalizeActivityState(data.activity || data.state || (data.active === false ? "idle" : "typing"));
       const active = data.active === false ? false : (requestedState !== "idle");
       const activity = active ? requestedState : "idle";
@@ -2901,18 +3257,41 @@ wss.on("connection", (ws, req) => {
     if (data.type === "read_receipt") {
       const from = getVerifiedWsSender(boundId, data.from), to = normalizePeerId(data.to), msgId = String(data.id || "");
       const msg = msgId ? messagesById.get(msgId) : null;
-      if (msg) { msg.status = "👁"; msg.deliveryStatus = "read"; persistStore(); }
-      if (from && to) broadcast({ type: "read_receipt", from, to, id: msgId, status: "👁", deliveryStatus: "read" }, [to]);
+      const priv = getPrivacyForPeer(from);
+      if (msg) {
+        msg.peerDelivered = true;
+        if (priv.readReceipts) {
+          msg.peerRead = true;
+          msg.status = "👁";
+          msg.deliveryStatus = "read";
+        } else {
+          msg.status = "✓✓";
+          msg.deliveryStatus = "delivered";
+        }
+        persistStore();
+      }
+      if (from && to) {
+        broadcast({
+          type: priv.readReceipts ? "read_receipt" : "delivery_receipt",
+          from, by: from, to, id: msgId, peerDelivered: true, peerRead: Boolean(msg?.peerRead),
+          status: priv.readReceipts ? "👁" : "✓✓",
+          deliveryStatus: priv.readReceipts ? "read" : "delivered"
+        }, [to]);
+      }
       return;
     }
 
     if (data.type === "edit_message") {
       const id = String(data.id || "").trim(), msg = messagesById.get(id), actor = getVerifiedWsSender(boundId, data.from);
-      if (msg && actor && normalizePeerId(msg.from) === actor) {
-        msg.text = String(data.text ?? msg.text).slice(0, 8000); msg.edited = true; msg.editedAt = Date.now();
-        persistStore();
-        broadcast({ type: "edit_message", id, text: msg.text, to: msg.to, edited: true }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
+      if (!msg || !actor || normalizePeerId(msg.from) !== actor) {
+        try { ws.send(JSON.stringify({ type: "edit_denied", id, error: "forbidden_edit_not_sender" })); } catch (_) {}
+        return;
       }
+      const nextText = String(data.text ?? "").trim().slice(0, 8000);
+      if (!nextText) return;
+      msg.text = nextText; msg.edited = true; msg.editedAt = Date.now();
+      persistStore();
+      broadcast({ type: "edit_message", id, from: actor, text: msg.text, to: msg.to, edited: true }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
       return;
     }
 
@@ -2921,7 +3300,7 @@ wss.on("connection", (ws, req) => {
       if (msg && actor) {
         msg.reactions = data.reactions && typeof data.reactions === "object" ? data.reactions : {};
         persistStore();
-        broadcast({ type: "reaction_update", id, reactions: msg.reactions, to: msg.to }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
+        broadcast({ type: "reaction_update", id, from: actor, reactions: msg.reactions, to: msg.to }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
       }
       return;
     }
@@ -2930,17 +3309,24 @@ wss.on("connection", (ws, req) => {
       const id = String(data.id || "").trim(), msg = messagesById.get(id);
       if (msg) {
         const actor = getVerifiedWsSender(boundId, data.from);
+        const space = isGroupOrRoomId(msg.to) ? (findGroupById(msg.to) || findRoomByCode(msg.to)) : null;
         const allowed = new Set(isGroupOrRoomId(msg.to) ? [...getGroupOrRoomMembers(msg.to), SUPPORT_LINE] : [msg.from, msg.to, SUPPORT_LINE]);
         if (!actor || !allowed.has(actor)) return;
+        if (isGroupOrRoomId(msg.to) && normalizePeerId(msg.from) !== actor && !isSpaceAdmin(space, actor)) return;
         store.messages = store.messages.filter((m) => m.id !== id); messagesById.delete(id); persistStore();
-        broadcast({ type: "delete_message", id, to: msg.to }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
+        broadcast({ type: "delete_message", id, by: actor, to: msg.to }, isGroupOrRoomId(msg.to) ? getGroupOrRoomMembers(msg.to) : [msg.from, msg.to]);
       }
       return;
     }
 
     if ((data.type === "new_message" || data.type === "chat") && (data.message || data.text)) {
       const rawMsg = data.message || data, verifiedFrom = getVerifiedWsSender(boundId, rawMsg.from);
-      if (verifiedFrom) storeAndDeliverMessage({ ...rawMsg, from: verifiedFrom }, ws);
+      if (verifiedFrom) {
+        const out = storeAndDeliverMessage({ ...rawMsg, from: verifiedFrom }, ws);
+        if (out.error) {
+          try { ws.send(JSON.stringify({ type: "message_error", id: rawMsg.id || "", error: out.error })); } catch (_) {}
+        }
+      }
       return;
     }
 
@@ -2950,8 +3336,8 @@ wss.on("connection", (ws, req) => {
       const callKind = (data.signal.callKind || data.signal.kind) === "video" ? "video" : "audio";
       const rtc = buildIceServersConfig(data.signal.networkProfile || clientEntry?.networkProfile || connNet.profile);
       if (isGroupOrRoomId(rawTo)) {
-        const members = getGroupOrRoomMembers(rawTo).filter((m) => m !== from);
-        const sig = { ...data.signal, from, to: rawTo, kind: callKind, callKind, direct: true, iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo, fromName: resolveDisplayName(from, rawTo) };
+        const members = getGroupOrRoomMembers(rawTo).filter((m) => m !== from && !isPeerBlocked(from, m));
+        const sig = { ...data.signal, from, to: rawTo, kind: callKind, callKind, videoMode: data.signal.videoMode || (callKind === "video" ? "live_in_chat" : "audio_only"), direct: true, iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo, fromName: resolveDisplayName(from, rawTo) };
         applyCallLifecycle(sig);
         broadcast({ type: "call_signal", signal: sig }, members);
         if (sig.action === "offer" || sig.action === "start" || sig.action === "group_join") {
@@ -2960,9 +3346,9 @@ wss.on("connection", (ws, req) => {
         return;
       }
       const to = normalizePeerId(rawTo);
-      if (!to) return;
+      if (!to || isPeerBlocked(from, to)) return;
       const callId = String(data.signal.callId || `call_${from}_${to}`);
-      const sig = { ...data.signal, callId, kind: callKind, callKind, direct: true, iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo, from, to, fromName: resolveDisplayName(from, to), toName: resolveDisplayName(to, from) };
+      const sig = { ...data.signal, callId, kind: callKind, callKind, videoMode: data.signal.videoMode || (callKind === "video" ? "live_in_chat" : "audio_only"), direct: true, iceServers: rtc.iceServers, androidSafeVideo: rtc.androidSafeVideo, from, to, fromName: resolveDisplayName(from, to), toName: resolveDisplayName(to, from) };
       applyCallLifecycle(sig);
       if (sig.action === "offer" || sig.action === "start") {
         deliverNotificationToPeer(to, buildAppNotification({ kind: "call", from, to, threadId: from, callKind, callId, ring: true }));
@@ -2985,8 +3371,11 @@ wss.on("connection", (ws, req) => {
       onlineClients.get(boundId).delete(clientEntry);
       if (!onlineClients.get(boundId).size) {
         onlineClients.delete(boundId); peerActivityState.delete(boundId);
+        const priv = getPrivacyForPeer(boundId);
         const rec = setPeerPresenceRecord({ sanadId: boundId, mode: "offline", ts: Date.now() });
-        if (rec) broadcast({ type: "presence_update", sanadId: boundId, mode: "offline", presence: "offline", online: false, activity: "idle", activityTo: "" }, null, { skipInvisible: true });
+        if (rec && !priv.hideOnlineStatus) {
+          broadcast({ type: "presence_update", sanadId: boundId, mode: "offline", presence: "offline", online: false, lampColor: "gray", activity: "idle", activityTo: "" }, null, { skipInvisible: true });
+        }
       }
     }
   });

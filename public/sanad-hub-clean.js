@@ -2,6 +2,7 @@
   'use strict';
 
   const STYLE_ID = 'sanad-clean-protocol-style';
+  const API_BASES = ['', 'https://my-server-t0s5.onrender.com'];
   const TIER_META = {
     POP: { code: 'SIM-POP', price: '$1' },
     BET: { code: 'SIM-BET', price: '$2.5' },
@@ -15,6 +16,7 @@
   };
 
   let hydrationInFlight = null;
+  let observersBound = false;
 
   function isEnglish() {
     return typeof document !== 'undefined' && document.documentElement.lang === 'en';
@@ -26,8 +28,8 @@
 
   function toAsciiDigits(val) {
     return String(val === undefined || val === null ? '' : val)
-      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
-      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776));
+      .replace(/[٠-٩]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1776));
   }
 
   function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
@@ -44,6 +46,19 @@
     return fetch(url, { ...options, signal: controller.signal }).finally(() => {
       clearTimeout(timer);
     });
+  }
+
+  async function fetchInternalJson(path) {
+    for (let i = 0; i < API_BASES.length; i++) {
+      const base = API_BASES[i];
+      try {
+        const res = await fetchWithTimeout(`${base}${path}`, { cache: 'no-store' }, 4500);
+        if (res && res.ok) {
+          return await res.json();
+        }
+      } catch (_) {}
+    }
+    return null;
   }
 
   function cleanTimeStr(raw) {
@@ -125,7 +140,7 @@
       syncState.textContent = labelText;
     }
 
-    document.querySelectorAll('span, div, button').forEach((el) => {
+    document.querySelectorAll('[data-status-pill], .status-pill, #statusValue, #syncState').forEach((el) => {
       if (el.children.length === 0) {
         const raw = (el.textContent || '').trim();
         if (/^(متصل|Connected)\s*[•·|-]\s*\d+\s*ms/i.test(raw)) {
@@ -150,7 +165,7 @@
     }
 
     const inputCard = toAsciiDigits(document.getElementById('cardNumber')?.value || '').trim();
-    const cardMatch = `${accCard} ${inputCard}`.match(/\b88\d{6}\b/);
+    const cardMatch = `${accCard} ${inputCard}`.match(/\b88\d{6,}\b/);
     const cardNum = cardMatch ? cardMatch[0] : '88XXXXXX';
 
     summaryEl.textContent = `${cardNum} • ${meta.code}`;
@@ -232,22 +247,12 @@
 
     if (marketEl) {
       let note = '';
-      try {
-        const sr = await fetchWithTimeout('/api/status', { cache: 'no-store' });
-        if (sr && sr.ok) {
-          const sj = await sr.json();
-          note = sj && sj.services && sj.services.marketNote ? String(sj.services.marketNote).trim() : '';
-        }
-      } catch (_) {}
+      const sj = await fetchInternalJson('/api/status');
+      note = sj && sj.services && sj.services.marketNote ? String(sj.services.marketNote).trim() : '';
 
       if (!note) {
-        try {
-          const mr = await fetchWithTimeout('/api/radio/state', { cache: 'no-store' });
-          if (mr && mr.ok) {
-            const mj = await mr.json();
-            note = mj && mj.state && mj.state.marketNote ? String(mj.state.marketNote).trim() : '';
-          }
-        } catch (_) {}
+        const mj = await fetchInternalJson('/api/radio/state');
+        note = mj && mj.state && mj.state.marketNote ? String(mj.state.marketNote).trim() : '';
       }
 
       if (note) {
@@ -270,35 +275,36 @@
     syncActiveCardSummary();
     hydrateTabsLiveData();
 
-    if (typeof MutationObserver !== 'undefined') {
-      const accCardEl = document.getElementById('accCardVal');
-      if (accCardEl) {
-        new MutationObserver(syncActiveCardSummary).observe(accCardEl, {
-          characterData: true,
-          childList: true,
-          subtree: true
-        });
-      }
+    if (observersBound || typeof MutationObserver === 'undefined') return;
+    observersBound = true;
 
-      const tierEl = document.getElementById('tier');
-      if (tierEl) {
-        tierEl.addEventListener('change', syncActiveCardSummary);
-      }
+    const accCardEl = document.getElementById('accCardVal');
+    if (accCardEl) {
+      new MutationObserver(syncActiveCardSummary).observe(accCardEl, {
+        characterData: true,
+        childList: true,
+        subtree: true
+      });
+    }
 
-      const cardInputEl = document.getElementById('cardNumber');
-      if (cardInputEl) {
-        cardInputEl.addEventListener('input', syncActiveCardSummary);
-      }
+    const tierEl = document.getElementById('tier');
+    if (tierEl) {
+      tierEl.addEventListener('change', syncActiveCardSummary);
+    }
 
-      if (document.documentElement) {
-        new MutationObserver(() => {
-          cleanRepeatedStatusLabels();
-          syncActiveCardSummary();
-        }).observe(document.documentElement, {
-          attributes: true,
-          attributeFilter: ['lang']
-        });
-      }
+    const cardInputEl = document.getElementById('cardNumber');
+    if (cardInputEl) {
+      cardInputEl.addEventListener('input', syncActiveCardSummary);
+    }
+
+    if (document.documentElement) {
+      new MutationObserver(() => {
+        cleanRepeatedStatusLabels();
+        syncActiveCardSummary();
+      }).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['lang']
+      });
     }
   }
 

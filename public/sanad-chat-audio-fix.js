@@ -495,6 +495,7 @@
       let selectedKey = 'vip10';
       let pendingData = null;
       let lastVoucherCode = '';
+      let isConfirming = false;
 
       const t = () => UI_TEXT[currentLang] || UI_TEXT.ar;
       const normalizeDigits = (val) => {
@@ -523,6 +524,27 @@
         } catch (_) {}
       }
 
+      function getStoredToken() {
+        try {
+          return localStorage.getItem('sanad_session_token') || localStorage.getItem('sanadToken') || '';
+        } catch (_) {
+          return '';
+        }
+      }
+
+      function getStoredSanadId() {
+        try {
+          return normalizeDigits(
+            localStorage.getItem('sanad_active_code') ||
+            localStorage.getItem('sanadCode') ||
+            localStorage.getItem('sanadId') ||
+            ''
+          );
+        } catch (_) {
+          return '';
+        }
+      }
+
       async function getJsonWithFallback(paths) {
         for (const base of API_BASES) {
           const cleanBase = base.replace(/\/+$/, '');
@@ -546,7 +568,7 @@
         const health = await getJsonWithFallback(['/api/health', '/health']);
         const rtcCfg = await getJsonWithFallback(['/api/rtc/config', '/api/webrtc/config']);
         const iceServers = Array.isArray(rtcCfg?.data?.iceServers) ? rtcCfg.data.iceServers : [];
-        const hasTurn = iceServers.some((s) => {
+        const hasTurn = Boolean(rtcCfg?.data?.turnConfigured) || iceServers.some((s) => {
           const urls = Array.isArray(s.urls) ? s.urls : [s.urls];
           return urls.some((u) => /^turns?:/i.test(String(u || '')));
         });
@@ -555,15 +577,26 @@
         diagEl.textContent = `الخادم: ${apiState} • المكالمات: ${turnState} • ملاحظة: نافذة الميكروفون قفل أمني من المتصفح وليست اختراقاً.`;
       }
 
-      async function postJsonWithFallback(paths, payload) {
+      async function postJsonWithFallback(paths, payload, extraHeaders = {}) {
         let lastErr = null;
+        const token = extraHeaders.Authorization ? '' : getStoredToken();
+        const sanadId = extraHeaders['x-sanad-id'] || getStoredSanadId();
+
         for (const base of API_BASES) {
           const cleanBase = base.replace(/\/+$/, '');
+          const isSameOrigin = cleanBase === '' || cleanBase === location.origin;
+          const headers = {
+            'Content-Type': 'application/json',
+            ...(isSameOrigin && token ? { Authorization: `Bearer ${token}` } : {}),
+            ...(sanadId ? { 'x-sanad-id': sanadId } : {}),
+            ...extraHeaders
+          };
+
           for (const p of paths) {
             try {
               const res = await fetch(`${cleanBase}${p}`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers,
                 body: JSON.stringify(payload)
               });
               let data = null;
@@ -596,10 +629,16 @@
         if ('indexedDB' in window) {
           try {
             const req = indexedDB.open('sanad_vault_db', 1);
-            req.onupgradeneeded = () => { req.result.createObjectStore('state'); };
+            req.onupgradeneeded = () => {
+              if (!req.result.objectStoreNames.contains('state')) {
+                req.result.createObjectStore('state');
+              }
+            };
             req.onsuccess = () => {
-              const tx = req.result.transaction('state', 'readwrite');
-              tx.objectStore('state').put(snap, 'snapshot');
+              try {
+                const tx = req.result.transaction('state', 'readwrite');
+                tx.objectStore('state').put(snap, 'snapshot');
+              } catch (_) {}
             };
           } catch (_) {}
         }
@@ -610,6 +649,15 @@
           const card88 = normalizeDigits(payload.cardNumber || payload.sanadCode || '');
           const sessionObj = { ...payload, cardNumber: card88, sanadCode: card88, savedAt: new Date().toISOString() };
           localStorage.setItem('sanad_active_session', JSON.stringify(sessionObj));
+          if (card88) {
+            localStorage.setItem('sanad_active_code', card88);
+            localStorage.setItem('sanadCode', card88);
+            localStorage.setItem('sanadId', card88);
+          }
+          if (payload.sessionToken) {
+            localStorage.setItem('sanad_session_token', payload.sessionToken);
+            localStorage.setItem('sanadToken', payload.sessionToken);
+          }
 
           if (window.SanadSyncApi && typeof window.SanadSyncApi.saveSession === 'function') {
             window.SanadSyncApi.saveSession(sessionObj);
@@ -708,7 +756,9 @@
         const tierObj = TIERS.find((item) => item.key === selectedKey) || TIERS[0];
         document.getElementById('heroCard')?.classList.toggle('vip-hero', selectedKey === 'vip10');
         document.querySelectorAll('.tier-card').forEach((el) => {
-          el.classList.toggle('selected', el.getAttribute('data-key') === tierObj.key);
+          const isSel = el.getAttribute('data-key') === tierObj.key;
+          el.classList.toggle('selected', isSel);
+          el.setAttribute('aria-pressed', isSel ? 'true' : 'false');
         });
         document.getElementById('selectedTierLabel').textContent = currentLang === 'en' ? tierObj.nameEn : tierObj.nameAr;
         document.getElementById('previewPrefixBadge').textContent = tierObj.prefix;
@@ -719,7 +769,7 @@
         const grid = document.getElementById('tiersGrid');
         if (!grid) return;
         grid.innerHTML = TIERS.map((tier) => `
-          <div class="tier-card ${tier.key === selectedKey ? 'selected' : ''}" data-key="${tier.key}" role="button" tabindex="0">
+          <div class="tier-card ${tier.key === selectedKey ? 'selected' : ''}" data-key="${tier.key}" role="button" tabindex="0" aria-pressed="${tier.key === selectedKey ? 'true' : 'false'}">
             <div class="tier-name">${currentLang === 'en' ? tier.nameEn : tier.nameAr}</div>
             <div class="tier-price ltr">${tier.price}</div>
             <div class="tier-specs">${currentLang === 'en' ? tier.specsEn : tier.specsAr}</div>
@@ -785,11 +835,13 @@
       }
 
       async function confirmOtp() {
+        if (isConfirming) return;
         const dict = t();
         if (!pendingData) return setStatus(dict.missingContactErr, 'err');
         const rawCode = normalizeDigits(document.getElementById('otpCodeInp').value || '');
         if (!OTP_REGEX.test(rawCode)) return setStatus(dict.invalidOtpFormatErr, 'err');
 
+        isConfirming = true;
         const confirmBtn = document.getElementById('confirmOtpBtn');
         confirmBtn.disabled = true;
 
@@ -800,7 +852,10 @@
             target: pendingData.target || pendingData.email || pendingData.phone,
             email: pendingData.email,
             phone: pendingData.phone,
-            code: rawCode
+            code: rawCode,
+            planId: pendingData.tier || selectedKey,
+            fullName: pendingData.name,
+            countryCode: pendingData.countryCode
           });
           const res = otpResult && otpResult.res;
           const data = otpResult && otpResult.data;
@@ -811,19 +866,27 @@
 
           const tierObj = TIERS.find((item) => item.key === pendingData.tier) || TIERS[0];
           const contact = pendingData.email || pendingData.phone || pendingData.target;
+          const verifiedCode = normalizeDigits(data?.sanadCode || '');
+          const sessionToken = String(data?.sessionToken || '').trim();
+
+          const cardHeaders = {
+            ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
+            ...(verifiedCode ? { 'x-sanad-id': verifiedCode } : {})
+          };
 
           const cardRes = await postJsonWithFallback(['/api/cards/issue'], {
-            ownerCode: 'account',
+            ownerCode: verifiedCode || 'account',
+            sanadCode: verifiedCode || undefined,
             planId: tierObj.planId,
             fullName: pendingData.name,
             country: pendingData.countryCode,
             contact
-          });
+          }, cardHeaders);
 
           const issuedCard = cardRes?.data?.card || null;
-          const issuedCard88 = normalizeDigits(issuedCard?.sanadNumber || cardRes?.data?.activeNumber || '');
+          const issuedCard88 = normalizeDigits(issuedCard?.sanadNumber || cardRes?.data?.activeNumber || verifiedCode || '');
           const voucherCode = String(issuedCard?.voucherCode || cardRes?.data?.autoFillCode || '').trim();
-          const sessionToken = String(data?.sessionToken || cardRes?.data?.sessionToken || '').trim();
+          const finalToken = String(cardRes?.data?.sessionToken || sessionToken || '').trim();
 
           if (!issuedCard88) {
             return setStatus('تعذر إصدار رقم فريد من الخادم.', 'err');
@@ -841,7 +904,7 @@
             cardNumber: issuedCard88,
             sanadCode: issuedCard88,
             protocolCode: issuedCard88,
-            sessionToken,
+            sessionToken: finalToken,
             voucherCode,
             planId: tierObj.planId,
             tierTitle: tierObj.nameAr,
@@ -859,6 +922,7 @@
         } catch (_) {
           setStatus(dict.networkErr, 'err');
         } finally {
+          isConfirming = false;
           confirmBtn.disabled = false;
         }
       }

@@ -35,7 +35,7 @@ const ADMIN_ACCESS_KEY = String(
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
 const STRICT_VERIFICATION = String(process.env.SANAD_STRICT_VERIFICATION || "true").toLowerCase() !== "false";
 const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
-const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.20.0-sanad-protocol-plus");
+const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.21.0-sanad-protocol-plus");
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -1938,6 +1938,7 @@ app.use((req, res, next) => {
   res.setHeader("Vary", "X-Sanad-Network, Accept-Encoding");
   if (
     req.path === "/sw.js" ||
+    req.path === "/manifest.webmanifest" ||
     req.path === "/sanad-hotfix.js" ||
     req.path === "/sanad-runtime-fix.js" ||
     req.path === "/sanad-audio-engine.js" ||
@@ -2018,9 +2019,9 @@ function handleManifest(_req, res) {
     lang: "ar",
     dir: "rtl",
     icons: [
-      { src: "/icon-192.png?v=20261223", sizes: "192x192", type: "image/png", purpose: "any maskable" },
-      { src: "/icon-512.png?v=20261223", sizes: "512x512", type: "image/png", purpose: "any maskable" },
-      { src: "/icon.svg?v=20261223", sizes: "any", type: "image/svg+xml", purpose: "any" }
+      { src: "/icon-192.png?v=20261227", sizes: "192x192", type: "image/png", purpose: "any maskable" },
+      { src: "/icon-512.png?v=20261227", sizes: "512x512", type: "image/png", purpose: "any maskable" },
+      { src: "/icon.svg?v=20261227", sizes: "any", type: "image/svg+xml", purpose: "any" }
     ]
   });
 }
@@ -2064,6 +2065,22 @@ app.head(["/api/uploads/audio/:fileName", "/uploads/audio/:fileName"], (req, res
 });
 
 app.use("/uploads", express.static(UPLOADS_DIR, { maxAge: "7d", etag: true, acceptRanges: true }));
+
+/* Version & Session Compatibility */
+app.get("/api/version", (_req, res) => {
+  res.json({ ok: true, version: APP_BUILD_VERSION, swCacheVersion: "sanad-sw-v13", pushEnabled, uptimeSec: Math.floor((Date.now() - startedAt) / 1000) });
+});
+
+app.get("/api/client/session", (req, res) => {
+  const authHeader = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "").trim();
+  const tokenData = verifySessionToken(authHeader);
+  const sanadId = normalizePeerId(tokenData?.sub || req.query?.sanadId || req.headers["x-sanad-id"] || "");
+  if (!sanadId || !tokenData || normalizePeerId(tokenData.sub) !== sanadId) {
+    return res.status(401).json({ ok: false, authenticated: false, error: "session_invalid" });
+  }
+  const contact = store.contacts[sanadId] || null;
+  res.json({ ok: true, authenticated: true, sanadId, level: tokenData.lvl, expiresAt: tokenData.exp, contact });
+});
 
 /* Network Profile & RTC Endpoints */
 app.get("/api/network/profile", (req, res) => {
@@ -2285,6 +2302,23 @@ app.post("/api/push/subscribe", rateLimit({ windowMs: 60_000, max: 30, keyPrefix
   store.pushSubscriptions[sanadId] = list.slice(-10);
   persistStore();
   res.json({ ok: true, count: store.pushSubscriptions[sanadId].length, pushEnabled });
+});
+app.post("/api/push/subscription-change", rateLimit({ windowMs: 60_000, max: 30, keyPrefix: "push_sub_chg" }), (req, res) => {
+  const sanadId = normalizePeerId(req.body?.sanadId || req.body?.sanadCode || "");
+  const oldEndpoint = String(req.body?.oldEndpoint || "").trim();
+  const sub = req.body?.subscription;
+  if (!sanadId || isGroupOrRoomId(sanadId)) return res.status(400).json({ ok: false, error: "invalid_sanadId" });
+  let list = Array.isArray(store.pushSubscriptions[sanadId]) ? store.pushSubscriptions[sanadId] : [];
+  if (oldEndpoint) list = list.filter((x) => x?.endpoint !== oldEndpoint);
+  if (sub?.endpoint) {
+    const rec = { endpoint: String(sub.endpoint), expirationTime: sub.expirationTime ?? null, keys: sub.keys || {}, updatedAt: new Date().toISOString() };
+    const idx = list.findIndex((x) => x?.endpoint === sub.endpoint);
+    if (idx >= 0) list[idx] = rec; else list.push(rec);
+  }
+  if (list.length) store.pushSubscriptions[sanadId] = list.slice(-10);
+  else delete store.pushSubscriptions[sanadId];
+  persistStore();
+  res.json({ ok: true, count: list.length, pushEnabled });
 });
 app.post("/api/push/unsubscribe", (req, res) => {
   const sanadId = normalizePeerId(req.body?.sanadId || ""), endpoint = String(req.body?.endpoint || "").trim();
@@ -2819,6 +2853,7 @@ app.get("/api/messages/sync", (req, res) => {
   }
   const list = store.messages.filter((m) => {
     if (since && Number(m.ts || 0) <= since) return false;
+    if (Array.isArray(m.hiddenFor) && m.hiddenFor.includes(sanadId)) return false;
     const allowed = isGroupOrRoomId(m.to) ? (memberGroupIds.has(m.to) || m.from === sanadId) : (m.from === sanadId || m.to === sanadId);
     if (!allowed) return false;
     if (scopeFilter && m.scope !== scopeFilter) return false;

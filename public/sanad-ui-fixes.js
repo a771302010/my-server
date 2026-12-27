@@ -3,7 +3,9 @@
   'use strict';
   if (window.SanadUiFixes) return;
 
+  const API_BASES = ['', 'https://my-server-t0s5.onrender.com'];
   const STYLE_ID = 'sanad-ui-fixes-style';
+
   if (!document.getElementById(STYLE_ID)) {
     const style = document.createElement('style');
     style.id = STYLE_ID;
@@ -18,6 +20,32 @@
         overflow-x: hidden !important;
         overscroll-behavior-x: none;
         -webkit-text-size-adjust: 100%;
+      }
+
+      /* تثبيت الشريط العلوي واللوجو بشكل دائم وطبيعي */
+      header, .topbar, .app-header, [data-app-header] {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: 60 !important;
+        padding-top: max(10px, env(safe-area-inset-top, 0px)) !important;
+        transform: translate3d(0, 0, 0);
+        backface-visibility: hidden;
+      }
+
+      /* منع القفز والـ Zoom التلقائي عند الكتابة في أي حقل رقم أو اسم */
+      input, textarea, select, [contenteditable="true"] {
+        font-size: 16px !important;
+        scroll-margin-top: 96px !important;
+        scroll-margin-bottom: 140px !important;
+        touch-action: manipulation;
+      }
+
+      /* ثبات إضافي لحقول الأرقام وجهات الاتصال */
+      input[type="tel"],
+      input[type="number"],
+      input[inputmode="numeric"],
+      input[inputmode="tel"] {
+        font-variant-numeric: tabular-nums;
       }
 
       body.sanad-lock-scroll {
@@ -83,6 +111,7 @@
   let isRecordingActive = false;
   let recordingTimer = null;
   let focusOutTimer = null;
+  let scrollEnsureTimer = null;
   let rafViewportId = 0;
 
   function digitsOnly(val) {
@@ -98,6 +127,14 @@
       return CSS.escape(str);
     }
     return str.replace(/([^\w-])/g, '\\$1');
+  }
+
+  function getAuthToken() {
+    try {
+      return localStorage.getItem('sanad_session_token') || localStorage.getItem('sanadToken') || '';
+    } catch (_) {
+      return '';
+    }
   }
 
   function updateViewportMetrics() {
@@ -120,6 +157,33 @@
     rafViewportId = requestAnimationFrame(updateViewportMetrics);
   }
 
+  function isEditableEl(el) {
+    return Boolean(
+      el &&
+      el.closest &&
+      el.closest('textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), select, [contenteditable="true"]')
+    );
+  }
+
+  function keepFocusedFieldVisible(el) {
+    if (!isEditableEl(el)) return;
+    clearTimeout(scrollEnsureTimer);
+    scrollEnsureTimer = setTimeout(() => {
+      try {
+        const rect = el.getBoundingClientRect();
+        const vv = window.visualViewport;
+        const visibleBottom = vv ? vv.height : window.innerHeight;
+        const headerEl = document.querySelector('header, .topbar, .app-header, [data-app-header]');
+        const headerBottom = headerEl ? Math.min(headerEl.getBoundingClientRect().bottom, 120) : 72;
+
+        // تمرير هادئ فقط إذا كان الحقل فعلاً مخفياً خلف الكيبورد أو تحت الهيدر
+        if (rect.top < headerBottom + 8 || rect.bottom > visibleBottom - 16) {
+          el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+      } catch (_) {}
+    }, 180);
+  }
+
   function hasOpenCallSheet() {
     return Boolean(
       document.querySelector(
@@ -140,13 +204,13 @@
     if (!isScrollLocked) {
       document.body?.classList.remove('sanad-lock-scroll');
       if (document.body?.style.top) document.body.style.top = '';
-      return;
+    } else {
+      const y = savedScrollY;
+      isScrollLocked = false;
+      document.body.classList.remove('sanad-lock-scroll');
+      document.body.style.top = '';
+      requestAnimationFrame(() => window.scrollTo(0, y));
     }
-    const y = savedScrollY;
-    isScrollLocked = false;
-    document.body.classList.remove('sanad-lock-scroll');
-    document.body.style.top = '';
-    requestAnimationFrame(() => window.scrollTo(0, y));
     if (window.SanadRtcDiag?.unlockAndroidViewport) {
       window.SanadRtcDiag.unlockAndroidViewport();
     }
@@ -168,14 +232,6 @@
     );
   }
 
-  function isTextInputTarget(target) {
-    return Boolean(
-      target &&
-      target.closest &&
-      target.closest('textarea, input[type="text"], input[type="search"], input[type="tel"], [contenteditable="true"]')
-    );
-  }
-
   function getActiveSanadId() {
     try {
       const s = globalThis.state || globalThis.S;
@@ -189,6 +245,7 @@
           localStorage.getItem('sanad_active_code') ||
           localStorage.getItem('sanadCode') ||
           localStorage.getItem('sanad_active_number') ||
+          localStorage.getItem('sanadId') ||
           ''
       );
     } catch (_) {
@@ -224,13 +281,13 @@
     }
   }, { passive: true, capture: true });
 
-  window.addEventListener('pointerup', () => {
+  const stopRecordingHandler = () => {
     if (isRecordingActive) setRecordingState(false);
-  }, { passive: true });
-
-  window.addEventListener('pointercancel', () => {
-    if (isRecordingActive) setRecordingState(false);
-  }, { passive: true });
+  };
+  window.addEventListener('pointerup', stopRecordingHandler, { passive: true });
+  window.addEventListener('pointercancel', stopRecordingHandler, { passive: true });
+  window.addEventListener('touchend', stopRecordingHandler, { passive: true });
+  window.addEventListener('touchcancel', stopRecordingHandler, { passive: true });
 
   window.addEventListener('pageshow', () => {
     if (!isRecordingActive && !hasOpenCallSheet()) unlockBodyScroll();
@@ -244,22 +301,25 @@
     }
   });
 
-  // تحديث أبعاد الإطار والكيبورد
+  // تحديث أبعاد الإطار والكيبورد دون «الهروب» من الحقل أو المسح المفاجئ
   document.addEventListener('focusin', (ev) => {
     clearTimeout(focusOutTimer);
-    if (isTextInputTarget(ev.target) || isDialpadOrCallTarget(ev.target)) {
+    if (isEditableEl(ev.target) || isDialpadOrCallTarget(ev.target)) {
       scheduleViewportUpdate();
+      keepFocusedFieldVisible(ev.target);
     }
   }, true);
 
   document.addEventListener('focusout', () => {
     clearTimeout(focusOutTimer);
     focusOutTimer = setTimeout(() => {
+      // لا تفك القفل ولا تحرك الشاشة إذا كان المستخدم ما زال يكتب أو انتقل لحقل آخر
+      if (isEditableEl(document.activeElement)) return;
       scheduleViewportUpdate();
       if (!isRecordingActive && !hasOpenCallSheet()) {
         unlockBodyScroll();
       }
-    }, 180);
+    }, 260);
   }, true);
 
   if (window.visualViewport) {
@@ -273,6 +333,7 @@
     if (!msgId) return false;
     const cleanId = String(msgId).trim();
     const actor = getActiveSanadId();
+    const token = getAuthToken();
     const optimistic = options.optimistic !== false;
 
     const el = document.querySelector(`[data-msg-id="${safeCssEscape(cleanId)}"]`);
@@ -292,23 +353,34 @@
     if (optimistic && el) el.remove();
 
     try {
-      const headers = { 'Content-Type': 'application/json' };
-      if (actor) headers['x-sanad-id'] = actor;
+      let deletedOk = false;
+      for (const base of API_BASES) {
+        const isSameOrigin = base === '' || base === window.location.origin;
+        const headers = { 'Content-Type': 'application/json' };
+        if (actor) headers['x-sanad-id'] = actor;
+        if (isSameOrigin && token) headers.Authorization = `Bearer ${token}`;
 
-      const resp = await fetch('/api/messages/delete', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          id: cleanId,
-          messageId: cleanId,
-          actor,
-          actorId: actor,
-          from: actor,
-          scope
-        })
-      });
+        try {
+          const resp = await fetch(`${base}/api/messages/delete`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              id: cleanId,
+              messageId: cleanId,
+              actor,
+              actorId: actor,
+              from: actor,
+              scope
+            })
+          });
+          if (resp.ok) {
+            deletedOk = true;
+            break;
+          }
+        } catch (_) {}
+      }
 
-      if (!resp.ok) {
+      if (!deletedOk) {
         if (optimistic && parent && el) parent.insertBefore(el, nextSibling);
         if (optimistic && prevMessages && globalThis.state) globalThis.state.messages = prevMessages;
         return false;

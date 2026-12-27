@@ -9,7 +9,8 @@
   const FETCH_TIMEOUT_MS = 9_000;
   const ICE_CACHE_KEY = "sanad_rtc_ice_cache_v1";
   const ICE_CACHE_TTL_MS = 15 * 60 * 1000;
-  const SIGNAL_POLL_MS = 2200;
+  const SIGNAL_POLL_MS = 1800;
+  const PRESENCE_POLL_MS = 8000;
 
   const diag = {
     startedAt: Date.now(),
@@ -38,6 +39,7 @@
       updatedAt: 0
     },
     pollTimer: null,
+    presenceTimer: null,
     healthTimer: null,
     lastPollSignalsAt: 0
   };
@@ -50,8 +52,8 @@
 
   function digitsOnly(val) {
     return String(val || "")
-      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
-      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+      .replace(/[٠-٩]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1776))
       .replace(/\D/g, "");
   }
 
@@ -109,6 +111,33 @@
     throw lastErr || new Error("network_error");
   }
 
+  // تنسيق إضاءة الحالة (بترولية/فيروزية زرقاء هادئة للمتصل)
+  function injectPresenceStyles() {
+    if (document.getElementById("sanad-presence-style")) return;
+    const style = document.createElement("style");
+    style.id = "sanad-presence-style";
+    style.textContent = `
+      [data-online="true"], .sanad-online-lamp {
+        color: #67e8f9;
+      }
+      .sanad-presence-dot {
+        display: inline-block;
+        width: 9px;
+        height: 9px;
+        border-radius: 999px;
+        margin-inline-end: 6px;
+        vertical-align: middle;
+        background: #64748b;
+        transition: background 0.25s ease, box-shadow 0.25s ease;
+      }
+      .sanad-presence-dot.is-online {
+        background: #22d3ee;
+        box-shadow: 0 0 8px rgba(34, 211, 238, 0.72), 0 0 16px rgba(14, 165, 233, 0.35);
+      }
+    `;
+    (document.head || document.documentElement).appendChild(style);
+  }
+
   // 1) منع تعديل رسائل الآخرين في الواجهة والمنطق
   function canEditMessage(msg, myId = getActiveSanadId()) {
     const me = digitsOnly(myId);
@@ -132,7 +161,7 @@
     });
   }
 
-  // 2) منع الرسائل المكررة وإعادة الإرسال التلقائي
+  // 2) منع الرسائل المكررة وإعادة الإرسال التلقائي + إشعار فوري للواجهة
   function createMessageId() {
     if (window.crypto?.randomUUID) return "m_" + crypto.randomUUID();
     return "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
@@ -150,11 +179,14 @@
     }
 
     diag.inflightMsgIds.add(id);
+    window.dispatchEvent(new CustomEvent("sanad:message-sending", { detail: { message: msg } }));
+
     try {
       let sent = false;
       let transport = "none";
 
       if (ws && ws.readyState === WebSocket.OPEN) {
+        diag.lastWs = ws;
         ws.send(JSON.stringify({ type: "new_message", message: msg }));
         sent = true;
         transport = "ws";
@@ -176,6 +208,7 @@
         diag.sentMsgIds.add(id);
         setTimeout(() => diag.sentMsgIds.delete(id), DEDUP_TTL_MS);
         logEvent("msg_sent_once", { id, to: msg.to, transport });
+        window.dispatchEvent(new CustomEvent("sanad:message-sent", { detail: { id, message: msg, transport } }));
         return { ok: true, id, transport };
       }
       return { ok: false, id, error: "send_failed" };
@@ -223,17 +256,69 @@
   window.addEventListener("focusout", () => setTimeout(unlockAndroidViewport, 180));
   window.addEventListener("pageshow", unlockAndroidViewport);
 
-  // 4) مزامنة حالة الحضور (متصل / غير متصل)
-  function syncPresenceBadge(peerId, online = true) {
+  // 4) مزامنة حالة الحضور (متصل / غير متصل) + إضاءة بترولية زرقاء هادئة
+  function syncPresenceBadge(peerId, online = true, activity = "idle") {
+    injectPresenceStyles();
     const id = digitsOnly(peerId);
-    const state = { online: Boolean(online), ts: Date.now() };
+    const isOnline = Boolean(online);
+    const state = { online: isOnline, activity: activity || "idle", ts: Date.now() };
     if (id) diag.presenceMap.set(id, state);
+
     document.querySelectorAll("[data-presence-id], .peer-status, #peerStatus").forEach((el) => {
       const targetId = digitsOnly(el.dataset.presenceId || el.dataset.peerId || id);
       if (id && targetId && targetId !== id) return;
-      el.textContent = state.online ? "متصل الآن" : "غير متصل";
-      el.dataset.online = state.online ? "true" : "false";
+      const label = !isOnline
+        ? "غير متصل"
+        : activity === "recording"
+          ? "يسجل صوتاً..."
+          : activity === "typing"
+            ? "يكتب الآن..."
+            : "متصل الآن";
+      el.textContent = label;
+      el.dataset.online = isOnline ? "true" : "false";
+      el.classList.toggle("sanad-online-lamp", isOnline);
+
+      let dot = el.querySelector(".sanad-presence-dot");
+      if (!dot) {
+        dot = document.createElement("span");
+        dot.className = "sanad-presence-dot";
+        el.prepend(dot);
+      }
+      dot.classList.toggle("is-online", isOnline);
     });
+  }
+
+  async function refreshPeerPresence(peerId) {
+    const id = digitsOnly(peerId);
+    if (!id) return null;
+    try {
+      const res = await fetchApi(`/api/presence/status?sanadId=${encodeURIComponent(id)}`, { cache: "no-store" });
+      const data = await res.json().catch(() => null);
+      if (data && data.ok) {
+        const online = Boolean(data.online ?? (data.presence === "online"));
+        syncPresenceBadge(id, online, data.activity || "idle");
+        return { online, activity: data.activity || "idle", lastSeen: data.lastSeen || null };
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function startPresencePolling() {
+    if (diag.presenceTimer) return;
+    diag.presenceTimer = setInterval(() => {
+      if (document.hidden) return;
+      const myId = getActiveSanadId();
+      if (myId) {
+        fetchApi("/api/presence/update", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sanadId: myId, mode: "online", platform: "web" })
+        }).catch(() => {});
+      }
+      for (const peerId of diag.presenceMap.keys()) {
+        refreshPeerPresence(peerId).catch(() => {});
+      }
+    }, PRESENCE_POLL_MS);
   }
 
   // 5) تشغيل آمن للمقاطع الصوتية والبث المباشر
@@ -377,6 +462,7 @@
     }
     if (audioEl.srcObject !== stream) audioEl.srcObject = stream;
     audioEl.muted = false;
+    audioEl.volume = 1;
     audioEl.play?.().catch(() => {});
   }
 
@@ -399,7 +485,7 @@
 
   function attachRemoteVideoStream(stream) {
     const remoteVideo = document.querySelector("#remoteVideo, [data-role='remote-video'], video.remote");
-    bindVideoPlayback(remoteVideo, stream, true);
+    bindVideoPlayback(remoteVideo, stream, false);
   }
 
   async function acquireMediaSafe(wantVideo = false) {
@@ -771,7 +857,6 @@
   function startSignalPolling() {
     if (diag.pollTimer) return;
     diag.pollTimer = setInterval(() => {
-      if (document.hidden) return;
       const id = getActiveSanadId();
       if (!id) return;
       const wsOpen = diag.lastWs && diag.lastWs.readyState === WebSocket.OPEN;
@@ -808,6 +893,7 @@
     enforceEditPermissionsDom,
     unlockAndroidViewport,
     syncPresenceBadge,
+    refreshPeerPresence,
     playAudioSafe,
     attachLiveStreamSafe,
     sendMessageSafe,
@@ -843,7 +929,9 @@
     }
   };
 
+  injectPresenceStyles();
   unlockAndroidViewport();
   loadRtcConfig();
   startSignalPolling();
+  startPresencePolling();
 })();

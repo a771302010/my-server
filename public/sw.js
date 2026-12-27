@@ -1,5 +1,5 @@
 /* Service Worker — SANAD / سَنَد (public/sw.js) */
-const CACHE_VERSION = 'sanad-sw-v12';
+const CACHE_VERSION = 'sanad-sw-v13';
 const CORE_CACHE_NAME = `${CACHE_VERSION}-core`;
 const RUNTIME_CACHE_NAME = `${CACHE_VERSION}-runtime`;
 const ACTIVE_CACHES = new Set([CORE_CACHE_NAME, RUNTIME_CACHE_NAME]);
@@ -69,16 +69,15 @@ function shouldBypassRequest(url, request) {
   return false;
 }
 
+function isCacheableResponse(response) {
+  if (!response || !response.ok) return false;
+  if (response.status === 206 || response.status >= 400) return false;
+  if (response.type !== 'basic' && response.type !== 'default') return false;
+  return true;
+}
+
 async function cachePutSafe(cacheName, requestOrUrl, response) {
-  if (
-    !response ||
-    !response.ok ||
-    response.status === 206 ||
-    response.type !== 'basic' ||
-    response.redirected
-  ) {
-    return;
-  }
+  if (!isCacheableResponse(response)) return;
   try {
     const cache = await caches.open(cacheName);
     await cache.put(requestOrUrl, response.clone());
@@ -87,14 +86,14 @@ async function cachePutSafe(cacheName, requestOrUrl, response) {
 
 function fetchWithTimeout(request, timeoutMs = NAV_TIMEOUT_MS) {
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = setTimeout(() => {
-    if (controller) controller.abort();
-  }, timeoutMs);
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
   const fetchOpts = { cache: 'no-store' };
   if (controller) fetchOpts.signal = controller.signal;
 
-  return fetch(request, fetchOpts).finally(() => clearTimeout(timer));
+  return fetch(request, fetchOpts).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
 }
 
 async function matchAnyCache(requestOrUrl) {
@@ -103,6 +102,21 @@ async function matchAnyCache(requestOrUrl) {
     (await caches.match(requestOrUrl, { cacheName: RUNTIME_CACHE_NAME })) ||
     (await caches.match(requestOrUrl))
   );
+}
+
+async function broadcastToClients(message) {
+  const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  await Promise.all(
+    clients.map((client) => {
+      if (client.url.startsWith(self.location.origin) && 'postMessage' in client) {
+        try {
+          client.postMessage(message);
+        } catch (_) {}
+      }
+      return null;
+    })
+  );
+  return clients;
 }
 
 /* 1. التثبيت */
@@ -114,7 +128,7 @@ self.addEventListener('install', (event) => {
         Promise.allSettled(
           CORE_ASSETS.map((asset) =>
             fetch(asset, { cache: 'no-store' })
-              .then((res) => (res && res.ok && res.status !== 206 ? cache.put(asset, res) : null))
+              .then((res) => (isCacheableResponse(res) ? cache.put(asset, res) : null))
               .catch(() => null)
           )
         )
@@ -136,6 +150,7 @@ self.addEventListener('activate', (event) => {
         )
       )
       .then(() => self.clients.claim())
+      .then(() => broadcastToClients({ type: 'SANAD_SW_ACTIVATED', version: CACHE_VERSION }))
   );
 });
 
@@ -168,12 +183,17 @@ self.addEventListener('message', (event) => {
   }
 
   if (data.type === 'GET_SW_VERSION' && event.ports && event.ports[0]) {
-    event.ports[0].postMessage({
-      version: CACHE_VERSION,
-      coreCache: CORE_CACHE_NAME,
-      runtimeCache: RUNTIME_CACHE_NAME,
-      coreCount: CORE_ASSETS.length
-    });
+    event.waitUntil(
+      caches.keys().then((keys) => {
+        event.ports[0].postMessage({
+          version: CACHE_VERSION,
+          coreCache: CORE_CACHE_NAME,
+          runtimeCache: RUNTIME_CACHE_NAME,
+          coreCount: CORE_ASSETS.length,
+          cacheKeys: keys.filter(isSanadCacheKey)
+        });
+      })
+    );
   }
 });
 
@@ -190,7 +210,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetchWithTimeout(request, NAV_TIMEOUT_MS)
         .then((response) => {
-          if (response && response.ok) {
+          if (isCacheableResponse(response)) {
             if (url.pathname === '/' || url.pathname === '/index.html') {
               cachePutSafe(CORE_CACHE_NAME, '/index.html', response);
             } else {
@@ -222,7 +242,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetchWithTimeout(request, NAV_TIMEOUT_MS)
         .then((response) => {
-          if (response && response.status === 200) {
+          if (isCacheableResponse(response)) {
             cachePutSafe(CORE_CACHE_NAME, url.pathname, response);
           }
           return response;
@@ -237,7 +257,7 @@ self.addEventListener('fetch', (event) => {
     matchAnyCache(request).then((cached) => {
       const networkFetch = fetch(request, { cache: 'no-store' })
         .then((response) => {
-          if (response && response.status === 200) {
+          if (isCacheableResponse(response)) {
             const targetCache = CORE_ASSETS.includes(url.pathname)
               ? CORE_CACHE_NAME
               : RUNTIME_CACHE_NAME;
@@ -260,27 +280,38 @@ self.addEventListener('push', (event) => {
   try {
     payload = event.data.json();
   } catch (_) {
-    payload = { title: 'SANAD | سَنَد', body: event.data.text() };
+    try {
+      payload = { title: 'SANAD | سَنَد', body: event.data.text() };
+    } catch (_) {
+      payload = { title: 'SANAD | سَنَد', body: 'لديك إشعار جديد' };
+    }
   }
 
   const peer = String(payload.peer || payload.from || '').trim();
   const kind = payload.kind || 'message';
   const isCall = kind === 'call';
+  const callKind = payload.callKind === 'video' ? 'video' : 'audio';
 
   const options = {
-    body: payload.body || (isCall ? 'مكالمة واردة — اضغط للرد' : 'لديك إشعار جديد'),
+    body: payload.body || (isCall ? 'مكالمة واردة عبر تطبيق سَنَد — اضغط للرد' : 'لديك إشعار جديد'),
     icon: payload.icon || '/icon-192.png',
     badge: payload.badge || '/icon-192.png',
-    tag: payload.tag || (isCall ? `sanad-call-${payload.callId || peer || 'ring'}` : (peer ? `sanad-${peer}` : 'sanad-alert')),
+    tag:
+      payload.tag ||
+      (isCall
+        ? `sanad-call-${payload.callId || peer || 'ring'}`
+        : peer
+          ? `sanad-${peer}`
+          : 'sanad-alert'),
     renotify: true,
-    silent: false,
+    silent: Boolean(payload.silent),
     vibrate: isCall ? [500, 250, 500, 250, 500] : [200, 100, 200],
     data: {
       url: payload.url || (peer ? `/?peer=${encodeURIComponent(peer)}` : '/'),
       peer,
       msgId: payload.msgId || '',
       callId: payload.callId || '',
-      callKind: payload.callKind || 'audio',
+      callKind,
       kind
     }
   };
@@ -288,13 +319,21 @@ self.addEventListener('push', (event) => {
   if (isCall) {
     options.requireInteraction = true;
     options.actions = [
-      { action: 'accept-call', title: '📞 رد' },
+      { action: 'accept-call', title: callKind === 'video' ? '📹 رد فيديو' : '📞 رد' },
       { action: 'reject-call', title: 'رفض' }
     ];
   }
 
   event.waitUntil(
-    self.registration.showNotification(payload.title || 'SANAD | سَنَد', options)
+    Promise.all([
+      self.registration.showNotification(payload.title || 'SANAD | سَنَد', options),
+      broadcastToClients({
+        type: 'SANAD_PUSH_RECEIVED',
+        payload: options.data,
+        title: payload.title || 'SANAD | سَنَد',
+        body: options.body
+      })
+    ])
   );
 });
 
@@ -313,45 +352,53 @@ self.addEventListener('notificationclick', (event) => {
     }
   } catch (_) {}
 
+  const messagePayload = {
+    type:
+      action === 'reject-call'
+        ? 'SANAD_REJECT_CALL'
+        : action === 'accept-call'
+          ? 'SANAD_ACCEPT_CALL'
+          : 'SANAD_OPEN_THREAD',
+    peer: notifData.peer || '',
+    msgId: notifData.msgId || '',
+    callId: notifData.callId || '',
+    callKind: notifData.callKind || 'audio',
+    kind: notifData.kind || 'message',
+    action,
+    url: targetUrl
+  };
+
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
-      for (const client of clients) {
-        if (client.url.startsWith(self.location.origin)) {
-          if ('focus' in client) {
-            try {
-              await client.focus();
-            } catch (_) {}
-          }
+      const sameOriginClients = clients.filter((c) => c.url.startsWith(self.location.origin));
 
-          const messagePayload = {
-            type:
-              action === 'reject-call'
-                ? 'SANAD_REJECT_CALL'
-                : action === 'accept-call'
-                  ? 'SANAD_ACCEPT_CALL'
-                  : 'SANAD_OPEN_THREAD',
-            peer: notifData.peer || '',
-            msgId: notifData.msgId || '',
-            callId: notifData.callId || '',
-            callKind: notifData.callKind || 'audio',
-            kind: notifData.kind || 'message',
-            action,
-            url: targetUrl
-          };
+      if (sameOriginClients.length > 0) {
+        const primary = sameOriginClients[0];
+        if (action !== 'reject-call' && 'focus' in primary) {
+          try {
+            await primary.focus();
+          } catch (_) {}
+        }
 
+        for (const client of sameOriginClients) {
           if ('postMessage' in client) {
             try {
               client.postMessage(messagePayload);
             } catch (_) {}
           }
-
-          if (action !== 'reject-call' && client.url !== targetUrl && 'navigate' in client) {
-            try {
-              await client.navigate(targetUrl);
-            } catch (_) {}
-          }
-          return client;
         }
+
+        if (
+          action !== 'reject-call' &&
+          notifData.kind !== 'call' &&
+          primary.url !== targetUrl &&
+          'navigate' in primary
+        ) {
+          try {
+            await primary.navigate(targetUrl);
+          } catch (_) {}
+        }
+        return primary;
       }
 
       if (action !== 'reject-call' && self.clients.openWindow) {
@@ -367,43 +414,33 @@ self.addEventListener('notificationclose', (event) => {
   const notifData = event.notification?.data || {};
   if (notifData.kind !== 'call') return;
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) =>
-      Promise.all(
-        clients.map((client) => {
-          if (client.url.startsWith(self.location.origin) && 'postMessage' in client) {
-            try {
-              client.postMessage({
-                type: 'SANAD_CALL_NOTIFICATION_DISMISSED',
-                peer: notifData.peer || '',
-                callId: notifData.callId || ''
-              });
-            } catch (_) {}
-          }
-          return null;
-        })
-      )
-    )
+    broadcastToClients({
+      type: 'SANAD_CALL_NOTIFICATION_DISMISSED',
+      peer: notifData.peer || '',
+      callId: notifData.callId || ''
+    })
   );
 });
 
 /* 8. تجدد اشتراك الإشعارات */
 self.addEventListener('pushsubscriptionchange', (event) => {
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) =>
-      Promise.all(
-        clients.map((client) => {
-          if ('postMessage' in client) {
-            try {
-              client.postMessage({
-                type: 'SANAD_PUSH_SUBSCRIPTION_CHANGED',
-                oldEndpoint: event.oldSubscription ? event.oldSubscription.endpoint : '',
-                newEndpoint: event.newSubscription ? event.newSubscription.endpoint : ''
-              });
-            } catch (_) {}
-          }
-          return null;
-        })
-      )
-    )
+    (async () => {
+      let resubscribedEndpoint = '';
+      try {
+        const oldSub = event.oldSubscription;
+        if (oldSub && oldSub.options && self.registration.pushManager) {
+          const newSub = await self.registration.pushManager.subscribe(oldSub.options);
+          resubscribedEndpoint = newSub?.endpoint || '';
+        }
+      } catch (_) {}
+
+      await broadcastToClients({
+        type: 'SANAD_PUSH_SUBSCRIPTION_CHANGED',
+        oldEndpoint: event.oldSubscription ? event.oldSubscription.endpoint : '',
+        newEndpoint:
+          (event.newSubscription ? event.newSubscription.endpoint : '') || resubscribedEndpoint
+      });
+    })()
   );
 });

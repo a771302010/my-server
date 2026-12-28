@@ -1,5 +1,5 @@
 /* Service Worker — SANAD / سَنَد (public/sw.js) */
-const CACHE_VERSION = 'sanad-sw-v13';
+const CACHE_VERSION = 'sanad-sw-v14';
 const CORE_CACHE_NAME = `${CACHE_VERSION}-core`;
 const RUNTIME_CACHE_NAME = `${CACHE_VERSION}-runtime`;
 const ACTIVE_CACHES = new Set([CORE_CACHE_NAME, RUNTIME_CACHE_NAME]);
@@ -55,6 +55,18 @@ const BYPASS_PREFIXES = [
 
 const MEDIA_EXT_RE = /\.(mp4|webm|m3u8|mpd|aac|ogg|opus|mp3|wav|m4a)(\?|$)/i;
 
+/* حالة التبويبات والقفل والترحيل المنسقة عبر SW */
+const TAB_REGISTRY = new Map(); // tabId -> { lastSeen, url, locked }
+const SECURITY_STATE = {
+  isLocked: false,
+  lockMethod: 'pin', // 'pin' | 'face' | 'biometric'
+  hasFaceEnrollment: false,
+  faceAvatarUrl: '/icon-192.png',
+  lastUnlockAt: 0,
+  migrationStatus: 'idle' // 'idle' | 'exporting' | 'importing' | 'completed'
+};
+
+/* 1. أدوات الكاش والشبكة */
 function isSanadCacheKey(key) {
   return typeof key === 'string' && (key.startsWith('sanad-') || key.includes('cache'));
 }
@@ -97,10 +109,19 @@ function fetchWithTimeout(request, timeoutMs = NAV_TIMEOUT_MS) {
 }
 
 async function matchAnyCache(requestOrUrl) {
+  const pathnameFallback =
+    typeof requestOrUrl === 'string'
+      ? requestOrUrl
+      : requestOrUrl && requestOrUrl.url
+        ? new URL(requestOrUrl.url).pathname
+        : null;
+
   return (
     (await caches.match(requestOrUrl, { cacheName: CORE_CACHE_NAME })) ||
     (await caches.match(requestOrUrl, { cacheName: RUNTIME_CACHE_NAME })) ||
-    (await caches.match(requestOrUrl))
+    (await caches.match(requestOrUrl)) ||
+    (pathnameFallback ? await caches.match(pathnameFallback, { cacheName: CORE_CACHE_NAME }) : null) ||
+    (pathnameFallback ? await caches.match(pathnameFallback, { cacheName: RUNTIME_CACHE_NAME }) : null)
   );
 }
 
@@ -119,7 +140,35 @@ async function broadcastToClients(message) {
   return clients;
 }
 
-/* 1. التثبيت */
+/* 2. إدارة التبويبات والقفل والترحيل */
+function pruneStaleTabs(maxAgeMs = 1000 * 60 * 30) {
+  const now = Date.now();
+  for (const [tabId, info] of TAB_REGISTRY.entries()) {
+    if (now - (info.lastSeen || 0) > maxAgeMs) {
+      TAB_REGISTRY.delete(tabId);
+    }
+  }
+}
+
+function getTabsSnapshot() {
+  pruneStaleTabs();
+  return Array.from(TAB_REGISTRY.entries()).map(([tabId, info]) => ({
+    tabId,
+    url: info.url || '/',
+    locked: Boolean(info.locked),
+    lastSeen: info.lastSeen || 0
+  }));
+}
+
+function replyPort(event, payload) {
+  if (event && event.ports && event.ports[0]) {
+    try {
+      event.ports[0].postMessage(payload);
+    } catch (_) {}
+  }
+}
+
+/* 3. التثبيت والتفعيل وتنظيف النسخ القديمة */
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
@@ -137,7 +186,6 @@ self.addEventListener('install', (event) => {
   );
 });
 
-/* 2. التفعيل وتنظيف النسخ القديمة */
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
@@ -150,11 +198,18 @@ self.addEventListener('activate', (event) => {
         )
       )
       .then(() => self.clients.claim())
-      .then(() => broadcastToClients({ type: 'SANAD_SW_ACTIVATED', version: CACHE_VERSION }))
+      .then(() =>
+        broadcastToClients({
+          type: 'SANAD_SW_ACTIVATED',
+          version: CACHE_VERSION,
+          securityState: { ...SECURITY_STATE },
+          tabs: getTabsSnapshot()
+        })
+      )
   );
 });
 
-/* 3. رسائل التحكم من التطبيق */
+/* 4. رسائل التحكم والمزامنة بين التبويبات والقفل والترحيل */
 self.addEventListener('message', (event) => {
   const data = event.data;
   if (!data) return;
@@ -174,30 +229,128 @@ self.addEventListener('message', (event) => {
           Promise.all(keys.filter((key) => isSanadCacheKey(key)).map((key) => caches.delete(key)))
         )
         .then(() => {
-          if (event.ports && event.ports[0]) {
-            event.ports[0].postMessage({ cleared: true, version: CACHE_VERSION });
-          }
+          replyPort(event, { cleared: true, version: CACHE_VERSION });
         })
     );
     return;
   }
 
-  if (data.type === 'GET_SW_VERSION' && event.ports && event.ports[0]) {
+  if (data.type === 'GET_SW_VERSION') {
     event.waitUntil(
       caches.keys().then((keys) => {
-        event.ports[0].postMessage({
+        replyPort(event, {
           version: CACHE_VERSION,
           coreCache: CORE_CACHE_NAME,
           runtimeCache: RUNTIME_CACHE_NAME,
           coreCount: CORE_ASSETS.length,
-          cacheKeys: keys.filter(isSanadCacheKey)
+          cacheKeys: keys.filter(isSanadCacheKey),
+          securityState: { ...SECURITY_STATE },
+          tabs: getTabsSnapshot()
+        });
+      })
+    );
+    return;
+  }
+
+  // تسجيل ومزامنة بيانات التبويبات
+  if (data.type === 'SANAD_TAB_REGISTER' || data.type === 'SANAD_TAB_SYNC') {
+    const tabId = String(data.tabId || (event.source && event.source.id) || 'default-tab');
+    TAB_REGISTRY.set(tabId, {
+      url: String(data.url || '/'),
+      locked: typeof data.locked === 'boolean' ? data.locked : SECURITY_STATE.isLocked,
+      lastSeen: Date.now()
+    });
+
+    event.waitUntil(
+      broadcastToClients({
+        type: 'SANAD_TABS_UPDATED',
+        sourceTabId: tabId,
+        tabs: getTabsSnapshot(),
+        patch: data.patch || null
+      })
+    );
+    replyPort(event, { ok: true, tabs: getTabsSnapshot() });
+    return;
+  }
+
+  // تنسيق القفل بالرمز السري أو بصورة الوجه / البيومترية
+  if (data.type === 'SANAD_AUTH_STATE_SYNC') {
+    SECURITY_STATE.isLocked = Boolean(data.isLocked);
+    if (data.lockMethod === 'pin' || data.lockMethod === 'face' || data.lockMethod === 'biometric') {
+      SECURITY_STATE.lockMethod = data.lockMethod;
+    }
+    if (typeof data.hasFaceEnrollment === 'boolean') {
+      SECURITY_STATE.hasFaceEnrollment = data.hasFaceEnrollment;
+    }
+    if (typeof data.faceAvatarUrl === 'string' && data.faceAvatarUrl.trim()) {
+      SECURITY_STATE.faceAvatarUrl = data.faceAvatarUrl.trim();
+    }
+    if (!SECURITY_STATE.isLocked) {
+      SECURITY_STATE.lastUnlockAt = Date.now();
+    }
+
+    event.waitUntil(
+      broadcastToClients({
+        type: 'SANAD_AUTH_STATE_CHANGED',
+        securityState: { ...SECURITY_STATE }
+      })
+    );
+    replyPort(event, { ok: true, securityState: { ...SECURITY_STATE } });
+    return;
+  }
+
+  if (data.type === 'SANAD_FACE_UNLOCK_REQUESTED') {
+    event.waitUntil(
+      broadcastToClients({
+        type: 'SANAD_TRIGGER_FACE_UNLOCK',
+        requestedByTabId: data.tabId || '',
+        method: data.method || 'face',
+        timestamp: Date.now()
+      })
+    );
+    replyPort(event, { ok: true, delegatedToClient: true });
+    return;
+  }
+
+  // تنسيق النقل من الجوال القديم إلى الجديد (حزمة مزامنة/ترحيل)
+  if (data.type === 'SANAD_MIGRATION_STATUS') {
+    const allowed = new Set(['idle', 'exporting', 'importing', 'completed']);
+    if (allowed.has(data.status)) {
+      SECURITY_STATE.migrationStatus = data.status;
+    }
+    event.waitUntil(
+      broadcastToClients({
+        type: 'SANAD_MIGRATION_UPDATED',
+        migrationStatus: SECURITY_STATE.migrationStatus,
+        deviceRole: data.deviceRole || 'unknown',
+        progress: Number(data.progress || 0)
+      })
+    );
+    replyPort(event, { ok: true, migrationStatus: SECURITY_STATE.migrationStatus });
+    return;
+  }
+
+  if (data.type === 'SANAD_EXPORT_MIGRATION_MANIFEST') {
+    event.waitUntil(
+      caches.keys().then((keys) => {
+        replyPort(event, {
+          ok: true,
+          schema: 'sanad-migration-v1',
+          exportedAt: new Date().toISOString(),
+          swVersion: CACHE_VERSION,
+          cachesIncluded: keys.filter(isSanadCacheKey),
+          securityMeta: {
+            lockMethod: SECURITY_STATE.lockMethod,
+            hasFaceEnrollment: SECURITY_STATE.hasFaceEnrollment
+          },
+          note: 'يتم تجميع البيانات المشفرة والملفات المحلية في العميل ثم نقلها عبر رمز/ملف محمي بكلمة مرور.'
         });
       })
     );
   }
 });
 
-/* 4. اعتراض الطلبات */
+/* 5. اعتراض الطلبات */
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
@@ -272,7 +425,7 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-/* 5. الإشعارات الفورية والرنين */
+/* 6. الإشعارات الفورية والرنين */
 self.addEventListener('push', (event) => {
   if (!event.data) return;
 
@@ -291,10 +444,13 @@ self.addEventListener('push', (event) => {
   const kind = payload.kind || 'message';
   const isCall = kind === 'call';
   const callKind = payload.callKind === 'video' ? 'video' : 'audio';
+  const hideDetailsWhenLocked = SECURITY_STATE.isLocked && !isCall;
 
   const options = {
-    body: payload.body || (isCall ? 'مكالمة واردة عبر تطبيق سَنَد — اضغط للرد' : 'لديك إشعار جديد'),
-    icon: payload.icon || '/icon-192.png',
+    body: hideDetailsWhenLocked
+      ? 'التطبيق مقفل — افتح سَنَد بالرمز السري أو صورة الوجه لعرض الرسالة'
+      : payload.body || (isCall ? 'مكالمة واردة عبر تطبيق سَنَد — اضغط للرد' : 'لديك إشعار جديد'),
+    icon: payload.icon || SECURITY_STATE.faceAvatarUrl || '/icon-192.png',
     badge: payload.badge || '/icon-192.png',
     tag:
       payload.tag ||
@@ -312,7 +468,9 @@ self.addEventListener('push', (event) => {
       msgId: payload.msgId || '',
       callId: payload.callId || '',
       callKind,
-      kind
+      kind,
+      requiresUnlock: SECURITY_STATE.isLocked,
+      lockMethod: SECURITY_STATE.lockMethod
     }
   };
 
@@ -337,7 +495,7 @@ self.addEventListener('push', (event) => {
   );
 });
 
-/* 6. النقر على الإشعار */
+/* 7. النقر على الإشعار */
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
@@ -364,6 +522,8 @@ self.addEventListener('notificationclick', (event) => {
     callId: notifData.callId || '',
     callKind: notifData.callKind || 'audio',
     kind: notifData.kind || 'message',
+    requiresUnlock: Boolean(notifData.requiresUnlock || SECURITY_STATE.isLocked),
+    lockMethod: notifData.lockMethod || SECURITY_STATE.lockMethod,
     action,
     url: targetUrl
   };
@@ -409,7 +569,7 @@ self.addEventListener('notificationclick', (event) => {
   );
 });
 
-/* 7. إغلاق الإشعار */
+/* 8. إغلاق الإشعار */
 self.addEventListener('notificationclose', (event) => {
   const notifData = event.notification?.data || {};
   if (notifData.kind !== 'call') return;
@@ -422,7 +582,7 @@ self.addEventListener('notificationclose', (event) => {
   );
 });
 
-/* 8. تجدد اشتراك الإشعارات */
+/* 9. تجدد اشتراك الإشعارات */
 self.addEventListener('pushsubscriptionchange', (event) => {
   event.waitUntil(
     (async () => {

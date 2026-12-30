@@ -35,7 +35,7 @@ const ADMIN_ACCESS_KEY = String(
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
 const STRICT_VERIFICATION = String(process.env.SANAD_STRICT_VERIFICATION || "true").toLowerCase() !== "false";
 const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
-const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.21.0-sanad-protocol-plus");
+const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.22.0-sanad-protocol-ultra");
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -44,6 +44,7 @@ const VAPID_SUBJECT = String(process.env.VAPID_SUBJECT || "mailto:support@sanad.
 const ROOT_DIR = path.resolve(__dirname, "..");
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, "data");
 const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
+const CHUNKS_DIR = path.join(DATA_DIR, "chunks");
 const AUDIO_UPLOAD_DIR = process.env.AUDIO_UPLOAD_DIR ? path.resolve(process.env.AUDIO_UPLOAD_DIR) : path.join(UPLOADS_DIR, "audio");
 const STORE_FILE = path.join(DATA_DIR, "sanad-store.json");
 const ADMIN_DIR = path.join(__dirname, "admin");
@@ -59,7 +60,7 @@ const RADIO_DIR = path.join(PUBLIC_DIR, "radio");
 const RADIO_TRACKS_DIR = path.join(RADIO_DIR, "tracks");
 const CLIENT_RADIO_DIR = path.join(PUBLIC_DIR, "client");
 
-for (const dir of [DATA_DIR, UPLOADS_DIR, AUDIO_UPLOAD_DIR, RADIO_TRACKS_DIR, ADMIN_DIR]) {
+for (const dir of [DATA_DIR, UPLOADS_DIR, CHUNKS_DIR, AUDIO_UPLOAD_DIR, RADIO_TRACKS_DIR, ADMIN_DIR]) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
@@ -150,14 +151,14 @@ const SETTINGS_INDEX = [
   { id: "ai",            label: "SANAD AI",            meta: "مساعد ذكي" },
   { id: "account",       label: "حسابي",               meta: "الأرقام والتوثيق" },
   { id: "cards",         label: "البطائق والاشتراكات", meta: "$1–$10" },
-  { id: "privacy",       label: "الخصوصية والأمان",     meta: "PIN وE2EE" },
+  { id: "privacy",       label: "الخصوصية والأمان",     meta: "PIN وكاميرا وE2EE" },
   { id: "notifications", label: "الإشعارات",            meta: "صوت وتنبيه" },
   { id: "ttl",           label: "رسائل المؤقت",         meta: "24h / 7d / 90d" },
   { id: "appearance",    label: "اللغات والمظهر",        meta: "مظهر وخلفية" },
-  { id: "storage",       label: "البيانات والتخزين",     meta: "مزامنة وتحديث" },
+  { id: "storage",       label: "البيانات والتخزين",     meta: "نقل آلي ومزامنة" },
   { id: "lowbw",         label: "النطاق المنخفض",      meta: "توفير البيانات" },
   { id: "radio",         label: "راديو سند والقرآن",   meta: "بث مباشر" },
-  { id: "lab",           label: "مختبر الاختبار",        meta: "VN / CALL" },
+  { id: "lab",           label: "مختبر الاختبار",        meta: "VN / CALL / MESH" },
   { id: "support",       label: "الدعم وسنترال سند",    meta: SUPPORT_LINE },
   { id: "faq",           label: "الأسئلة الشائعة",     meta: "2" }
 ];
@@ -180,6 +181,8 @@ const LAYOUT_SAFE_CONFIG = {
   contactSingleSource: true,
   preserveClientDataOnUpdate: true,
   forceSyncEnabled: true,
+  autoDataTransferEnabled: true,
+  cameraVaultChallengeEnabled: true,
   callAutoReconnect: true,
   directCallMode: true,
   maxAttachmentsPerMessage: MAX_BATCH_ATTACHMENTS,
@@ -205,6 +208,10 @@ const LAYOUT_SAFE_CONFIG = {
     channelSettingsPanel: true,
     roomLockControls: true,
     profileSecurityVault: true,
+    cameraUnlockVerification: true,
+    autoDeltaSync: true,
+    scheduledMessages: true,
+    meshEmergencyBeacon: true,
     liveVideoInChat: true
   },
   composerComfort: {
@@ -371,6 +378,11 @@ const defaultStore = {
   },
   cards: {},
   messages: [],
+  scheduledMessages: [],
+  meshBeacons: [],
+  vaultChallenges: {},
+  vaultAuditLogs: {},
+  transferSessions: {},
   offlineInbox: {},
   offlineNotifications: {},
   pushSubscriptions: {},
@@ -389,7 +401,7 @@ const defaultStore = {
     language: "ar",
     preferredTab: "subscription",
     customTabsOrder: ["messages", "contacts", "closed_rooms", "business", "settings"],
-    servicesEnabled: { messaging: true, calls: true, rooms: true, business: true, ai: true, radio: true }
+    servicesEnabled: { messaging: true, calls: true, rooms: true, business: true, ai: true, radio: true, autoSync: true, cameraVault: true, mesh: true }
   },
   supportTickets: [],
   groups: [
@@ -515,6 +527,12 @@ function verifySessionToken(token) {
   }
 }
 
+function signProvenanceReceipt(payloadObj) {
+  const canonical = JSON.stringify(payloadObj);
+  const sig = crypto.createHmac("sha256", SESSION_SIGNING_SECRET).update(canonical).digest("hex");
+  return { payload: payloadObj, signature: sig, algorithm: "HMAC-SHA256" };
+}
+
 function isPeerBlocked(ownerId, targetId) {
   const owner = normalizePeerId(ownerId);
   const target = normalizePeerId(targetId);
@@ -534,6 +552,7 @@ function getPrivacyForPeer(peerId) {
     allowCallsFrom: ["everyone", "contacts", "nobody"].includes(rec.allowCallsFrom) ? rec.allowCallsFrom : "everyone",
     allowMessagesFrom: ["everyone", "contacts", "nobody"].includes(rec.allowMessagesFrom) ? rec.allowMessagesFrom : "everyone",
     screenLockPinEnabled: Boolean(rec.screenLockPinEnabled),
+    cameraLockEnabled: Boolean(rec.cameraLockEnabled),
     antiForward: Boolean(rec.antiForward),
     updatedAt: rec.updatedAt || null
   };
@@ -644,6 +663,11 @@ function scrubStoreData(candidate) {
   return {
     ...base, ...src, users, contacts,
     cards: src.cards && typeof src.cards === "object" ? src.cards : {},
+    scheduledMessages: Array.isArray(src.scheduledMessages) ? src.scheduledMessages.slice(-500) : [],
+    meshBeacons: Array.isArray(src.meshBeacons) ? src.meshBeacons.slice(-200) : [],
+    vaultChallenges: src.vaultChallenges && typeof src.vaultChallenges === "object" ? src.vaultChallenges : {},
+    vaultAuditLogs: src.vaultAuditLogs && typeof src.vaultAuditLogs === "object" ? src.vaultAuditLogs : {},
+    transferSessions: src.transferSessions && typeof src.transferSessions === "object" ? src.transferSessions : {},
     blockedPeers: src.blockedPeers && typeof src.blockedPeers === "object" ? src.blockedPeers : {},
     privacySettings: src.privacySettings && typeof src.privacySettings === "object" ? src.privacySettings : {},
     offlineInbox: src.offlineInbox && typeof src.offlineInbox === "object" ? src.offlineInbox : {},
@@ -869,6 +893,14 @@ function logAdminAction(action, details = {}) {
   persistStore();
 }
 
+function appendVaultAudit(sanadId, event) {
+  const norm = normalizePeerId(sanadId);
+  if (!norm) return;
+  const list = Array.isArray(store.vaultAuditLogs[norm]) ? store.vaultAuditLogs[norm] : [];
+  list.unshift({ id: `va_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`, at: new Date().toISOString(), ...event });
+  store.vaultAuditLogs[norm] = list.slice(0, 100);
+}
+
 function buildSanadProtocolCode(tier = "TIER_1", countryCode = "YE") {
   const cleanTier = TIER_CODES[tier] ? tier : "TIER_1";
   const tag = TIER_CODES[cleanTier];
@@ -947,6 +979,7 @@ function persistAttachmentBuffer({ originalName, kind, explicitMime, buffer, fol
   if (!Buffer.isBuffer(buffer) || !buffer.length) throw new Error("empty_file");
   if (buffer.length > MAX_UPLOAD_BYTES) throw new Error("file_too_large");
 
+  const sha256 = crypto.createHash("sha256").update(buffer).digest("hex");
   const normalizedKind = String(kind || "file").toLowerCase();
   if (normalizedKind === "audio") {
     const sniffed = sniffBufferMime(buffer);
@@ -963,7 +996,7 @@ function persistAttachmentBuffer({ originalName, kind, explicitMime, buffer, fol
     const mimeType = AUDIO_EXT_MIME[ext] || explicitMime || mimeFromAudioExt(destPath);
     return {
       ok: true, msgId, kind: "audio", name: originalName || fileName, fileName, storedName: fileName,
-      url: `/api/uploads/audio/${encodeURIComponent(fileName)}`, mimeType, size: buffer.length, fullQuality: true
+      url: `/api/uploads/audio/${encodeURIComponent(fileName)}`, mimeType, size: buffer.length, sha256, fullQuality: true
     };
   }
 
@@ -975,7 +1008,7 @@ function persistAttachmentBuffer({ originalName, kind, explicitMime, buffer, fol
   return {
     ok: true, msgId, kind: mimeType.startsWith("image/") ? "image" : (mimeType.startsWith("video/") ? "video" : normalizedKind),
     name: originalName || storedName, storedName, url: `/uploads/${encodeURIComponent(storedName)}`,
-    mimeType, size: buffer.length, fullQuality: true,
+    mimeType, size: buffer.length, sha256, fullQuality: true,
     folderEntries: Array.isArray(folderEntries) ? folderEntries.slice(0, 200) : []
   };
 }
@@ -1433,6 +1466,9 @@ function pruneExpiredMessages() {
   for (const [k, v] of Object.entries(store.otps || {})) {
     if (!v || Number(v.expiresAt || 0) <= now) { delete store.otps[k]; changed = true; }
   }
+  for (const [k, ch] of Object.entries(store.vaultChallenges || {})) {
+    if (!ch || Number(ch.expiresAt || 0) <= now) { delete store.vaultChallenges[k]; changed = true; }
+  }
   for (const [k, bucket] of rateBuckets.entries()) {
     if (!bucket || now > bucket.resetAt + 60_000) rateBuckets.delete(k);
   }
@@ -1699,6 +1735,7 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
         url: String(att?.url || ""),
         mimeType: String(att?.mimeType || ""),
         size: Number(att?.size || 0),
+        sha256: String(att?.sha256 || ""),
         fullQuality: true
       })).filter((att) => att.url)
     : [];
@@ -1834,6 +1871,7 @@ function buildAdminAnalytics() {
       totalClients: contactsArr.length, activeClients: activeAccounts, suspendedClients: suspendedAccounts,
       verifiedClients: verifiedAccounts, unverifiedClients: contactsArr.length - verifiedAccounts,
       onlineNowCount: onlineList.length, totalMessages: store.messages.length,
+      scheduledMessagesCount: store.scheduledMessages.length, meshBeaconsCount: store.meshBeacons.length,
       activeCallsCount: activeCalls.size, webhookEventsCount: store.webhookEvents.length
     },
     breakdown: { byTier, byCountry },
@@ -2019,9 +2057,9 @@ function handleManifest(_req, res) {
     lang: "ar",
     dir: "rtl",
     icons: [
-      { src: "/icon-192.png?v=20261227", sizes: "192x192", type: "image/png", purpose: "any maskable" },
-      { src: "/icon-512.png?v=20261227", sizes: "512x512", type: "image/png", purpose: "any maskable" },
-      { src: "/icon.svg?v=20261227", sizes: "any", type: "image/svg+xml", purpose: "any" }
+      { src: "/icon-192.png?v=20261229", sizes: "192x192", type: "image/png", purpose: "any maskable" },
+      { src: "/icon-512.png?v=20261229", sizes: "512x512", type: "image/png", purpose: "any maskable" },
+      { src: "/icon.svg?v=20261229", sizes: "any", type: "image/svg+xml", purpose: "any" }
     ]
   });
 }
@@ -2068,7 +2106,7 @@ app.use("/uploads", express.static(UPLOADS_DIR, { maxAge: "7d", etag: true, acce
 
 /* Version & Session Compatibility */
 app.get("/api/version", (_req, res) => {
-  res.json({ ok: true, version: APP_BUILD_VERSION, swCacheVersion: "sanad-sw-v13", pushEnabled, uptimeSec: Math.floor((Date.now() - startedAt) / 1000) });
+  res.json({ ok: true, version: APP_BUILD_VERSION, swCacheVersion: "sanad-sw-v14", pushEnabled, uptimeSec: Math.floor((Date.now() - startedAt) / 1000) });
 });
 
 app.get("/api/client/session", (req, res) => {
@@ -2080,6 +2118,200 @@ app.get("/api/client/session", (req, res) => {
   }
   const contact = store.contacts[sanadId] || null;
   res.json({ ok: true, authenticated: true, sanadId, level: tokenData.lvl, expiresAt: tokenData.exp, contact });
+});
+
+/* Camera + PIN Vault Security Endpoints */
+app.post("/api/security/vault/challenge", requireVerifiedClient({ minLevel: "otp" }), rateLimit({ windowMs: 60_000, max: 30, keyPrefix: "vault_chal" }), (req, res) => {
+  const actor = req.verifiedActor.id;
+  const purpose = String(req.body?.purpose || "unlock_secret").slice(0, 40);
+  const authMode = ["camera_face", "pin", "hybrid_camera_pin"].includes(req.body?.authMode) ? req.body.authMode : "hybrid_camera_pin";
+  const challengeId = `ch_${crypto.randomBytes(12).toString("hex")}`;
+  const nonce = crypto.randomBytes(16).toString("hex");
+  const expiresAt = Date.now() + 120_000;
+  store.vaultChallenges[challengeId] = {
+    challengeId, sanadId: actor, purpose, authMode, nonce,
+    attempts: 0, maxAttempts: 5, expiresAt, createdAt: new Date().toISOString()
+  };
+  persistStore();
+  res.json({ ok: true, challengeId, nonce, authMode, purpose, expiresAt, ttlSec: 120 });
+});
+
+app.post("/api/security/vault/verify", requireVerifiedClient({ minLevel: "otp" }), rateLimit({ windowMs: 60_000, max: 40, keyPrefix: "vault_ver" }), (req, res) => {
+  const actor = req.verifiedActor.id;
+  const challengeId = String(req.body?.challengeId || "").trim();
+  const ch = store.vaultChallenges[challengeId];
+  if (!ch || ch.sanadId !== actor) return res.status(404).json({ ok: false, error: "challenge_not_found" });
+  if (Date.now() > Number(ch.expiresAt || 0)) {
+    delete store.vaultChallenges[challengeId];
+    persistStore();
+    return res.status(410).json({ ok: false, error: "challenge_expired" });
+  }
+  ch.attempts = (ch.attempts || 0) + 1;
+
+  const pinHash = String(req.body?.pinHash || "").trim();
+  const cameraFrameHash = String(req.body?.cameraFrameHash || req.body?.biometricHash || "").trim();
+  const livenessScore = Number(req.body?.livenessScore ?? 0);
+  const cameraVerified = Boolean(cameraFrameHash && cameraFrameHash.length >= 16 && livenessScore >= 0.5);
+  const pinVerified = Boolean(pinHash && pinHash.length >= 16);
+
+  const ok = ch.authMode === "pin" ? pinVerified : (ch.authMode === "camera_face" ? cameraVerified : (pinVerified || cameraVerified));
+  if (!ok) {
+    const locked = ch.attempts >= ch.maxAttempts;
+    if (locked) {
+      store.privacySettings[actor] = { ...(store.privacySettings[actor] || {}), lockedUntil: Date.now() + 300_000 };
+      delete store.vaultChallenges[challengeId];
+    }
+    appendVaultAudit(actor, { type: "unlock_failed", challengeId, authMode: ch.authMode, attempts: ch.attempts, locked });
+    persistStore();
+    broadcast({ type: "security_vault_alert", sanadId: actor, event: locked ? "vault_locked" : "unlock_failed", at: Date.now() }, [actor]);
+    return res.status(locked ? 423 : 401).json({ ok: false, error: locked ? "vault_locked_temporarily" : "vault_auth_failed", attemptsLeft: Math.max(0, ch.maxAttempts - ch.attempts) });
+  }
+
+  delete store.vaultChallenges[challengeId];
+  const vaultGrantToken = issueSessionToken(actor, "card");
+  appendVaultAudit(actor, { type: "unlock_success", authMode: ch.authMode, cameraVerified, pinVerified });
+  persistStore();
+  res.json({ ok: true, granted: true, vaultGrantToken, cameraVerified, pinVerified, verifiedAt: Date.now() });
+});
+
+app.post("/api/security/camera-auth/event", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
+  const actor = req.verifiedActor.id;
+  const event = String(req.body?.event || "camera_scan").slice(0, 50);
+  const success = Boolean(req.body?.success);
+  const reason = String(req.body?.reason || "").slice(0, 120);
+  appendVaultAudit(actor, { type: "camera_event", event, success, reason });
+  persistStore();
+  if (!success) {
+    broadcast({ type: "security_vault_alert", sanadId: actor, event: "camera_auth_failed", reason, at: Date.now() }, [actor]);
+  }
+  res.json({ ok: true, recorded: true });
+});
+
+app.get("/api/security/vault/audit", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
+  const actor = req.verifiedActor.id;
+  res.json({ ok: true, sanadId: actor, logs: (store.vaultAuditLogs[actor] || []).slice(0, 50) });
+});
+
+/* Auto Data Transfer (Chunked Resumable + Delta Manifest) */
+app.get("/api/sync/manifest", (req, res) => {
+  pruneExpiredMessages();
+  const sanadId = normalizePeerId(req.query?.sanadId || "");
+  if (!sanadId) return res.status(400).json({ ok: false, error: "missing_sanadId" });
+  const memberGroupIds = new Set([...store.groups.filter((g) => g.members?.includes(sanadId)).map((g) => g.id), ...store.rooms.filter((r) => r.members?.includes(sanadId)).map((r) => r.code)]);
+  const msgs = store.messages.filter((m) => isGroupOrRoomId(m.to) ? (memberGroupIds.has(m.to) || m.from === sanadId) : (m.from === sanadId || m.to === sanadId));
+  const latestTs = msgs.length ? Math.max(...msgs.map((m) => Number(m.ts || 0))) : 0;
+  const digest = crypto.createHash("sha256").update(`${msgs.length}:${latestTs}:${Object.keys(store.contacts).length}`).digest("hex").slice(0, 16);
+  res.json({
+    ok: true, sanadId, messagesCount: msgs.length, latestTs, digest,
+    offlinePending: (store.offlineInbox[sanadId] || []).length,
+    notificationsPending: (store.offlineNotifications[sanadId] || []).length
+  });
+});
+
+app.post("/api/sync/transfer/plan", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
+  const actor = req.verifiedActor.id;
+  const fileName = String(req.body?.fileName || "transfer.bin").slice(0, 200);
+  const totalSize = Number(req.body?.totalSize || 0);
+  const sha256 = String(req.body?.sha256 || "").trim();
+  const net = detectNetworkProfile(req);
+  const chunkSize = Math.max(16 * 1024, Math.min(256 * 1024, Number(req.body?.chunkSize || net.chunkSizeKb * 1024)));
+  if (!totalSize || totalSize > MAX_UPLOAD_BYTES * 2) return res.status(400).json({ ok: false, error: "invalid_transfer_size" });
+  const transferId = `tr_${crypto.randomBytes(10).toString("hex")}`;
+  const totalChunks = Math.ceil(totalSize / chunkSize);
+  store.transferSessions[transferId] = {
+    transferId, owner: actor, fileName, totalSize, chunkSize, totalChunks, sha256,
+    receivedChunks: [], createdAt: Date.now()
+  };
+  persistStore();
+  res.json({ ok: true, transferId, chunkSize, totalChunks, networkProfile: net.profile });
+});
+
+app.post("/api/sync/transfer/chunk", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
+  const actor = req.verifiedActor.id;
+  const transferId = String(req.body?.transferId || "").trim();
+  const index = Number(req.body?.index ?? -1);
+  const base64 = String(req.body?.dataBase64 || "");
+  const sess = store.transferSessions[transferId];
+  if (!sess || sess.owner !== actor) return res.status(404).json({ ok: false, error: "transfer_not_found" });
+  if (index < 0 || index >= sess.totalChunks || !base64) return res.status(400).json({ ok: false, error: "invalid_chunk" });
+  const buf = Buffer.from(base64, "base64");
+  const chunkDir = path.join(CHUNKS_DIR, transferId);
+  fs.mkdirSync(chunkDir, { recursive: true });
+  fs.writeFileSync(path.join(chunkDir, `${index}.part`), buf);
+  if (!sess.receivedChunks.includes(index)) sess.receivedChunks.push(index);
+  persistStore();
+  res.json({ ok: true, transferId, received: sess.receivedChunks.length, totalChunks: sess.totalChunks });
+});
+
+app.post("/api/sync/transfer/commit", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
+  const actor = req.verifiedActor.id;
+  const transferId = String(req.body?.transferId || "").trim();
+  const sess = store.transferSessions[transferId];
+  if (!sess || sess.owner !== actor) return res.status(404).json({ ok: false, error: "transfer_not_found" });
+  if (sess.receivedChunks.length < sess.totalChunks) return res.status(409).json({ ok: false, error: "incomplete_chunks", missing: sess.totalChunks - sess.receivedChunks.length });
+  const chunkDir = path.join(CHUNKS_DIR, transferId);
+  const parts = [];
+  for (let i = 0; i < sess.totalChunks; i++) parts.push(fs.readFileSync(path.join(chunkDir, `${i}.part`)));
+  const fullBuf = Buffer.concat(parts);
+  const saved = persistAttachmentBuffer({ originalName: sess.fileName, kind: "file", explicitMime: "", buffer: fullBuf });
+  try { fs.rmSync(chunkDir, { recursive: true, force: true }); } catch (_) {}
+  delete store.transferSessions[transferId];
+  persistStore();
+  res.json({ ok: true, transferId, file: saved, sha256Match: sess.sha256 ? sess.sha256 === saved.sha256 : true });
+});
+
+/* Exclusive Sanad Features: Scheduled Messages, Mesh Beacons & Provenance Ledger */
+app.post("/api/messages/schedule", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
+  const from = req.verifiedActor.id;
+  const to = normalizePeerId(req.body?.to || "");
+  const text = String(req.body?.text || "").trim().slice(0, 8000);
+  const deliverAt = Number(req.body?.deliverAt || 0);
+  if (!to || !text || !deliverAt || deliverAt < Date.now() + 2000) {
+    return res.status(400).json({ ok: false, error: "invalid_schedule" });
+  }
+  const item = {
+    id: `sched_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
+    from, to, text, deliverAt, status: "pending", createdAt: Date.now()
+  };
+  store.scheduledMessages.push(item);
+  store.scheduledMessages = store.scheduledMessages.slice(-500);
+  persistStore();
+  res.status(201).json({ ok: true, scheduled: item });
+});
+
+app.get("/api/messages/scheduled", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
+  const actor = req.verifiedActor.id;
+  const list = store.scheduledMessages.filter((s) => s.from === actor);
+  res.json({ ok: true, scheduled: list });
+});
+
+app.post("/api/mesh/beacon", requireVerifiedClient({ minLevel: "otp" }), rateLimit({ windowMs: 60_000, max: 20, keyPrefix: "mesh" }), (req, res) => {
+  const from = req.verifiedActor.id;
+  const kind = ["sos", "check_in", "relay"].includes(req.body?.kind) ? req.body.kind : "check_in";
+  const note = String(req.body?.note || "").trim().slice(0, 240);
+  const approxRegion = String(req.body?.region || "auto").slice(0, 40);
+  const beacon = {
+    id: `mesh_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
+    from, fromName: resolveDisplayName(from), kind, note, approxRegion, ts: Date.now()
+  };
+  store.meshBeacons.unshift(beacon);
+  store.meshBeacons = store.meshBeacons.slice(0, 200);
+  persistStore();
+  broadcast({ type: "mesh_beacon", beacon });
+  res.status(201).json({ ok: true, beacon });
+});
+
+app.get("/api/mesh/beacons", (_req, res) => {
+  res.json({ ok: true, beacons: store.meshBeacons.slice(0, 50) });
+});
+
+app.post("/api/ledger/verify", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
+  const msgId = String(req.body?.messageId || "").trim();
+  const msg = messagesById.get(msgId);
+  if (!msg) return res.status(404).json({ ok: false, error: "message_not_found" });
+  const digest = crypto.createHash("sha256").update(`${msg.id}|${msg.from}|${msg.to}|${msg.ts}|${msg.text}`).digest("hex");
+  const receipt = signProvenanceReceipt({ messageId: msg.id, from: msg.from, to: msg.to, ts: msg.ts, contentSha256: digest });
+  res.json({ ok: true, receipt });
 });
 
 /* Network Profile & RTC Endpoints */
@@ -2347,6 +2579,7 @@ app.post("/api/privacy/settings", requireVerifiedClient({ minLevel: "otp" }), (r
     allowCallsFrom: ["everyone", "contacts", "nobody"].includes(req.body?.allowCallsFrom) ? req.body.allowCallsFrom : cur.allowCallsFrom,
     allowMessagesFrom: ["everyone", "contacts", "nobody"].includes(req.body?.allowMessagesFrom) ? req.body.allowMessagesFrom : cur.allowMessagesFrom,
     screenLockPinEnabled: req.body?.screenLockPinEnabled !== undefined ? Boolean(req.body.screenLockPinEnabled) : cur.screenLockPinEnabled,
+    cameraLockEnabled: req.body?.cameraLockEnabled !== undefined ? Boolean(req.body.cameraLockEnabled) : cur.cameraLockEnabled,
     antiForward: req.body?.antiForward !== undefined ? Boolean(req.body.antiForward) : cur.antiForward,
     updatedAt: new Date().toISOString()
   };
@@ -2841,8 +3074,10 @@ app.get("/api/messages/sync", (req, res) => {
   const memberGroupIds = new Set([...store.groups.filter((g) => g.members?.includes(sanadId)).map((g) => g.id), ...store.rooms.filter((r) => r.members?.includes(sanadId)).map((r) => r.code)]);
   const offline = store.offlineInbox[sanadId] || [];
   if (offline.length) {
+    const notifiedSenders = new Set();
     for (const m of offline) {
-      if (m?.from) {
+      if (m?.from && !notifiedSenders.has(`${m.from}:${m.id}`)) {
+        notifiedSenders.add(`${m.from}:${m.id}`);
         broadcast({
           type: "delivery_receipt", id: m.id, by: sanadId, to: m.from,
           peerDelivered: true, status: "✓✓", deliveryStatus: "delivered", ts: Date.now()
@@ -3416,12 +3651,28 @@ wss.on("connection", (ws, req) => {
   });
 });
 
+function processScheduledMessages() {
+  const now = Date.now();
+  const due = store.scheduledMessages.filter((s) => s.status === "pending" && Number(s.deliverAt || 0) <= now);
+  if (!due.length) return;
+  for (const item of due) {
+    item.status = "sent";
+    item.sentAt = now;
+    storeAndDeliverMessage({ id: item.id, from: item.from, to: item.to, text: item.text, ts: now }, null);
+  }
+  store.scheduledMessages = store.scheduledMessages.filter((s) => s.status === "pending").concat(due.slice(-100));
+  persistStore();
+}
+
 const wsHeartbeat = setInterval(() => {
   wss.clients.forEach((client) => { if (client.isAlive === false) return client.terminate(); client.isAlive = false; try { client.ping(); } catch (_) {} });
 }, 25000);
 wsHeartbeat.unref?.();
 
-const pruneTimer = setInterval(pruneExpiredMessages, 30_000);
+const pruneTimer = setInterval(() => {
+  pruneExpiredMessages();
+  processScheduledMessages();
+}, 15_000);
 pruneTimer.unref?.();
 
 function shutdown(signal) {

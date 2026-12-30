@@ -3,22 +3,26 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
-  <meta name="theme-color" content="#0f141a" />
+  <meta name="theme-color" content="#0b1020" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <title>SANAD — الاشتراك وإصدار البطاقة الرقمية</title>
   <style>
     :root {
-      --bg: #0f141a;
-      --panel: #161d26;
-      --card: #1d2632;
-      --border: rgba(214, 174, 122, 0.24);
-      --accent: #d6ae7a;
-      --accent-soft: rgba(214, 174, 122, 0.14);
+      --bg: #0b1020;
+      --panel: #131b31;
+      --card: #1a2440;
+      --crimson: #8f1d2c;
+      --border: rgba(212, 175, 55, 0.28);
+      --accent: #d4af37;
+      --accent-soft: rgba(212, 175, 55, 0.14);
       --ok: #3fb984;
-      --text: #ece7df;
-      --muted: #9aa5b1;
+      --text: #f3f5fa;
+      --muted: #9aa6c4;
       --sanad-app-height: 100dvh;
       --font: "Cairo", "IBM Plex Sans Arabic", "Segoe UI", Tahoma, Arial, sans-serif;
     }
@@ -26,15 +30,10 @@
     *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      max-width: 100vw;
+      margin: 0; padding: 0; width: 100%; max-width: 100vw;
       min-height: var(--sanad-app-height, 100dvh);
-      background: radial-gradient(circle at top center, #182230 0%, var(--bg) 65%);
-      color: var(--text);
-      font-family: var(--font);
-      overflow-x: hidden;
+      background: radial-gradient(circle at top center, #16244a 0%, var(--bg) 68%);
+      color: var(--text); font-family: var(--font); overflow-x: hidden;
       -webkit-text-size-adjust: 100%;
     }
 
@@ -42,36 +41,20 @@
     .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 
     .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-      width: 100%;
-      padding: 10px 14px;
-      background: rgba(15, 20, 26, 0.94);
-      backdrop-filter: blur(12px);
+      position: sticky; top: 0; z-index: 30;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+      width: 100%; padding: 10px 14px;
+      background: rgba(11, 16, 32, 0.95); backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
     }
 
     .brand-wrap { display: flex; align-items: center; gap: 10px; }
     .brand-logo {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
-      background: linear-gradient(145deg, #e5c69b, #9b6c38);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 900;
-      font-size: 18px;
-      color: #16130e;
-      border: 1px solid rgba(214, 174, 122, 0.55);
-      overflow: hidden;
-      flex-shrink: 0;
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--crimson), #4a0e18);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 18px; color: var(--accent);
+      border: 1px solid var(--accent); overflow: hidden; flex-shrink: 0;
     }
     .brand-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .brand-name { margin: 0; font-size: 15.5px; font-weight: 800; line-height: 1.35; color: var(--accent); }
@@ -79,118 +62,76 @@
 
     .top-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .top-link {
-      padding: 6px 10px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 700;
-      text-decoration: none;
-      color: var(--text);
-      background: var(--card);
-      border: 1px solid var(--border);
-      cursor: pointer;
+      padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 700;
+      text-decoration: none; color: var(--text); background: var(--card);
+      border: 1px solid var(--border); cursor: pointer; font-family: var(--font);
     }
     .top-link.vip-pill-btn {
-      background: linear-gradient(145deg, #e5c69b, #b68349);
-      border-color: rgba(229, 198, 155, 0.7);
-      color: #16130e;
-      font-weight: 800;
+      background: linear-gradient(135deg, #e2c058, var(--accent));
+      border-color: transparent; color: #151822; font-weight: 800;
     }
     .lang-sel {
-      padding: 6px 10px;
-      font-size: 12px;
-      border-radius: 8px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      color: var(--text);
+      padding: 6px 10px; font-size: 12px; border-radius: 8px;
+      background: var(--card); border: 1px solid var(--border); color: var(--text); font-family: var(--font);
     }
     .pill {
-      padding: 5px 11px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 700;
-      background: var(--accent-soft);
-      border: 1px solid var(--border);
-      color: var(--accent);
+      padding: 5px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      background: var(--accent-soft); border: 1px solid var(--border); color: var(--accent);
     }
 
     .wrap {
-      width: 100%;
-      max-width: 1020px;
-      margin: 0 auto;
-      padding: 14px 12px calc(104px + env(safe-area-inset-bottom, 16px));
-      overflow-x: hidden;
+      width: 100%; max-width: 1020px; margin: 0 auto;
+      padding: 14px 12px calc(104px + env(safe-area-inset-bottom, 16px)); overflow-x: hidden;
+    }
+
+    .session-banner {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 12px 14px; border-radius: 14px; margin-bottom: 14px;
+      background: rgba(63, 185, 132, 0.12); border: 1px solid rgba(63, 185, 132, 0.45);
+      font-size: 12.5px;
     }
 
     .hero-card {
-      background: linear-gradient(135deg, rgba(214, 174, 122, 0.14), rgba(22, 29, 38, 0.96) 60%);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 18px 16px;
-      margin-bottom: 14px;
+      background: linear-gradient(135deg, rgba(212, 175, 55, 0.14), rgba(19, 27, 49, 0.96) 60%);
+      border: 1px solid var(--border); border-radius: 18px; padding: 18px 16px; margin-bottom: 14px;
     }
-    .hero-card.vip-hero {
-      border-color: rgba(229, 198, 155, 0.65);
-      box-shadow: 0 8px 24px rgba(214, 174, 122, 0.12);
-    }
+    .hero-card.vip-hero { border-color: var(--accent); box-shadow: 0 8px 24px rgba(212, 175, 55, 0.12); }
     .hero-title { margin: 0 0 8px; font-size: 19px; font-weight: 900; line-height: 1.4; color: var(--accent); }
-    .hero-desc { margin: 0; font-size: 13.5px; color: #cbd5e1; line-height: 1.75; }
+    .hero-desc { margin: 0; font-size: 13.5px; color: #dbe3f5; line-height: 1.75; }
     .support-note { margin-top: 10px; font-size: 12px; color: var(--muted); }
 
     .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 15px;
-      margin-bottom: 14px;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 16px; padding: 15px; margin-bottom: 14px;
     }
     .sec-title { margin: 0 0 8px; font-size: 15.5px; font-weight: 800; color: var(--accent); }
     .sec-sub { margin: 0 0 12px; font-size: 12px; color: var(--muted); }
 
-    .tiers-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 12px;
-      margin-bottom: 14px;
-    }
+    .tiers-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 14px; }
 
     @keyframes sanadPulseBeacon {
-      0% { box-shadow: 0 0 0 0 rgba(214, 174, 122, 0.55), 0 0 20px rgba(214, 174, 122, 0.25); }
-      70% { box-shadow: 0 0 0 10px rgba(214, 174, 122, 0), 0 0 14px rgba(214, 174, 122, 0.15); }
-      100% { box-shadow: 0 0 0 0 rgba(214, 174, 122, 0), 0 0 10px rgba(214, 174, 122, 0.12); }
+      0% { box-shadow: 0 0 0 0 rgba(212, 175, 55, 0.55), 0 0 20px rgba(212, 175, 55, 0.25); }
+      70% { box-shadow: 0 0 0 10px rgba(212, 175, 55, 0), 0 0 14px rgba(212, 175, 55, 0.15); }
+      100% { box-shadow: 0 0 0 0 rgba(212, 175, 55, 0), 0 0 10px rgba(212, 175, 55, 0.12); }
     }
 
     .tier-card {
-      position: relative;
-      background: linear-gradient(155deg, #1d2632 0%, #10161d 100%);
-      border: 1px solid var(--border);
-      border-radius: 15px;
-      padding: 14px;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 8px;
+      position: relative; background: linear-gradient(155deg, #1a2440 0%, #0d1324 100%);
+      border: 1px solid var(--border); border-radius: 15px; padding: 14px; cursor: pointer;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
       transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
     }
-    .tier-card:hover { transform: translateY(-2px); border-color: rgba(214, 174, 122, 0.65); }
+    .tier-card:hover { transform: translateY(-2px); border-color: var(--accent); }
     .tier-card.selected {
       border-color: var(--accent);
-      background: linear-gradient(155deg, rgba(214, 174, 122, 0.18), #121a24);
+      background: linear-gradient(155deg, rgba(212, 175, 55, 0.18), #111a32);
       animation: sanadPulseBeacon 1.5s ease-out 1;
-      box-shadow: 0 0 0 1px rgba(214, 174, 122, 0.5), 0 10px 24px rgba(0, 0, 0, 0.28);
+      box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.5), 0 10px 24px rgba(0, 0, 0, 0.28);
     }
     .tier-card.selected::after {
-      content: "● مفعّل";
-      position: absolute;
-      top: 10px;
-      inset-inline-end: 10px;
-      font-size: 10px;
-      font-weight: 800;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      border: 1px solid var(--border);
+      content: "● مفعّل"; position: absolute; top: 10px; inset-inline-end: 10px;
+      font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent); border: 1px solid var(--border);
     }
 
     .tier-name { font-weight: 800; font-size: 14px; padding-inline-end: 64px; }
@@ -200,98 +141,50 @@
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
     label { font-size: 12.5px; font-weight: 700; color: #e2e8f0; display: block; }
     input, select {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--card);
-      color: var(--text);
-      font-family: inherit;
-      font-size: 14px;
-      margin-top: 6px;
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      font-family: inherit; font-size: 14px; margin-top: 6px;
     }
-    input:focus, select:focus { outline: 2px solid rgba(214, 174, 122, 0.45); border-color: var(--accent); }
+    input:focus, select:focus { outline: 2px solid rgba(212, 175, 55, 0.45); border-color: var(--accent); }
 
     .summary-bar {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 11px 13px;
-      margin-top: 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      font-size: 13px;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+      padding: 11px 13px; margin-top: 12px; display: flex; justify-content: space-between;
+      align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px;
     }
 
     .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
     button {
-      padding: 10px 16px;
-      border-radius: 10px;
-      border: 0;
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 800;
-      cursor: pointer;
-      color: #16130e;
-      background: linear-gradient(145deg, #e5c69b, #b68349);
+      padding: 10px 16px; border-radius: 10px; border: 0; font-family: inherit;
+      font-size: 13px; font-weight: 800; cursor: pointer; color: #151822;
+      background: linear-gradient(135deg, #e2c058, var(--accent));
     }
     button:disabled { opacity: 0.6; cursor: not-allowed; }
     button.sec { background: var(--card); border: 1px solid var(--border); color: var(--accent); }
 
     .verify-panel {
-      margin-top: 12px;
-      padding: 14px;
-      border-radius: 14px;
-      background: var(--accent-soft);
-      border: 1px solid var(--border);
+      margin-top: 12px; padding: 14px; border-radius: 14px;
+      background: var(--accent-soft); border: 1px solid var(--border);
     }
     .otp-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
     .otp-input {
-      width: 185px !important;
-      margin-top: 0 !important;
-      text-align: center;
-      letter-spacing: 6px;
-      font-weight: 900;
-      font-size: 17px !important;
+      width: 185px !important; margin-top: 0 !important; text-align: center;
+      letter-spacing: 6px; font-weight: 900; font-size: 17px !important;
     }
 
     .voucher-card {
-      margin-top: 12px;
-      padding: 12px 14px;
-      border-radius: 12px;
-      border: 1px dashed var(--accent);
-      background: var(--bg);
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
+      margin-top: 12px; padding: 12px 14px; border-radius: 12px;
+      border: 1px dashed var(--accent); background: var(--bg);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
     }
 
     .status-box {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      font-size: 12.5px;
-      color: var(--accent);
-      line-height: 1.65;
-      white-space: pre-line;
+      margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+      background: var(--bg); border: 1px solid var(--border); font-size: 12.5px;
+      color: var(--accent); line-height: 1.65; white-space: pre-line;
     }
-    .status-box.err {
-      color: #fecaca;
-      border-color: rgba(248, 113, 113, 0.45);
-      background: rgba(127, 29, 29, 0.18);
-    }
-    .status-box.warn {
-      color: #fde68a;
-      border-color: rgba(245, 158, 11, 0.5);
-      background: rgba(120, 53, 15, 0.22);
-    }
+    .status-box.err { color: #fecaca; border-color: rgba(248, 113, 113, 0.45); background: rgba(127, 29, 29, 0.18); }
+    .status-box.warn { color: #fde68a; border-color: rgba(245, 158, 11, 0.5); background: rgba(120, 53, 15, 0.22); }
 
     @media (max-width: 640px) {
       .tiers-grid, .grid-2 { grid-template-columns: 1fr !important; }
@@ -324,10 +217,21 @@
   </header>
 
   <main class="wrap">
+    <div class="session-banner hidden" id="existingSessionBanner">
+      <div>
+        <span>توجد بطاقة مفعّلة في هذا الجهاز:</span>
+        <strong class="ltr" id="existingCardCode" style="color:var(--ok);"></strong>
+      </div>
+      <div class="row" style="margin-top:0;">
+        <a class="top-link vip-pill-btn" href="/client.html">دخول البوابة فوراً</a>
+        <button type="button" class="sec" id="dismissSessionBtn" style="padding:5px 10px;font-size:11.5px;">إصدار بطاقة أخرى</button>
+      </div>
+    </div>
+
     <section class="hero-card" id="heroCard">
       <h2 class="hero-title" id="heroTitleEl">بروتوكول اختيار الفئة وتفعيل البطاقة الرقمية</h2>
       <p class="hero-desc" id="heroDescEl">
-        1) اختر الفئة المناسبة من القائمة أدناه. 2) أدخل بريدك أو رقم جوالك وحدد قناة الرمز (OTP). 3) أكّد الرمز لإصدار بطاقة سند الرقمية (88...) وحفظها في حسابك الموحّد.
+        1) اختر الفئة المناسبة من القائمة. 2) أدخل بريدك أو رقم جوالك وحدد قناة الرمز (OTP). 3) أكّد الرمز لإصدار بطاقة سند الرقمية (88...) وحفظها في حسابك الموحّد.
       </p>
       <div class="support-note" id="supportNoteEl">
         خط الدعم المباشر المعتمد في منظومة سند: <strong class="ltr">88885059</strong>
@@ -371,6 +275,13 @@
             <option value="voice">OTP • Voice</option>
             <option value="whatsapp">OTP • WhatsApp</option>
           </select>
+        </div>
+        <div>
+          <label for="redeemVoucherInp">تفعيل عبر نقطة بيع / قسيمة جاهزة</label>
+          <div class="otp-row" style="margin-top:6px;">
+            <input id="redeemVoucherInp" class="ltr" type="text" placeholder="SND-XXXX-2026" style="flex:1;margin-top:0;" />
+            <button type="button" class="sec" id="redeemVoucherBtn">تفعيل القسيمة</button>
+          </div>
         </div>
       </div>
 
@@ -420,12 +331,14 @@
       const UNIFIED_KEY = 'sanad_global_unified_v87';
       const LEGACY_UNIFIED_KEY = 'sanad_global_unified_v76';
       const CLIENT_KEY = 'sanad_clean_v2';
+      const USED_NUMBERS_KEY = 'sanad_used_88_registry_v1';
+      const USED_VOUCHERS_KEY = 'sanad_used_vouchers_v1';
 
       const TIERS = [
-        { key: 'vip10', planId: 'vip10', nameAr: 'VIP Sovereign — باقة 10$', nameEn: 'VIP Sovereign ($10)', price: '$10', prefix: '8888', specsAr: 'أسهل الأرقام المتناظرة/المتكررة (8888...) + أولوية ومسارات مشفرة.', specsEn: 'Signature easy VIP numbers (8888...) + priority & encrypted routes.' },
-        { key: 'pro5',  planId: 'pro5',  nameAr: 'Business Pro — باقة 5$',  nameEn: 'Business Pro ($5)',  price: '$5',  prefix: '8850', specsAr: 'أرقام ثنائية مرتبة (8850...) + غرف أعمال وتحكم متعدد.', specsEn: 'Ordered dual prefixes (8850...) + business rooms & controls.' },
-        { key: 'plus3', planId: 'plus3', nameAr: 'Verified Plus — باقة 3$', nameEn: 'Verified Plus ($3)', price: '$3',  prefix: '8830', specsAr: 'أرقام متناسقة (8830...) + سجل موسّع وملفات أكبر.', specsEn: 'Balanced prefixes (8830...) + extended history & uploads.' },
-        { key: 'lite2', planId: 'lite2', nameAr: 'Smart Line — باقة 2$',    nameEn: 'Smart Line ($2)',    price: '$2',  prefix: '8820', specsAr: 'أرقام متوازنة (8820...) + مراسلة مستقرة وصوت واضح.', specsEn: 'Balanced line (8820...) + stable messaging & clear voice.' },
+        { key: 'vip10', planId: 'vip10', nameAr: 'VIP Sovereign — باقة 10$', nameEn: 'VIP Sovereign ($10)', price: '$10', prefix: '8888', specsAr: 'أسهل الأرقام المتناظرة (8888...) + أولوية ومسارات مشفرة.', specsEn: 'Signature easy VIP numbers (8888...) + priority routes.' },
+        { key: 'pro5',  planId: 'pro5',  nameAr: 'Business Pro — باقة 5$',  nameEn: 'Business Pro ($5)',  price: '$5',  prefix: '8850', specsAr: 'أرقام ثنائية مرتبة (8850...) + غرف أعمال وتحكم متعدد.', specsEn: 'Ordered dual prefixes (8850...) + business rooms.' },
+        { key: 'plus3', planId: 'plus3', nameAr: 'Verified Plus — باقة 3$', nameEn: 'Verified Plus ($3)', price: '$3',  prefix: '8830', specsAr: 'أرقام متناسقة (8830...) + سجل موسّع وملفات أكبر.', specsEn: 'Balanced prefixes (8830...) + extended history.' },
+        { key: 'lite2', planId: 'lite2', nameAr: 'Smart Line — باقة 2$',    nameEn: 'Smart Line ($2)',    price: '$2',  prefix: '8820', specsAr: 'أرقام متوازنة (8820...) + مراسلة مستقرة وصوت واضح.', specsEn: 'Balanced line (8820...) + stable messaging.' },
         { key: 'base1', planId: 'base1', nameAr: 'Starter Line — باقة 1$',  nameEn: 'Starter Line ($1)',  price: '$1',  prefix: '8810', specsAr: 'رقم تأسيسي (8810...) + تفعيل أساسي لسند.', specsEn: 'Starter line (8810...) + core Sanad activation.' }
       ];
 
@@ -476,8 +389,11 @@
       let selectedKey = 'vip10';
       let pendingData = null;
       let lastVoucherCode = '';
+      let resendCooldownTimer = null;
+      let isIssuing = false;
 
       const t = () => UI_TEXT[currentLang] || UI_TEXT.ar;
+
       const normalizeDigits = (val) => {
         const s = String(val || '')
           .replace(/[٠-٩]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 1632))
@@ -489,6 +405,49 @@
         return s;
       };
 
+      function readSet(key) {
+        try {
+          const arr = JSON.parse(localStorage.getItem(key) || '[]');
+          return new Set(Array.isArray(arr) ? arr.map((x) => String(x).trim().toUpperCase()) : []);
+        } catch (_) {
+          return new Set();
+        }
+      }
+
+      function writeSet(key, setObj) {
+        try { localStorage.setItem(key, JSON.stringify(Array.from(setObj).slice(-2000))); } catch (_) {}
+      }
+
+      function registerUsedNumber(num) {
+        const clean = normalizeDigits(num);
+        if (!clean) return;
+        const s = readSet(USED_NUMBERS_KEY);
+        s.add(clean);
+        writeSet(USED_NUMBERS_KEY, s);
+      }
+
+      function isNumberUsedLocally(num) {
+        const clean = normalizeDigits(num);
+        if (!clean) return false;
+        return readSet(USED_NUMBERS_KEY).has(clean);
+      }
+
+      async function hydrateUsedNumbersFromServer() {
+        for (const base of API_BASES) {
+          const cleanBase = base.replace(/\/+$/, '');
+          for (const path of ['/api/contacts', '/api/contacts/directory']) {
+            try {
+              const res = await fetch(`${cleanBase}${path}`, { cache: 'no-store' });
+              if (!res.ok) continue;
+              const data = await res.json().catch(() => ({}));
+              const list = Array.isArray(data.contacts) ? data.contacts : [];
+              list.forEach((c) => registerUsedNumber(c.sanadCode || c.code || c.cardNumber || ''));
+              return;
+            } catch (_) {}
+          }
+        }
+      }
+
       function syncDirectionWithSw(dir, lang) {
         if (window.SanadHotfix && typeof window.SanadHotfix.setDirection === 'function') {
           window.SanadHotfix.setDirection(dir, lang);
@@ -498,9 +457,7 @@
         }
         try {
           const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
-          if (sw && typeof sw.postMessage === 'function') {
-            sw.postMessage({ type: 'SET_DIR', dir, lang });
-          }
+          if (sw && typeof sw.postMessage === 'function') sw.postMessage({ type: 'SET_DIR', dir, lang });
         } catch (_) {}
       }
 
@@ -537,6 +494,26 @@
         else if (mode === 'warn') box.classList.add('warn');
       }
 
+      function startResendCooldown(sec = 30) {
+        const btn = document.getElementById('resendOtpBtn');
+        if (!btn) return;
+        if (resendCooldownTimer) clearInterval(resendCooldownTimer);
+        let left = sec;
+        btn.disabled = true;
+        btn.textContent = `${t().resendOtpBtn} (${left}s)`;
+        resendCooldownTimer = setInterval(() => {
+          left -= 1;
+          if (left <= 0) {
+            clearInterval(resendCooldownTimer);
+            resendCooldownTimer = null;
+            btn.disabled = false;
+            btn.textContent = t().resendOtpBtn;
+          } else {
+            btn.textContent = `${t().resendOtpBtn} (${left}s)`;
+          }
+        }, 1000);
+      }
+
       function saveVaultSnapshot(snap) {
         try {
           localStorage.setItem(UNIFIED_KEY, JSON.stringify(snap));
@@ -554,9 +531,24 @@
         }
       }
 
+      async function notifyAdminDirectory(payload) {
+        try {
+          await postJsonWithFallback(['/api/contacts/upsert'], {
+            sanadCode: payload.cardNumber,
+            name: payload.subscriberName,
+            tier: payload.planId,
+            country: payload.countryCode,
+            active: true,
+            permanent: true,
+            source: 'onboarding_direct'
+          });
+        } catch (_) {}
+      }
+
       function persistUnifiedSession(payload) {
         try {
           const card88 = normalizeDigits(payload.cardNumber || payload.sanadCode || '');
+          if (card88) registerUsedNumber(card88);
           const sessionObj = { ...payload, cardNumber: card88, sanadCode: card88, savedAt: new Date().toISOString() };
           localStorage.setItem('sanad_active_session', JSON.stringify(sessionObj));
 
@@ -613,6 +605,7 @@
             verified: true
           };
           saveVaultSnapshot(unified);
+          notifyAdminDirectory(sessionObj);
           window.dispatchEvent(new CustomEvent('sanad:session-synced', { detail: sessionObj }));
         } catch (_) {}
       }
@@ -643,7 +636,7 @@
         document.getElementById('activateSubBtn').textContent = dict.activateBtn;
         document.getElementById('otpLblEl').textContent = dict.otpLbl;
         document.getElementById('confirmOtpBtn').textContent = dict.confirmOtpBtn;
-        document.getElementById('resendOtpBtn').textContent = dict.resendOtpBtn;
+        if (!resendCooldownTimer) document.getElementById('resendOtpBtn').textContent = dict.resendOtpBtn;
         if (!pendingData) {
           document.getElementById('liveStatusPill').textContent = dict.readyPill;
           setStatus(dict.initialStatus, 'ok');
@@ -721,35 +714,39 @@
             document.getElementById('liveStatusPill').textContent = dict.waitingOtpPill;
             const devNote = devCode ? `\nرمز التحقق: ${devCode}` : '';
             setStatus(`${data.message || data.delivery || dict.otpGatewayWarn}${devNote}`, 'ok');
+            startResendCooldown(30);
           } else {
             document.getElementById('liveStatusPill').textContent = dict.readyPill;
             setStatus((data && (data.message || data.error)) || dict.otpSentErr, 'err');
+            resendBtn.disabled = false;
           }
         } catch (_) {
           document.getElementById('liveStatusPill').textContent = dict.readyPill;
           setStatus(dict.networkErr, 'err');
+          resendBtn.disabled = false;
         } finally {
-          activateBtn.disabled = false; resendBtn.disabled = false;
+          activateBtn.disabled = false;
         }
       }
 
       async function confirmOtp() {
+        if (isIssuing) return;
         const dict = t();
         if (!pendingData) return setStatus(dict.missingContactErr, 'err');
         const rawCode = normalizeDigits(document.getElementById('otpCodeInp').value || '');
         if (!OTP_REGEX.test(rawCode)) return setStatus(dict.invalidOtpFormatErr, 'err');
 
+        isIssuing = true;
         const confirmBtn = document.getElementById('confirmOtpBtn');
         confirmBtn.disabled = true;
 
         try {
+          await hydrateUsedNumbersFromServer();
           const otpResult = await postJsonWithFallback(['/api/auth/verify-otp', '/api/otp/verify'], {
             channel: pendingData.apiChannel || 'email',
             challengeId: pendingData.challengeId || '',
             target: pendingData.target || pendingData.email || pendingData.phone,
-            email: pendingData.email,
-            phone: pendingData.phone,
-            code: rawCode
+            email: pendingData.email, phone: pendingData.phone, code: rawCode
           });
           const res = otpResult && otpResult.res;
           const data = otpResult && otpResult.data;
@@ -760,13 +757,11 @@
 
           const tierObj = TIERS.find((item) => item.key === pendingData.tier) || TIERS[0];
           const contact = pendingData.email || pendingData.phone || pendingData.target;
+          const idempotencyKey = `issue_${pendingData.challengeId || rawCode}_${tierObj.planId}_${contact}`;
 
           const cardRes = await postJsonWithFallback(['/api/cards/issue'], {
-            ownerCode: 'account',
-            planId: tierObj.planId,
-            fullName: pendingData.name,
-            country: pendingData.countryCode,
-            contact
+            ownerCode: 'account', planId: tierObj.planId, fullName: pendingData.name,
+            country: pendingData.countryCode, contact, idempotencyKey, uniqueOnly: true
           });
 
           const issuedCard = cardRes?.data?.card || null;
@@ -774,8 +769,9 @@
           const voucherCode = String(issuedCard?.voucherCode || cardRes?.data?.autoFillCode || '').trim();
           const sessionToken = String(data?.sessionToken || cardRes?.data?.sessionToken || '').trim();
 
-          if (!issuedCard88) {
-            return setStatus('تعذر إصدار رقم فريد من الخادم.', 'err');
+          if (!issuedCard88) return setStatus('تعذر إصدار رقم فريد من الخادم.', 'err');
+          if (isNumberUsedLocally(issuedCard88) && !cardRes?.data?.idempotentReplay) {
+            return setStatus(`تم رفض الرقم المكرر (${issuedCard88}) محلياً؛ يرجى إعادة المحاولة لإصدار رقم غير مستخدم.`, 'warn');
           }
 
           lastVoucherCode = voucherCode;
@@ -785,21 +781,11 @@
           }
 
           const sessionPayload = {
-            activated: true,
-            subscriberName: pendingData.name,
-            cardNumber: issuedCard88,
-            sanadCode: issuedCard88,
-            protocolCode: issuedCard88,
-            sessionToken,
-            voucherCode,
-            planId: tierObj.planId,
-            tierTitle: tierObj.nameAr,
-            price: tierObj.price,
-            email: pendingData.email,
-            phone: pendingData.phone,
-            tier: tierObj.key,
-            countryCode: pendingData.countryCode,
-            lang: currentLang
+            activated: true, subscriberName: pendingData.name, cardNumber: issuedCard88,
+            sanadCode: issuedCard88, protocolCode: issuedCard88, sessionToken, voucherCode,
+            planId: tierObj.planId, tierTitle: tierObj.nameAr, price: tierObj.price,
+            email: pendingData.email, phone: pendingData.phone, tier: tierObj.key,
+            countryCode: pendingData.countryCode, lang: currentLang
           };
           persistUnifiedSession(sessionPayload);
 
@@ -809,9 +795,65 @@
           setStatus(dict.networkErr, 'err');
         } finally {
           confirmBtn.disabled = false;
+          isIssuing = false;
         }
       }
 
+      async function redeemVoucher() {
+        const code = (document.getElementById('redeemVoucherInp')?.value || '').trim().toUpperCase();
+        if (!code) return setStatus('أدخل كود القسيمة أولاً.', 'err');
+        const usedVouchers = readSet(USED_VOUCHERS_KEY);
+        if (usedVouchers.has(code)) {
+          return setStatus('هذه القسيمة تم استخدامها مسبقاً ولا يمكن تكرارها.', 'warn');
+        }
+        const btn = document.getElementById('redeemVoucherBtn');
+        btn.disabled = true;
+        try {
+          const result = await postJsonWithFallback(['/api/cards/redeem', '/api/vouchers/redeem'], { code });
+          const data = result?.data || {};
+          const card88 = normalizeDigits(data?.card?.sanadNumber || data?.sanadCode || '');
+          if (result?.res?.ok && card88) {
+            usedVouchers.add(code);
+            writeSet(USED_VOUCHERS_KEY, usedVouchers);
+            const name = (document.getElementById('subFullNameInp')?.value || '').trim() || 'مشترك سند';
+            const tierObj = TIERS.find((item) => item.key === selectedKey) || TIERS[0];
+            persistUnifiedSession({
+              activated: true, subscriberName: name, cardNumber: card88, sanadCode: card88,
+              voucherCode: code, planId: tierObj.planId, tierTitle: tierObj.nameAr, price: tierObj.price,
+              countryCode: document.getElementById('subCountrySel')?.value || 'YE', lang: currentLang
+            });
+            lastVoucherCode = code;
+            document.getElementById('voucherCodeText').textContent = code;
+            document.getElementById('voucherBox').classList.remove('hidden');
+            setStatus(`✓ تم تفعيل القسيمة وإصدار البطاقة: ${card88}`, 'ok');
+          } else {
+            setStatus(data?.message || data?.error || 'تعذر تفعيل القسيمة أو أنها غير صالحة.', 'warn');
+          }
+        } catch (_) {
+          setStatus(t().networkErr, 'err');
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      function checkExistingSession() {
+        try {
+          const raw = localStorage.getItem('sanad_active_session');
+          if (!raw) return;
+          const sess = JSON.parse(raw);
+          const code = normalizeDigits(sess?.cardNumber || sess?.sanadCode || '');
+          if (code) {
+            registerUsedNumber(code);
+            document.getElementById('existingCardCode').textContent = code;
+            document.getElementById('existingSessionBanner').classList.remove('hidden');
+          }
+        } catch (_) {}
+      }
+
+      document.getElementById('dismissSessionBtn').addEventListener('click', () => {
+        document.getElementById('existingSessionBanner').classList.add('hidden');
+      });
+      document.getElementById('redeemVoucherBtn').addEventListener('click', redeemVoucher);
       document.getElementById('quickVipBtn').addEventListener('click', () => selectTier('vip10'));
       document.getElementById('activateSubBtn').addEventListener('click', () => requestOtp(false));
       document.getElementById('resendOtpBtn').addEventListener('click', () => requestOtp(true));
@@ -840,10 +882,11 @@
         });
       }
 
+      checkExistingSession();
+      hydrateUsedNumbersFromServer();
       renderTiers();
       selectTier(selectedKey);
     })();
   </script>
-  <script src="/sanad-hotfix.js"></script>
 </body>
 </html>

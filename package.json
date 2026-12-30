@@ -1,25 +1,14 @@
 {
-  "name": "sanad-server",
-  "version": "10.1.0",
-  "description": "Backend server for Sanad E2EE Messenger, WebRTC signaling & TURN/ICE config, isolated DMs & groups, unique card issuance, multipart uploads, PWA manifest, web-push, and live radio API",
+  "name": "sanad-backend",
+  "version": "1.0.0",
+  "description": "Backend server for Sanad messaging, signaling, vouchers, and treasury",
   "main": "server.js",
-  "license": "MIT",
-  "engines": {
-    "node": ">=18.0.0"
-  },
   "scripts": {
-    "start": "node server.js",
-    "start:prod": "NODE_ENV=production node server.js",
-    "check": "node -c server.js",
-    "check:all": "node -c server.js && node -e \"JSON.parse(require('fs').readFileSync('package.json','utf8')); console.log('package.json ok')\"",
-    "health": "node -e \"fetch('http://127.0.0.1:' + (process.env.PORT || 10000) + '/health').then(r => r.text()).then(console.log)\"",
-    "rtc:check": "node -e \"const p = 'http://127.0.0.1:' + (process.env.PORT || 10000); fetch(p + '/api/rtc/config').then(r => r.text()).then(console.log)\"",
-    "radio:check": "node -e \"const p = 'http://127.0.0.1:' + (process.env.PORT || 10000); Promise.all([fetch(p + '/api/radio/frequencies').then(r => r.text()), fetch(p + '/manifest.json').then(r => r.text())]).then(([r, m]) => console.log({ radio: JSON.parse(r), manifestOk: JSON.parse(m).display }))\""
+    "start": "node server.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
-    "express": "^4.19.2",
-    "ws": "^8.18.0",
-    "web-push": "^3.6.7"
+    "express": "^4.21.1",
+    "ws": "^8.18.0"
   }
 }

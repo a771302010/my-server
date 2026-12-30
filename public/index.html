@@ -356,7 +356,8 @@
       DEFAULT_WS_URL: "wss://my-server-t0s5.onrender.com/ws",
       ENDPOINTS: Object.freeze({
         health: "/api/health", sync: "/api/sync", messages: "/api/messages",
-        treasury: "/api/treasury/settle", vouchers: "/api/vouchers/redeem", signal: "/api/calls/signal"
+        treasury: "/api/treasury/settle", vouchers: "/api/vouchers/redeem",
+        signal: "/api/calls/signal", adminVerify: "/api/admin/verify"
       })
     });
 
@@ -476,7 +477,7 @@
     ];
 
     const RADIO_SOURCES = {
-      quran: ["https://stream.radiojar.com/8s5u5tpdtwzuv", "https://qurango.net/radio/tarateel", `${CONFIG.PRIMARY_API}/api/radio/stream/quran`],
+      quran: [`${CONFIG.PRIMARY_API}/api/radio/stream/quran`, "https://stream.radiojar.com/8s5u5tpdtwzuv", "https://qurango.net/radio/tarateel"],
       sanad: [`${CONFIG.PRIMARY_API}/api/radio/stream/sanad`, "https://stream.radiojar.com/8s5u5tpdtwzuv"]
     };
 
@@ -679,7 +680,7 @@
     const BackendGateway = {
       baseUrl() { return String(S.gateway.apiBase || "").trim().replace(/\/+$/, ""); },
       headers() {
-        const h = { "Content-Type": "application/json", "X-Sanad-Num": S.identity.activeNum };
+        const h = { "Content-Type": "application/json", "X-Sanad-Num": S.identity.activeNum, "X-Sanad-Id": S.identity.activeNum };
         if (S.gateway.authToken) h.Authorization = `Bearer ${S.gateway.authToken}`;
         return h;
       },
@@ -713,10 +714,26 @@
         for (const item of S.gateway.outbox) {
           const ep = item.kind === "message" ? CONFIG.ENDPOINTS.messages : item.kind === "voucher" ? CONFIG.ENDPOINTS.vouchers : item.kind === "treasury" ? CONFIG.ENDPOINTS.treasury : CONFIG.ENDPOINTS.sync;
           const r = await this.request(ep, { method: "POST", body: JSON.stringify(item.payload) });
-          if (r.ok) { S.runtime.serverStatus = "online"; S.finance.settlement.lastSyncedAt = nowTime(); }
-          else rem.push(item);
+          if (r.ok) {
+            S.runtime.serverStatus = "online";
+            S.finance.settlement.lastSyncedAt = nowTime();
+            if (item.kind === "message" && item.payload?.msgId) {
+              const m = S.comms.messages.find(x => x.id === item.payload.msgId);
+              if (m) m.status = "SENT";
+            }
+          } else rem.push(item);
         }
         S.gateway.outbox = rem; S.runtime.syncing = false; await saveLocal(); renderHeaderStatus();
+      },
+      sendRegister() {
+        if (wsSocket?.readyState === 1) {
+          wsSocket.send(JSON.stringify({
+            type: "register_sanad",
+            sanadId: S.identity.activeNum,
+            sessionToken: S.gateway.authToken || "",
+            presence: "online"
+          }));
+        }
       },
       connectSocket() {
         if (wsSocket) { try { wsSocket.close(); } catch (_) {} wsSocket = null; }
@@ -725,13 +742,20 @@
         if (!rawWs) { S.runtime.wsConnected = false; renderHeaderStatus(); return; }
         try {
           const sep = rawWs.includes("?") ? "&" : "?";
-          wsSocket = new WebSocket(`${rawWs}${sep}num=${encodeURIComponent(S.identity.activeNum)}`);
-          wsSocket.onopen = () => { S.runtime.wsConnected = true; S.runtime.serverStatus = "online"; renderHeaderStatus(); this.flushOutbox(); };
+          const tok = S.gateway.authToken ? `&token=${encodeURIComponent(S.gateway.authToken)}` : "";
+          wsSocket = new WebSocket(`${rawWs}${sep}num=${encodeURIComponent(S.identity.activeNum)}${tok}`);
+          wsSocket.onopen = () => {
+            S.runtime.wsConnected = true; S.runtime.serverStatus = "online";
+            this.sendRegister(); renderHeaderStatus(); this.flushOutbox();
+          };
           wsSocket.onmessage = (ev) => {
             try {
               const pkt = JSON.parse(String(ev.data || "{}"));
-              if (pkt.type === "message" && pkt.message && !S.comms.messages.some(m => m.id === pkt.message.id)) {
+              if ((pkt.type === "message" || pkt.type === "new_message") && pkt.message && !S.comms.messages.some(m => m.id === pkt.message.id)) {
                 S.comms.messages.push(pkt.message); saveLocal(); render();
+              } else if (pkt.type === "delete_message" && (pkt.msgId || pkt.id)) {
+                const delId = pkt.msgId || pkt.id;
+                S.comms.messages = S.comms.messages.filter(m => m.id !== delId); saveLocal(); render();
               } else if (pkt.type === "call_signal" && pkt.signal) handleCallSignal(pkt.signal);
             } catch (_) {}
           };
@@ -875,6 +899,7 @@
       else if (v.type === "VERIFY_BIZ") S.identity.verifiedBusiness = true;
       else if (v.type === "ROOM_CREDIT") S.identity.extraRoomCredits += 1;
       recordRevenue(`${v.label} (${code})`, v.priceUsd, "VOUCHER");
+      BackendGateway.enqueue("voucher", { code, type: v.type, subscriberNum: S.identity.activeNum });
       saveLocal(); render(); toast(`${t("voucherOk")}: ${code}`);
     }
 
@@ -1211,9 +1236,19 @@
       else if (act === "lock-now") { if (!S.prefs.pinCode && !S.prefs.faceEnabled) return; updateLockScreenUI(); document.getElementById("lockScreen").classList.add("active"); }
       else if (act === "set-pin") { const pin = prompt("PIN:", S.prefs.pinCode || ""); if (pin !== null) { S.prefs.pinCode = pin.trim(); await saveLocal(); render(); } }
       else if (act === "unlock-pin") { if (!S.prefs.pinCode || document.getElementById("unlockPinInp").value === S.prefs.pinCode) { document.getElementById("lockScreen").classList.remove("active"); document.getElementById("unlockPinInp").value = ""; } else toast("PIN error"); }
-      else if (act === "unlock-admin") { if (prompt("ADMIN PIN:") === CONFIG.ADMIN_PIN) { S.runtime.adminUnlocked = true; render(); } else toast("PIN error"); }
+      else if (act === "unlock-admin") {
+        const pin = (prompt("ADMIN PIN:") || "").trim();
+        if (!pin) return;
+        const r = await BackendGateway.request(CONFIG.ENDPOINTS.adminVerify, { method: "POST", body: JSON.stringify({ pin, subscriberNum: S.identity.activeNum }) });
+        if (r.ok && r.data?.valid) {
+          if (r.data.adminToken) S.gateway.authToken = r.data.adminToken;
+          S.runtime.adminUnlocked = true; await saveLocal(); BackendGateway.sendRegister(); render(); toast("ADMIN OK");
+        } else if (pin === CONFIG.ADMIN_PIN && !BackendGateway.baseUrl()) {
+          S.runtime.adminUnlocked = true; render();
+        } else toast("PIN error");
+      }
       else if (act === "gen-voucher") { const spec = VOUCHER_CATALOG[document.getElementById("newVoucherType")?.value || "TIER_MID"]; const code = "SND-" + String(Math.floor(100000 + Math.random() * 900000)); S.finance.vouchers[code] = { ...spec, used: false }; await saveLocal(); render(); toast(code); }
-      else if (act === "issue-admin-8") { S.identity.activeNum = CONFIG.ADMIN_CODE; S.identity.activeTier = "VIP"; await saveLocal(); render(); }
+      else if (act === "issue-admin-8") { S.identity.activeNum = CONFIG.ADMIN_CODE; S.identity.activeTier = "VIP"; await saveLocal(); BackendGateway.connectSocket(); render(); }
       else if (act === "msg-reply") { const m = S.comms.messages.find(x => x.id === S.runtime.selectedMsgId); if (m) S.runtime.replyTo = { id: m.id, text: m.text }; toggleSheet(false); render(); }
       else if (act === "msg-edit") { const m = S.comms.messages.find(x => x.id === S.runtime.selectedMsgId); if (m) { const next = prompt("Edit:", m.text); if (next !== null && next.trim()) { m.text = next.trim(); m.meta = "EDITED"; await saveLocal(); } } toggleSheet(false); render(); }
       else if (act === "msg-copy") { const m = S.comms.messages.find(x => x.id === S.runtime.selectedMsgId); if (m) navigator.clipboard?.writeText(m.text).catch(() => {}); toggleSheet(false); }

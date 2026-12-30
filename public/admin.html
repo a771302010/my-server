@@ -34,41 +34,21 @@
     *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      max-width: 100vw;
-      min-height: 100dvh;
+      margin: 0; padding: 0; width: 100%; max-width: 100vw; min-height: 100dvh;
       background: radial-gradient(circle at top center, #16244a 0%, var(--bg) 68%);
-      color: var(--text);
-      font-family: var(--font);
-      font-variant-numeric: tabular-nums;
+      color: var(--text); font-family: var(--font); font-variant-numeric: tabular-nums;
       overflow-x: hidden;
     }
 
     .hidden { display: none !important; }
+    .muted { color: var(--muted); }
     .ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 
-    /* شريط الإشارات والمشاركة */
-    .admin-signal-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-
+    .admin-signal-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
     .led-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 5px 11px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 800;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      color: var(--text);
+      display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px;
+      border-radius: 999px; font-size: 11.5px; font-weight: 800;
+      background: var(--panel); border: 1px solid var(--border); color: var(--text);
     }
     .led-dot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; flex-shrink: 0; }
     .led-pill.green { color: #86efac; border-color: rgba(74, 222, 128, 0.55); background: rgba(21, 128, 61, 0.22); }
@@ -79,43 +59,26 @@
     .led-pill.red .led-dot { background: #ef4444; box-shadow: 0 0 9px rgba(239, 68, 68, 0.9); }
 
     .suite-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 11px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 800;
-      text-decoration: none;
-      border: 1px solid var(--border);
-      cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
+      border-radius: 999px; font-size: 11.5px; font-weight: 800; text-decoration: none;
+      border: 1px solid var(--border); cursor: pointer; font-family: var(--font);
     }
     .suite-link.studio { background: rgba(8, 145, 178, 0.18); color: #67e8f9; }
     .suite-link.render { background: rgba(2, 132, 199, 0.2); color: #bae6fd; }
     .suite-link.sanad-share { background: rgba(212, 175, 55, 0.16); color: var(--gold); }
-    .suite-link.sanad-share.is-shared { background: rgba(21, 128, 61, 0.32); color: #86efac; }
 
-    /* الترويسة */
     .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
+      position: sticky; top: 0; z-index: 40;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
       padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
-      background: rgba(11, 16, 32, 0.96);
-      backdrop-filter: blur(12px);
+      background: rgba(11, 16, 32, 0.96); backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
     }
     .brand-wrap { display: flex; align-items: center; gap: 10px; }
     .brand-logo {
       width: 40px; height: 40px; border-radius: 12px;
       background: linear-gradient(135deg, var(--crimson), #4a0e18);
-      border: 1px solid var(--gold);
-      display: flex; align-items: center; justify-content: center;
+      border: 1px solid var(--gold); display: flex; align-items: center; justify-content: center;
       overflow: hidden; flex-shrink: 0;
     }
     .brand-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -132,11 +95,9 @@
 
     .wrap { width: 100%; max-width: 1220px; margin: 0 auto; padding: 14px 12px 84px; }
 
-    /* شريط البورصة */
     .market-ticker-wrap {
-      position: relative; overflow: hidden;
-      border: 1px solid var(--border); border-radius: 14px;
-      background: var(--panel); padding: 7px 0; margin-bottom: 12px;
+      position: relative; overflow: hidden; border: 1px solid var(--border);
+      border-radius: 14px; background: var(--panel); padding: 7px 0; margin-bottom: 12px;
     }
     .market-ticker-track {
       display: inline-flex; align-items: center; gap: 18px; white-space: nowrap;
@@ -148,10 +109,7 @@
     .ticker-down { color: #f87171; }
     @keyframes tickerScroll { 0% { transform: translateX(0); } 100% { transform: translateX(50%); } }
 
-    /* تبويبات الإدارة */
-    .admin-tabs {
-      display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px;
-    }
+    .admin-tabs { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
     .tab-pill {
       padding: 8px 13px; border-radius: 12px; border: 1px solid var(--border);
       background: var(--panel); color: var(--muted); font-family: var(--font);
@@ -162,15 +120,8 @@
       color: #151822; border-color: transparent;
     }
 
-    /* الإحصائيات */
-    .stats-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-      gap: 10px; margin-bottom: 14px;
-    }
-    .stat-box {
-      background: var(--panel); border: 1px solid var(--border);
-      border-radius: 15px; padding: 12px 14px;
-    }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .stat-box { background: var(--panel); border: 1px solid var(--border); border-radius: 15px; padding: 12px 14px; }
     .stat-label { font-size: 11.5px; color: var(--muted); font-weight: 700; }
     .stat-val { font-size: 20px; font-weight: 900; color: var(--gold); margin-top: 3px; }
     .stat-hint { font-size: 10.5px; color: #67e8f9; margin-top: 2px; }
@@ -211,10 +162,7 @@
     .tier-track { height: 8px; border-radius: 999px; background: var(--bg); overflow: hidden; border: 1px solid rgba(212,175,55,0.18); }
     .tier-fill { height: 100%; background: linear-gradient(90deg, var(--ok), var(--gold)); border-radius: 999px; transition: width 0.25s ease; }
 
-    .list-box {
-      max-height: 360px; overflow-y: auto;
-      display: flex; flex-direction: column; gap: 8px; margin-top: 10px;
-    }
+    .list-box { max-height: 380px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
     .item-row {
       background: var(--bg); border: 1px solid rgba(212, 175, 55, 0.18);
       border-radius: 12px; padding: 10px 12px; font-size: 12px;
@@ -236,29 +184,27 @@
       max-height: 260px; overflow-y: auto;
     }
 
-    /* بوابة صلاحيات الإدارة المنفصلة */
     .gate-backdrop {
       position: fixed; inset: 0; z-index: 90;
       background: rgba(6, 10, 20, 0.92); backdrop-filter: blur(8px);
       display: flex; align-items: center; justify-content: center; padding: 16px;
     }
     .gate-card {
-      width: 100%; max-width: 420px;
-      background: var(--panel); border: 1.5px solid var(--gold);
-      border-radius: 20px; padding: 18px; box-shadow: 0 18px 44px rgba(0,0,0,0.55);
+      width: 100%; max-width: 420px; background: var(--panel);
+      border: 1.5px solid var(--gold); border-radius: 20px; padding: 18px;
+      box-shadow: 0 18px 44px rgba(0,0,0,0.55);
     }
   </style>
 </head>
 <body>
-  <!-- بوابة دخول الإدارة المنفصلة عن جلسة العملاء -->
   <div class="gate-backdrop" id="adminGateModal">
     <div class="gate-card">
       <div class="card-title">
-        <span>🛡 بوابة صلاحيات الإدارة العليا (SANAD Admin)</span>
+        <span>بوابة صلاحيات الإدارة العليا (SANAD Admin)</span>
         <span class="badge on">معزولة</span>
       </div>
       <div class="muted" style="font-size:12.5px;line-height:1.6;">
-        هذه الجلسة منفصلة تماماً عن بوابة العملاء (<code>index.html</code>). أدخل مفتاح/رمز الإدارة أو فعّل جلسة المشرف المحلية للمتابعة.
+        هذه الجلسة منفصلة تماماً عن بوابة العملاء (<code>index.html</code>). أدخل مفتاح الإدارة أو فعّل جلسة المشرف المحلية.
       </div>
       <label for="adminKeyInp">مفتاح الإدارة (Admin Key / Token)</label>
       <input id="adminKeyInp" class="ltr" type="password" placeholder="أدخل مفتاح الإدارة (اختياري للوضع المحلي)" />
@@ -298,26 +244,24 @@
       <span class="led-pill amber" id="led-latency-status"><span class="led-dot"></span><span class="led-label ltr">-- ms</span></span>
       <a href="/studio" class="suite-link studio">استوديو سند</a>
       <a href="https://my-server-t0s5.onrender.com" target="_blank" rel="noopener" class="suite-link render">سحابة التشغيل</a>
-      <button type="button" class="suite-link sanad-share" data-sanad-share data-share-title="منظومة سند" data-share-text="تواصل بأمان عبر منظومة سند">
+      <button type="button" class="suite-link sanad-share" data-sanad-share>
         <span class="sanad-share-label">مشاركة سند</span>
       </button>
     </div>
 
-    <!-- شريط البورصة والمؤشرات -->
     <div class="market-ticker-wrap" aria-label="بورصة الأرقام والأسواق">
       <div class="market-ticker-track" id="marketTickerTrack"></div>
     </div>
 
-    <!-- تبويبات الإدارة -->
     <nav class="admin-tabs" role="tablist">
-      <button type="button" class="tab-pill active" data-admin-tab="overview">📊 نظرة عامة وبورصة</button>
-      <button type="button" class="tab-pill" data-admin-tab="users">👥 المتواجدون والمفعّلون وغير المفعّلين</button>
-      <button type="button" class="tab-pill" data-admin-tab="cards">🪪 الأرقام والبطاقات (88)</button>
-      <button type="button" class="tab-pill" data-admin-tab="moderation">🛡 الرقابة والبث والرسائل</button>
-      <button type="button" class="tab-pill" data-admin-tab="reports">📑 التقارير والتدقيق</button>
+      <button type="button" class="tab-pill active" data-admin-tab="overview">نظرة عامة وبورصة</button>
+      <button type="button" class="tab-pill" data-admin-tab="users">المتواجدون والمفعّلون</button>
+      <button type="button" class="tab-pill" data-admin-tab="cards">الأرقام والبطاقات (88)</button>
+      <button type="button" class="tab-pill" data-admin-tab="moderation">الرقابة والبث والرسائل</button>
+      <button type="button" class="tab-pill" data-admin-tab="policies">السياسات والأمان</button>
+      <button type="button" class="tab-pill" data-admin-tab="reports">التقارير والتدقيق</button>
     </nav>
 
-    <!-- إحصائيات رئيسية -->
     <section class="stats-grid">
       <div class="stat-box">
         <div class="stat-label">إجمالي الأرقام المولدة</div>
@@ -332,7 +276,7 @@
       <div class="stat-box">
         <div class="stat-label">المفعّلون / غير المفعّلين</div>
         <div class="stat-val" id="statActiveInactive">0 / 0</div>
-        <div class="stat-hint">نشط مقابل معلق/غير مفعّل</div>
+        <div class="stat-hint">نشط مقابل معلّق/قسائم</div>
       </div>
       <div class="stat-box">
         <div class="stat-label">الرسائل المسجلة</div>
@@ -341,18 +285,18 @@
       </div>
     </section>
 
-    <!-- تبويب 1: نظرة عامة وبورصة -->
+    <!-- 1. نظرة عامة وبورصة -->
     <section id="panel-overview" class="admin-panel">
       <div class="grid-2">
         <div class="card">
-          <h2 class="card-title">📈 بورصة توزيع الأرقام المولدة حسب الباقات</h2>
+          <h2 class="card-title">بورصة توزيع الأرقام المولدة حسب الباقات</h2>
           <div class="tier-bars" id="tierDistributionBox"></div>
         </div>
         <div class="card">
-          <h2 class="card-title">⚡ إجراءات صلاحيات سريعة</h2>
+          <h2 class="card-title">إجراءات صلاحيات سريعة</h2>
           <div class="row">
-            <button type="button" class="sky" id="quickExportJsonBtn">تصدير تقرير JSON</button>
-            <button type="button" class="gold" id="quickExportCsvBtn">تصدير جدول CSV</button>
+            <button type="button" class="sky" id="quickExportJsonBtn">تصدير JSON</button>
+            <button type="button" class="gold" id="quickExportCsvBtn">تصدير CSV</button>
             <button type="button" class="sec" id="quickPingAiBtn">فحص جاهزية المنظومة</button>
           </div>
           <label for="aiPromptInp">استفسار أو أمر تشغيلي للمساعد التقني</label>
@@ -364,7 +308,7 @@
       </div>
     </section>
 
-    <!-- تبويب 2: المتواجدون والمفعّلون وغير المفعّلين -->
+    <!-- 2. المتواجدون والمفعّلون وغير المفعّلين -->
     <section id="panel-users" class="admin-panel hidden">
       <div class="card">
         <h2 class="card-title">
@@ -373,16 +317,21 @@
         </h2>
         <div class="row" style="margin-top:0;">
           <button type="button" class="tab-pill active" data-user-filter="all">الكل</button>
-          <button type="button" class="tab-pill" data-user-filter="online">🟢 المتواجدون الآن</button>
-          <button type="button" class="tab-pill" data-user-filter="active">✅ المفعّلون</button>
-          <button type="button" class="tab-pill" data-user-filter="inactive">⏸ غير المفعّلين / المعلّقين</button>
+          <button type="button" class="tab-pill" data-user-filter="online">المتواجدون الآن</button>
+          <button type="button" class="tab-pill" data-user-filter="active">المفعّلون</button>
+          <button type="button" class="tab-pill" data-user-filter="inactive">غير المفعّلين / المعلّقين</button>
           <input id="usersSearchInp" type="search" placeholder="بحث برقم 88 أو الاسم..." style="max-width:260px;margin-top:0;" />
+        </div>
+        <div class="row">
+          <button type="button" class="gold" id="bulkActivateBtn">تفعيل الظاهرين</button>
+          <button type="button" class="danger" id="bulkSuspendBtn">تعليق الظاهرين</button>
+          <button type="button" class="sec" id="exportFilteredCsvBtn">تصدير النتائج CSV</button>
         </div>
         <div class="list-box" id="usersDirectoryBox"></div>
       </div>
     </section>
 
-    <!-- تبويب 3: الأرقام والبطاقات -->
+    <!-- 3. الأرقام والبطاقات -->
     <section id="panel-cards" class="admin-panel hidden">
       <div class="grid-2">
         <div class="card">
@@ -393,7 +342,7 @@
             <button type="button" class="sky" id="verifyCardBtn">تحقق من البطاقة</button>
             <button type="button" class="danger" id="resetCardsBtn">تصفير آمن (مؤكد)</button>
           </div>
-          <label for="issueCardNameInp">إصدار رقم جديد</label>
+          <label for="issueCardNameInp">إصدار رقم جديد أو دفعة</label>
           <div class="row" style="margin-top:5px;">
             <input id="issueCardNameInp" type="text" placeholder="اسم المشترك / الجهة" style="flex:1;margin-top:0;" />
             <input id="issueCardCustom88Inp" class="ltr" type="text" placeholder="رقم 88 (اختياري)" style="width:150px;margin-top:0;" />
@@ -406,10 +355,18 @@
             </select>
             <button type="button" class="gold" id="issueCardBtn">إصدار وتفعيل</button>
           </div>
+          <div class="row">
+            <select id="batchCountSel" style="width:auto;margin-top:0;">
+              <option value="5">دفعة 5 أرقام</option>
+              <option value="10">دفعة 10 أرقام</option>
+              <option value="25">دفعة 25 رقم</option>
+            </select>
+            <button type="button" class="sky" id="generateBatchBtn">توليد دفعة وتصديرها</button>
+          </div>
         </div>
 
         <div class="card">
-          <h2 class="card-title">إدارة القسائم غير المفعّلة (محلي/خادم)</h2>
+          <h2 class="card-title">إدارة القسائم غير المفعّلة</h2>
           <div class="row" style="margin-top:0;">
             <input id="newVoucherCodeInp" class="ltr" type="text" placeholder="كود قسيمة (مثلاً SND-NEW-2026)" style="flex:1;margin-top:0;" />
             <button type="button" class="sky" id="addPendingVoucherBtn">إضافة كغير مفعّل</button>
@@ -419,7 +376,7 @@
       </div>
     </section>
 
-    <!-- تبويب 4: الرقابة والبث والرسائل -->
+    <!-- 4. الرقابة والبث والرسائل -->
     <section id="panel-moderation" class="admin-panel hidden">
       <div class="card">
         <h2 class="card-title">النشر الإداري والرقابة على الرسائل</h2>
@@ -428,12 +385,48 @@
         <div class="row">
           <button type="button" id="sendAdminMsgBtn">إرسال رسالة إدارية</button>
           <button type="button" class="sec" id="loadMessagesBtn">تحديث الرسائل</button>
+          <input id="msgFilterInp" type="search" placeholder="فلترة الرسائل..." style="max-width:220px;margin-top:0;" />
         </div>
         <div class="list-box" id="messagesListBox"></div>
       </div>
     </section>
 
-    <!-- تبويب 5: التقارير والتدقيق -->
+    <!-- 5. السياسات والأمان -->
+    <section id="panel-policies" class="admin-panel hidden">
+      <div class="card">
+        <h2 class="card-title">إعدادات السياسات والأمان</h2>
+        <label for="polAllowSignup">التسجيل وإصدار الأرقام الجديدة</label>
+        <select id="polAllowSignup">
+          <option value="true">مسموح</option>
+          <option value="false">موقوف مؤقتاً</option>
+        </select>
+        <label for="polMaintenance">وضع الصيانة للواجهة</label>
+        <select id="polMaintenance">
+          <option value="false">تشغيل طبيعي</option>
+          <option value="true">وضع صيانة</option>
+        </select>
+        <label for="polPollSec">فترة التحديث التلقائي (بالثواني)</label>
+        <select id="polPollSec">
+          <option value="10">10 ثوانٍ</option>
+          <option value="15" selected>15 ثانية</option>
+          <option value="30">30 ثانية</option>
+          <option value="60">60 ثانية</option>
+        </select>
+        <label for="polLockMinutes">قفل تلقائي للجلسة عند الخمول (بالدقائق)</label>
+        <select id="polLockMinutes">
+          <option value="0">معطّل</option>
+          <option value="15" selected>15 دقيقة</option>
+          <option value="30">30 دقيقة</option>
+          <option value="60">60 دقيقة</option>
+        </select>
+        <div class="row">
+          <button type="button" class="gold" id="savePoliciesBtn">حفظ السياسات</button>
+          <button type="button" class="sec" id="resetPoliciesBtn">استعادة الافتراضي</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. التقارير والتدقيق -->
     <section id="panel-reports" class="admin-panel hidden">
       <div class="card">
         <h2 class="card-title">سجل التدقيق الإداري (Audit Log) والمخرجات</h2>
@@ -459,7 +452,6 @@
     (() => {
       'use strict';
 
-      // مفاتيح معزولة بالكامل عن شاشة العملاء (index.html)
       const ADMIN_SESSION_KEY = 'sanad_admin_session_v1';
       const ADMIN_STORE_KEY = 'sanad_admin_store_v1';
       const SUPPORT_LINE = '88885059';
@@ -481,9 +473,18 @@
       ];
 
       let pollTimeoutId = null;
+      let idleTimerId = null;
       let isProbing = false;
       let currentUserFilter = 'all';
+      let currentFilteredRows = [];
       let latestSnapshot = { cards: [], messages: [], onlineIds: [], radioLive: false };
+
+      const defaultPolicies = () => ({
+        allowSignup: true,
+        maintenance: false,
+        pollSec: 15,
+        lockMinutes: 15
+      });
 
       const loadAdminStore = () => {
         try {
@@ -491,15 +492,24 @@
           return {
             suspendedCodes: Array.isArray(raw.suspendedCodes) ? raw.suspendedCodes : [],
             inactiveVouchers: Array.isArray(raw.inactiveVouchers) ? raw.inactiveVouchers : [],
-            auditLogs: Array.isArray(raw.auditLogs) ? raw.auditLogs : []
+            auditLogs: Array.isArray(raw.auditLogs) ? raw.auditLogs : [],
+            policies: Object.assign(defaultPolicies(), raw.policies || {})
           };
         } catch (_) {
-          return { suspendedCodes: [], inactiveVouchers: [], auditLogs: [] };
+          return { suspendedCodes: [], inactiveVouchers: [], auditLogs: [], policies: defaultPolicies() };
         }
       };
 
       const saveAdminStore = (st) => {
         try { localStorage.setItem(ADMIN_STORE_KEY, JSON.stringify(st)); } catch (_) {}
+      };
+
+      const getAdminSession = () => {
+        try { return JSON.parse(sessionStorage.getItem(ADMIN_SESSION_KEY) || 'null') || {}; } catch (_) { return {}; }
+      };
+
+      const setAdminSession = (sess) => {
+        try { sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(sess)); } catch (_) {}
       };
 
       const appendAudit = (action, detail) => {
@@ -510,17 +520,9 @@
           action,
           detail
         });
-        st.auditLogs = st.auditLogs.slice(0, 120);
+        st.auditLogs = st.auditLogs.slice(0, 150);
         saveAdminStore(st);
         renderAuditLog();
-      };
-
-      const getAdminSession = () => {
-        try { return JSON.parse(sessionStorage.getItem(ADMIN_SESSION_KEY) || 'null') || {}; } catch (_) { return {}; }
-      };
-
-      const setAdminSession = (sess) => {
-        try { sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(sess)); } catch (_) {}
       };
 
       const buildHeaders = (extra = {}) => {
@@ -586,13 +588,22 @@
         return `${prefix}${tail}`;
       };
 
+      const syncCardStatusToServer = async (sanadCode, active) => {
+        try {
+          await fetchWithTimeout('/api/contacts/upsert', {
+            method: 'POST',
+            headers: buildHeaders(),
+            body: JSON.stringify({ sanadCode, active, suspended: !active, source: 'admin_portal' })
+          });
+        } catch (_) {}
+      };
+
       const renderTicker = () => {
         const track = document.getElementById('marketTickerTrack');
         if (!track) return;
-        const items = [...MARKET_TICKERS, ...MARKET_TICKERS]
+        track.innerHTML = [...MARKET_TICKERS, ...MARKET_TICKERS]
           .map((t) => `<span class="ticker-item"><span class="ltr">${esc(t.sym)}</span><span class="ltr">${esc(t.val)}</span><span class="${t.up ? 'ticker-up' : 'ticker-down'} ltr">${esc(t.chg)}</span></span>`)
           .join('<span style="color:var(--muted);">•</span>');
-        track.innerHTML = items;
       };
 
       const renderTierBars = (cards) => {
@@ -634,14 +645,13 @@
           const num = clean88(rawNum) || rawNum;
           const isOnline = onlineSet.has(num) || Boolean(c.online);
           const isSuspended = suspendedSet.has(num) || c.status === 'suspended' || c.active === false;
-          const status = isSuspended ? 'inactive' : 'active';
           return {
             num,
             name: c.name || c.subscriberName || 'مشترك سند',
             tier: c.tier || 'STANDARD',
             country: c.country || c.countryCode || 'GLOBAL',
             isOnline,
-            status
+            status: isSuspended ? 'inactive' : 'active'
           };
         }).filter((r) => {
           if (currentUserFilter === 'online' && !r.isOnline) return false;
@@ -651,6 +661,7 @@
           return true;
         });
 
+        currentFilteredRows = rows;
         if (cntEl) cntEl.textContent = String(rows.length);
         if (!rows.length) {
           box.innerHTML = '<div class="item-row">لا توجد سجلات مطابقة للفلتر المحدد.</div>';
@@ -661,7 +672,7 @@
             <div>
               <strong class="ltr">${esc(r.num)}</strong> • <span>${esc(r.name)}</span>
               <div class="row" style="margin-top:4px;">
-                <span class="badge ${r.isOnline ? 'on' : 'off'}">${r.isOnline ? '🟢 متواجد الآن' : '⚪ غير متواجد'}</span>
+                <span class="badge ${r.isOnline ? 'on' : 'off'}">${r.isOnline ? 'متواجد الآن' : 'غير متواجد'}</span>
                 <span class="badge ${r.status === 'active' ? 'on' : 'suspended'}">${r.status === 'active' ? 'مفعّل' : 'غير مفعّل / معلّق'}</span>
                 <span class="badge">${esc(r.tier)} · ${esc(r.country)}</span>
               </div>
@@ -681,13 +692,15 @@
           });
         });
         box.querySelectorAll('[data-toggle-suspend]').forEach((btn) => {
-          btn.addEventListener('click', () => {
+          btn.addEventListener('click', async () => {
             const code = btn.getAttribute('data-toggle-suspend') || '';
             const s = loadAdminStore();
             const idx = s.suspendedCodes.indexOf(code);
-            if (idx >= 0) { s.suspendedCodes.splice(idx, 1); appendAudit('تفعيل رقم', code); }
+            const activating = idx >= 0;
+            if (activating) { s.suspendedCodes.splice(idx, 1); appendAudit('تفعيل رقم', code); }
             else { s.suspendedCodes.push(code); appendAudit('تعليق رقم', code); }
             saveAdminStore(s);
+            await syncCardStatusToServer(code, activating);
             renderUsersDirectory();
           });
         });
@@ -738,7 +751,13 @@
       const renderMessages = (messages) => {
         const box = document.getElementById('messagesListBox');
         if (!box) return;
-        const visibleMsgs = (messages || []).filter((m) => !m.deletedForAll);
+        const q = (document.getElementById('msgFilterInp')?.value || '').trim().toLowerCase();
+        const visibleMsgs = (messages || []).filter((m) => {
+          if (m.deletedForAll) return false;
+          if (!q) return true;
+          const body = String(m.text || m.attachName || m.senderId || '').toLowerCase();
+          return body.includes(q);
+        });
         if (!visibleMsgs.length) {
           box.innerHTML = '<div class="item-row">لا توجد رسائل نشطة حالياً.</div>';
           return;
@@ -783,11 +802,38 @@
         `).join('');
       };
 
+      const renderPoliciesForm = () => {
+        const pol = loadAdminStore().policies;
+        const s1 = document.getElementById('polAllowSignup');
+        const s2 = document.getElementById('polMaintenance');
+        const s3 = document.getElementById('polPollSec');
+        const s4 = document.getElementById('polLockMinutes');
+        if (s1) s1.value = String(Boolean(pol.allowSignup));
+        if (s2) s2.value = String(Boolean(pol.maintenance));
+        if (s3) s3.value = String(pol.pollSec || 15);
+        if (s4) s4.value = String(pol.lockMinutes ?? 15);
+      };
+
       const clearPollTimer = () => { if (pollTimeoutId) { clearTimeout(pollTimeoutId); pollTimeoutId = null; } };
-      const scheduleNextProbe = (delayMs = 15000) => {
+      const scheduleNextProbe = (delayMs) => {
         clearPollTimer();
         if (document.hidden) return;
-        pollTimeoutId = setTimeout(() => { pollTimeoutId = null; probeServer(); }, delayMs);
+        const polSec = Number(loadAdminStore().policies.pollSec || 15);
+        const ms = delayMs || Math.max(5, polSec) * 1000;
+        pollTimeoutId = setTimeout(() => { pollTimeoutId = null; probeServer(); }, ms);
+      };
+
+      const resetIdleLock = () => {
+        if (idleTimerId) { clearTimeout(idleTimerId); idleTimerId = null; }
+        const sess = getAdminSession();
+        if (!sess.unlocked) return;
+        const mins = Number(loadAdminStore().policies.lockMinutes ?? 15);
+        if (!mins) return;
+        idleTimerId = setTimeout(() => {
+          setAdminSession({ unlocked: false });
+          syncGateUi();
+          setLog('تم قفل جلسة الإدارة تلقائياً بسبب الخمول.');
+        }, mins * 60 * 1000);
       };
 
       const probeServer = async () => {
@@ -836,7 +882,7 @@
           renderTierBars(cards);
           renderUsersDirectory();
           renderMessages(messages);
-          scheduleNextProbe(15000);
+          scheduleNextProbe();
         } catch (_) {
           setLed(serverEl, 'red', 'السيرفر غير متاح');
           setLed(syncEl, 'amber', 'بانتظار السيرفر');
@@ -862,17 +908,17 @@
         appendAudit('تصدير JSON', `${latestSnapshot.cards.length} رقم`);
       };
 
-      const exportCsvReport = () => {
+      const exportCsvRows = (rows, prefix = 'sanad_admin_cards') => {
         const st = loadAdminStore();
         const header = ['code', 'name', 'tier', 'country', 'status'];
-        const rows = (latestSnapshot.cards || []).map((c) => {
-          const code = clean88(c.sanadCode || c.code || '');
+        const csvLines = (rows || []).map((c) => {
+          const code = clean88(c.sanadCode || c.code || c.num || '');
           const status = st.suspendedCodes.includes(code) ? 'suspended' : 'active';
           return [code, c.name || '', c.tier || '', c.country || 'GLOBAL', status]
             .map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',');
         });
-        downloadFile(`sanad_admin_cards_${Date.now()}.csv`, '\uFEFF' + [header.join(','), ...rows].join('\n'), 'text/csv;charset=utf-8');
-        appendAudit('تصدير CSV', `${rows.length} صف`);
+        downloadFile(`${prefix}_${Date.now()}.csv`, '\uFEFF' + [header.join(','), ...csvLines].join('\n'), 'text/csv;charset=utf-8');
+        appendAudit('تصدير CSV', `${csvLines.length} صف`);
       };
 
       // التبويبات والفلاتر
@@ -892,6 +938,28 @@
         });
       });
       document.getElementById('usersSearchInp')?.addEventListener('input', renderUsersDirectory);
+      document.getElementById('msgFilterInp')?.addEventListener('input', () => renderMessages(latestSnapshot.messages));
+
+      // إجراءات جماعية
+      document.getElementById('bulkActivateBtn')?.addEventListener('click', async () => {
+        const s = loadAdminStore();
+        const codes = currentFilteredRows.map((r) => r.num).filter(Boolean);
+        s.suspendedCodes = s.suspendedCodes.filter((c) => !codes.includes(c));
+        saveAdminStore(s);
+        await Promise.all(codes.slice(0, 20).map((c) => syncCardStatusToServer(c, true)));
+        appendAudit('تفعيل جماعي', `${codes.length} رقم`);
+        renderUsersDirectory();
+      });
+      document.getElementById('bulkSuspendBtn')?.addEventListener('click', async () => {
+        const s = loadAdminStore();
+        const codes = currentFilteredRows.map((r) => r.num).filter(Boolean);
+        s.suspendedCodes = Array.from(new Set([...s.suspendedCodes, ...codes]));
+        saveAdminStore(s);
+        await Promise.all(codes.slice(0, 20).map((c) => syncCardStatusToServer(c, false)));
+        appendAudit('تعليق جماعي', `${codes.length} رقم`);
+        renderUsersDirectory();
+      });
+      document.getElementById('exportFilteredCsvBtn')?.addEventListener('click', () => exportCsvRows(currentFilteredRows, 'sanad_filtered_users'));
 
       // بوابة الإدارة
       const syncGateUi = () => {
@@ -901,8 +969,10 @@
         if (sess.unlocked) {
           modal?.classList.add('hidden');
           if (sub) sub.textContent = `المشرف: ${sess.operator || 'إدارة سند'} • جلسة معزولة`;
+          resetIdleLock();
         } else {
           modal?.classList.remove('hidden');
+          if (idleTimerId) { clearTimeout(idleTimerId); idleTimerId = null; }
         }
       };
 
@@ -924,8 +994,8 @@
       document.getElementById('loadMessagesBtn')?.addEventListener('click', probeServer);
       document.getElementById('quickExportJsonBtn')?.addEventListener('click', exportJsonReport);
       document.getElementById('exportReportJsonBtn')?.addEventListener('click', exportJsonReport);
-      document.getElementById('quickExportCsvBtn')?.addEventListener('click', exportCsvReport);
-      document.getElementById('exportReportCsvBtn')?.addEventListener('click', exportCsvReport);
+      document.getElementById('quickExportCsvBtn')?.addEventListener('click', () => exportCsvRows(latestSnapshot.cards));
+      document.getElementById('exportReportCsvBtn')?.addEventListener('click', () => exportCsvRows(latestSnapshot.cards));
       document.getElementById('clearAuditBtn')?.addEventListener('click', () => {
         const s = loadAdminStore(); s.auditLogs = []; saveAdminStore(s); renderAuditLog();
       });
@@ -972,6 +1042,27 @@
         } else setLog((data && (data.message || data.error)) || 'تعذر إصدار البطاقة.');
       });
 
+      document.getElementById('generateBatchBtn')?.addEventListener('click', async () => {
+        const count = Number(document.getElementById('batchCountSel')?.value || 5);
+        const tier = document.getElementById('issueCardTierSel')?.value || 'TIER_5_1';
+        const nameBase = (document.getElementById('issueCardNameInp')?.value || '').trim() || 'دفعة سند';
+        const created = [];
+        for (let i = 0; i < count; i += 1) {
+          const code = generate88Number(tier);
+          const item = { sanadCode: code, name: `${nameBase} #${i + 1}`, tier, country: 'YE' };
+          created.push(item);
+          try {
+            await fetchWithTimeout('/api/contacts/upsert', {
+              method: 'POST', headers: buildHeaders(),
+              body: JSON.stringify(Object.assign({}, item, { permanent: true, source: 'admin_batch' }))
+            });
+          } catch (_) {}
+        }
+        exportCsvRows(created, `sanad_batch_${count}`);
+        appendAudit('توليد دفعة أرقام', `${count} رقم (${tier})`);
+        await probeServer();
+      });
+
       document.getElementById('resetCardsBtn')?.addEventListener('click', async () => {
         if (!window.confirm('تحذير: تأكيد تصفير البيانات والإرسالات المسجلة على الخادم؟')) return;
         const res = await fetchWithTimeout('/api/system/reset', { method: 'POST', headers: buildHeaders() });
@@ -998,6 +1089,32 @@
         } else setLog((data && (data.message || data.error)) || 'تعذر إرسال الرسالة.');
       });
 
+      document.getElementById('savePoliciesBtn')?.addEventListener('click', async () => {
+        const s = loadAdminStore();
+        s.policies = {
+          allowSignup: document.getElementById('polAllowSignup')?.value === 'true',
+          maintenance: document.getElementById('polMaintenance')?.value === 'true',
+          pollSec: Number(document.getElementById('polPollSec')?.value || 15),
+          lockMinutes: Number(document.getElementById('polLockMinutes')?.value ?? 15)
+        };
+        saveAdminStore(s);
+        try {
+          await fetchWithTimeout('/api/admin/policies', { method: 'POST', headers: buildHeaders(), body: JSON.stringify(s.policies) });
+        } catch (_) {}
+        appendAudit('حفظ السياسات', JSON.stringify(s.policies));
+        setLog('تم حفظ إعدادات السياسات والأمان.');
+        resetIdleLock();
+        scheduleNextProbe();
+      });
+
+      document.getElementById('resetPoliciesBtn')?.addEventListener('click', () => {
+        const s = loadAdminStore();
+        s.policies = defaultPolicies();
+        saveAdminStore(s);
+        renderPoliciesForm();
+        appendAudit('استعادة السياسات', 'افتراضي');
+      });
+
       const runAiCheck = async () => {
         const prompt = (document.getElementById('aiPromptInp')?.value || '').trim() ||
           `تقرير فوري: إجمالي الأرقام ${latestSnapshot.cards.length}، المتواجدون ${latestSnapshot.onlineIds.length}، الرسائل ${latestSnapshot.messages.length}`;
@@ -1012,7 +1129,6 @@
       document.getElementById('runAiSupportBtn')?.addEventListener('click', runAiCheck);
       document.getElementById('quickPingAiBtn')?.addEventListener('click', runAiCheck);
 
-      // مشاركة سند
       if (!window.__sanadShareInitialized) {
         window.__sanadShareInitialized = true;
         document.addEventListener('click', async (event) => {
@@ -1031,13 +1147,17 @@
         });
       }
 
+      ['pointerdown', 'keydown', 'scroll'].forEach((ev) => {
+        window.addEventListener(ev, resetIdleLock, { passive: true });
+      });
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) clearPollTimer();
         else probeServer();
       });
-      window.addEventListener('pagehide', clearPollTimer);
+      window.addEventListener('pagehide', () => { clearPollTimer(); if (idleTimerId) clearTimeout(idleTimerId); });
 
       renderTicker();
+      renderPoliciesForm();
       syncGateUi();
       renderVouchers();
       renderAuditLog();

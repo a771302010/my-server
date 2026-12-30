@@ -35,7 +35,7 @@ const ADMIN_ACCESS_KEY = String(
 const REQUIRE_CARD_AUTH = String(process.env.SANAD_REQUIRE_CARD_AUTH || "").toLowerCase() === "true";
 const STRICT_VERIFICATION = String(process.env.SANAD_STRICT_VERIFICATION || "true").toLowerCase() !== "false";
 const NODE_ENV = String(process.env.NODE_ENV || "development").toLowerCase();
-const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.22.0-sanad-protocol-ultra");
+const APP_BUILD_VERSION = String(process.env.SANAD_APP_VERSION || "10.23.0-sanad-protocol-ultra");
 
 const VAPID_PUBLIC_KEY = String(process.env.VAPID_PUBLIC_KEY || "").trim();
 const VAPID_PRIVATE_KEY = String(process.env.VAPID_PRIVATE_KEY || "").trim();
@@ -131,13 +131,25 @@ const TIER_CODES = {
   TIER_10_VIP: "SV"
 };
 
+const PLAN_PREFIX = {
+  vip10: "8888",
+  pro5: "8850",
+  plus3: "8830",
+  lite2: "8820",
+  base1: "8810"
+};
+
 const PLANS = [
-  { id: "vip10", price: "$10", prefix: "8888", title: "VIP Sovereign", digits: 8 },
-  { id: "pro5",  price: "$5",  prefix: "8885", title: "Business Pro",  digits: 8 },
-  { id: "plus3", price: "$3",  prefix: "8830", title: "Verified Plus", digits: 8 },
-  { id: "lite2", price: "$2",  prefix: "8820", title: "Smart Line",    digits: 8 },
-  { id: "base1", price: "$1",  prefix: "8810", title: "Starter Line",  digits: 8 }
+  { id: "vip10", price: "$10", prefix: PLAN_PREFIX.vip10, title: "VIP Sovereign", digits: 8 },
+  { id: "pro5",  price: "$5",  prefix: PLAN_PREFIX.pro5,  title: "Business Pro",  digits: 8 },
+  { id: "plus3", price: "$3",  prefix: PLAN_PREFIX.plus3, title: "Verified Plus", digits: 8 },
+  { id: "lite2", price: "$2",  prefix: PLAN_PREFIX.lite2, title: "Smart Line",    digits: 8 },
+  { id: "base1", price: "$1",  prefix: PLAN_PREFIX.base1, title: "Starter Line",  digits: 8 }
 ];
+
+const issuedNumbersSet = new Set();
+const issuedByIdempotency = new Map();
+const redeemedVouchersSet = new Set();
 
 const TABS_CONFIG = [
   { id: "chats",    label: "الدردشات",  order: 1, enabled: true },
@@ -377,6 +389,8 @@ const defaultStore = {
     }
   },
   cards: {},
+  issuedIdempotency: {},
+  redeemedVouchers: [],
   messages: [],
   scheduledMessages: [],
   meshBeacons: [],
@@ -663,6 +677,8 @@ function scrubStoreData(candidate) {
   return {
     ...base, ...src, users, contacts,
     cards: src.cards && typeof src.cards === "object" ? src.cards : {},
+    issuedIdempotency: src.issuedIdempotency && typeof src.issuedIdempotency === "object" ? src.issuedIdempotency : {},
+    redeemedVouchers: Array.isArray(src.redeemedVouchers) ? src.redeemedVouchers : [],
     scheduledMessages: Array.isArray(src.scheduledMessages) ? src.scheduledMessages.slice(-500) : [],
     meshBeacons: Array.isArray(src.meshBeacons) ? src.meshBeacons.slice(-200) : [],
     vaultChallenges: src.vaultChallenges && typeof src.vaultChallenges === "object" ? src.vaultChallenges : {},
@@ -711,6 +727,42 @@ function loadStore() {
 }
 
 let store = loadStore();
+
+function hydrateCardRegistriesFromStore() {
+  issuedNumbersSet.clear();
+  issuedByIdempotency.clear();
+  redeemedVouchersSet.clear();
+
+  for (const code of Object.keys(store.contacts || {})) {
+    const norm = normalizePeerId(code);
+    if (norm && !isGroupOrRoomId(norm)) issuedNumbersSet.add(norm);
+  }
+  for (const u of Object.values(store.users || {})) {
+    if (Array.isArray(u?.numbers)) {
+      for (const n of u.numbers) {
+        const norm = normalizePeerId(n?.code);
+        if (norm) issuedNumbersSet.add(norm);
+      }
+    }
+  }
+  for (const [vCode, c] of Object.entries(store.cards || {})) {
+    const norm = normalizePeerId(c?.sanadNumber);
+    if (norm) issuedNumbersSet.add(norm);
+    if (c?.redeemed) redeemedVouchersSet.add(String(vCode || c.voucherCode || "").trim());
+  }
+  for (const v of (store.redeemedVouchers || [])) {
+    if (v) redeemedVouchersSet.add(String(v).trim());
+  }
+  for (const [k, card] of Object.entries(store.issuedIdempotency || {})) {
+    if (k && card && typeof card === "object") {
+      issuedByIdempotency.set(String(k), card);
+      const norm = normalizePeerId(card.sanadNumber);
+      if (norm) issuedNumbersSet.add(norm);
+    }
+  }
+}
+hydrateCardRegistriesFromStore();
+
 const messagesById = new Map();
 function rebuildMessageIndex() {
   messagesById.clear();
@@ -725,6 +777,7 @@ const startedAt = Date.now();
 
 function reserveCodeWithTtl(code, ttlMs = 120_000) {
   reservedCodes.add(code);
+  issuedNumbersSet.add(code);
   const timer = setTimeout(() => reservedCodes.delete(code), ttlMs);
   timer.unref?.();
 }
@@ -1181,6 +1234,25 @@ function broadcast(payload, targetIds = null, { skipInvisible = false } = {}) {
   return deliveredCount;
 }
 
+function emitActivityToPeer(from, to, activity = "idle") {
+  const sender = normalizePeerId(from);
+  const target = String(to || "").trim();
+  if (!sender || !target || sender === target) return;
+  const state = normalizeActivityState(activity);
+  const active = state !== "idle";
+  const targets = isGroupOrRoomId(target) ? getGroupOrRoomMembers(target).filter((m) => m !== sender) : [normalizePeerId(target)].filter(Boolean);
+  if (!targets.length) return;
+  broadcast({
+    type: "typing",
+    from: sender,
+    to: target,
+    active,
+    activity: state,
+    state,
+    ts: Date.now()
+  }, targets);
+}
+
 function findGroupById(targetId) {
   return store.groups.find((g) => g.id === targetId) || null;
 }
@@ -1481,14 +1553,17 @@ function pruneExpiredMessages() {
     if (now - ts > 60_000) recentCallPushDedup.delete(k);
   }
   for (const [peerId, act] of peerActivityState.entries()) {
-    if (!act || now - Number(act.updatedAt || 0) > ACTIVITY_TTL_MS) peerActivityState.delete(peerId);
+    if (!act || now - Number(act.updatedAt || 0) > ACTIVITY_TTL_MS) {
+      peerActivityState.delete(peerId);
+      if (act?.to) emitActivityToPeer(peerId, act.to, "idle");
+    }
   }
   if (changed) persistStore();
 }
 
 function isCodeUsed(code) {
   const norm = normalizePeerId(code);
-  if (!norm || reservedCodes.has(norm) || norm === SUPPORT_LINE || LEGACY_SUPPORT_LINES.has(norm)) return true;
+  if (!norm || reservedCodes.has(norm) || issuedNumbersSet.has(norm) || norm === SUPPORT_LINE || LEGACY_SUPPORT_LINES.has(norm)) return true;
   if (store.users[norm] || store.contacts[norm]) return true;
   for (const u of Object.values(store.users || {})) {
     if (Array.isArray(u?.numbers) && u.numbers.some((n) => normalizePeerId(n?.code) === norm)) return true;
@@ -1497,6 +1572,23 @@ function isCodeUsed(code) {
     if (c && normalizePeerId(c.sanadNumber) === norm) return true;
   }
   return false;
+}
+
+function generateUnique88Number(planId = "vip10") {
+  const prefix = PLAN_PREFIX[planId] || PLAN_PREFIX.base1;
+  const tailLen = 4;
+  for (let attempt = 0; attempt < 500; attempt += 1) {
+    let tail = "";
+    for (let i = 0; i < tailLen; i += 1) {
+      tail += String(crypto.randomInt(0, 10));
+    }
+    const candidate = `${prefix}${tail}`;
+    if (!isCodeUsed(candidate)) {
+      reserveCodeWithTtl(candidate);
+      return candidate;
+    }
+  }
+  throw new Error("NO_UNIQUE_88_AVAILABLE");
 }
 
 function buildTieredSuffix(planId) {
@@ -1543,6 +1635,7 @@ function registerIdentityForAccount({ accountKey, sanadCode, setActive = true })
 function syncContactEverywhere(rawContact, { attachToGroupId = "", attachToRoomCode = "" } = {}) {
   const code = normalizePeerId(rawContact.code || rawContact.sanadCode);
   if (!code || isGroupOrRoomId(code)) return null;
+  issuedNumbersSet.add(code);
   const prev = store.contacts[code] || {};
   const isSupport = code === SUPPORT_LINE;
   const contact = {
@@ -1717,7 +1810,9 @@ function storeAndDeliverMessage(rawBody, senderWs = null) {
   }
 
   markPeerActivity(from);
+  const prevAct = peerActivityState.get(from);
   peerActivityState.delete(from);
+  if (prevAct?.to) emitActivityToPeer(from, prevAct.to, "idle");
   setPeerPresenceRecord({ sanadId: from, mode: "online", platform: "mobile", ts: Date.now() });
   if (isSpamBurst(from, to)) return { ok: false, error: "anti_spam_throttled" };
 
@@ -2462,11 +2557,16 @@ app.post("/api/presence/update", rateLimit({ windowMs: 60_000, max: 240, keyPref
   const mode = normalizePresence(req.body?.mode || "online");
   let actState = "idle";
   let actTo = "";
+  const prevAct = peerActivityState.get(sanadId);
   if (req.body?.activity !== undefined) {
     actState = normalizeActivityState(req.body.activity);
-    actTo = normalizePeerId(req.body?.activityTo || "");
-    if (actState === "idle") peerActivityState.delete(sanadId);
-    else peerActivityState.set(sanadId, { state: actState, to: actTo, updatedAt: Date.now() });
+    actTo = String(req.body?.activityTo || prevAct?.to || "").trim();
+    if (actState === "idle") {
+      peerActivityState.delete(sanadId);
+      if (prevAct?.to) emitActivityToPeer(sanadId, prevAct.to, "idle");
+    } else {
+      peerActivityState.set(sanadId, { state: actState, to: actTo, updatedAt: Date.now() });
+    }
   }
   const rec = setPeerPresenceRecord({ sanadId, mode, platform: req.body?.platform || "mobile", ts: Date.now() });
   persistStore();
@@ -2485,15 +2585,7 @@ app.post("/api/presence/update", rateLimit({ windowMs: 60_000, max: 240, keyPref
     };
     broadcast(payload, null, { skipInvisible: true });
     if (actState !== "idle" && actTo) {
-      broadcast({
-        type: "typing",
-        from: sanadId,
-        to: actTo,
-        active: true,
-        activity: actState,
-        state: actState,
-        ts: Date.now()
-      }, isGroupOrRoomId(actTo) ? getGroupOrRoomMembers(actTo).filter((m) => m !== sanadId) : [actTo]);
+      emitActivityToPeer(sanadId, actTo, actState);
     }
   }
   res.json({ ok: true, presence: rec });
@@ -3000,29 +3092,74 @@ app.post("/api/auth/verify-card", rateLimit({ windowMs: 60_000, max: 20, keyPref
 });
 
 app.post("/api/cards/issue", requireCardAuthIfEnabled, requireVerifiedClient({ minLevel: "otp" }), rateLimit({ windowMs: 60_000, max: 15, keyPrefix: "cards_issue" }), async (req, res) => {
-  const body = req.body || {}, ownerCode = req.verifiedActor?.id || normalizePeerId(body.ownerCode || body.sanadCode || "account"), planId = String(body.planId || "vip10");
-  const fullName = String(body.fullName || "").trim(), country = String(body.country || "").trim(), contact = String(body.contact || "").trim();
+  const body = req.body || {};
+  const ownerCode = req.verifiedActor?.id || normalizePeerId(body.ownerCode || body.sanadCode || "account");
+  const planId = String(body.planId || "vip10");
+  const fullName = String(body.fullName || "مشترك سند").trim();
+  const country = String(body.country || "YE").trim();
+  const contact = String(body.contact || "").trim();
+  const idempotencyKey = String(body.idempotencyKey || "").trim();
+
+  if (idempotencyKey) {
+    const prev = issuedByIdempotency.get(idempotencyKey) || store.issuedIdempotency?.[idempotencyKey];
+    if (prev && prev.sanadNumber) {
+      issuedByIdempotency.set(idempotencyKey, prev);
+      return res.json({ ok: true, idempotentReplay: true, card: prev, activeNumber: prev.sanadNumber, voucherCode: prev.voucherCode });
+    }
+  }
+
   if (!fullName || !country || !contact) return res.status(400).json({ ok: false, error: "holder_details_required" });
+
   try {
     const issuedPayload = await runExclusiveIssuance(async () => {
-      const { code, plan } = generateUniqueNumber(planId);
-      let voucherCode = `SND-${plan.prefix.slice(0, 2)}-${crypto.randomInt(1000, 9999)}`;
-      while (store.cards[voucherCode]) voucherCode = `SND-${plan.prefix.slice(0, 2)}-${crypto.randomInt(1000, 9999)}`;
-      const card = { voucherCode, sanadNumber: code, planId: plan.id, planTitle: plan.title, price: plan.price, holderName: fullName, country, contact, ownerCode, issuedAt: new Date().toISOString(), redeemed: false };
+      if (idempotencyKey && store.issuedIdempotency?.[idempotencyKey]) {
+        const prev = store.issuedIdempotency[idempotencyKey];
+        issuedByIdempotency.set(idempotencyKey, prev);
+        return { card: prev, voucherCode: prev.voucherCode, code: prev.sanadNumber, owner: store.users[ownerCode] || { numbers: [] }, replay: true };
+      }
+      const plan = PLANS.find((p) => p.id === planId) || PLANS[4];
+      const code = generateUnique88Number(planId);
+      let voucherCode = `SND-${code}-${Date.now().toString(36).toUpperCase().slice(-4)}`;
+      while (store.cards[voucherCode]) voucherCode = `SND-${code}-${crypto.randomInt(1000, 9999)}`;
+
+      const card = {
+        voucherCode, sanadNumber: code, planId: plan.id, planTitle: plan.title, price: plan.price,
+        holderName: fullName, fullName, country, contact, ownerCode,
+        issuedAt: new Date().toISOString(), redeemed: false
+      };
       store.cards[voucherCode] = card;
+      if (idempotencyKey) {
+        issuedByIdempotency.set(idempotencyKey, card);
+        store.issuedIdempotency[idempotencyKey] = card;
+      }
+
       syncContactEverywhere({
-        code, name: fullName, plan: plan.title, planPrice: plan.price,
+        code, name: fullName, plan: plan.title, planPrice: plan.price, countryCode: country,
         verification: { verified: true, level: "card", method: "card_issue", verifiedAt: new Date().toISOString(), needsReverification: false }
       });
+
       const owner = store.users[ownerCode] || { sanadCode: ownerCode, numbers: [] };
       owner.numbers = owner.numbers || [];
-      if (!owner.numbers.some((n) => n.code === code) && owner.numbers.length < MAX_NUMBERS) owner.numbers.unshift({ code, planId: plan.id, label: plan.title, price: plan.price, voucherCode, holderName: fullName });
+      if (!owner.numbers.some((n) => n.code === code) && owner.numbers.length < MAX_NUMBERS) {
+        owner.numbers.unshift({ code, planId: plan.id, label: plan.title, price: plan.price, voucherCode, holderName: fullName });
+      }
       store.users[ownerCode] = owner;
       flushStoreSync();
-      return { card, voucherCode, code, owner };
+      return { card, voucherCode, code, owner, replay: false };
     });
-    res.json({ ok: true, card: issuedPayload.card, autoFillCode: issuedPayload.voucherCode, activeNumber: issuedPayload.code, numbers: issuedPayload.owner.numbers });
-  } catch (err) { res.status(409).json({ ok: false, error: err?.message || "number_pool_exhausted" }); }
+
+    res.json({
+      ok: true,
+      idempotentReplay: issuedPayload.replay,
+      card: issuedPayload.card,
+      autoFillCode: issuedPayload.voucherCode,
+      voucherCode: issuedPayload.voucherCode,
+      activeNumber: issuedPayload.code,
+      numbers: issuedPayload.owner.numbers
+    });
+  } catch (err) {
+    return res.status(409).json({ ok: false, error: err?.message === "NO_UNIQUE_88_AVAILABLE" ? "تعذر توليد رقم فريد غير مستخدم." : (err?.message || "number_pool_exhausted") });
+  }
 });
 
 /* Contacts, Messages, Calls, Support, AI */
@@ -3078,9 +3215,15 @@ app.get("/api/messages/sync", (req, res) => {
     for (const m of offline) {
       if (m?.from && !notifiedSenders.has(`${m.from}:${m.id}`)) {
         notifiedSenders.add(`${m.from}:${m.id}`);
+        const indexed = messagesById.get(m.id);
+        if (indexed) {
+          indexed.peerDelivered = true;
+          if (!indexed.peerRead) { indexed.status = "✓✓"; indexed.deliveryStatus = "delivered"; }
+        }
         broadcast({
           type: "delivery_receipt", id: m.id, by: sanadId, to: m.from,
-          peerDelivered: true, status: "✓✓", deliveryStatus: "delivered", ts: Date.now()
+          peerDelivered: true, status: indexed?.peerRead ? "👁" : "✓✓",
+          deliveryStatus: indexed?.peerRead ? "read" : "delivered", ts: Date.now()
         }, [m.from]);
       }
     }
@@ -3435,12 +3578,15 @@ wss.on("connection", (ws, req) => {
         deliveredInboxIds.add(msg.id);
         try { ws.send(JSON.stringify({ type: "new_message", message: msg })); } catch (_) {}
         if (msg.from) {
-          msg.peerDelivered = true;
-          msg.status = "✓✓";
-          msg.deliveryStatus = "delivered";
+          const indexed = messagesById.get(msg.id);
+          if (indexed) {
+            indexed.peerDelivered = true;
+            if (!indexed.peerRead) { indexed.status = "✓✓"; indexed.deliveryStatus = "delivered"; }
+          }
           broadcast({
             type: "delivery_receipt", id: msg.id, by: boundId, to: msg.from,
-            peerDelivered: true, status: "✓✓", deliveryStatus: "delivered", ts: Date.now()
+            peerDelivered: true, status: indexed?.peerRead ? "👁" : "✓✓",
+            deliveryStatus: indexed?.peerRead ? "read" : "delivered", ts: Date.now()
           }, [msg.from]);
         }
       }
@@ -3477,14 +3623,23 @@ wss.on("connection", (ws, req) => {
       }
       if (targetId) {
         markPeerActivity(targetId);
+        const prevAct = peerActivityState.get(targetId);
+        let actState = prevAct?.state || "idle";
+        let actTo = prevAct?.to || "";
         if (data.activity !== undefined) {
-          const actState = normalizeActivityState(data.activity);
-          if (actState === "idle") peerActivityState.delete(targetId);
-          else peerActivityState.set(targetId, { state: actState, to: normalizePeerId(data.activityTo || ""), updatedAt: Date.now() });
+          actState = normalizeActivityState(data.activity);
+          actTo = String(data.activityTo || prevAct?.to || "").trim();
+          if (actState === "idle") {
+            peerActivityState.delete(targetId);
+            if (prevAct?.to) emitActivityToPeer(targetId, prevAct.to, "idle");
+          } else {
+            peerActivityState.set(targetId, { state: actState, to: actTo, updatedAt: Date.now() });
+          }
         }
         const rec = setPeerPresenceRecord({ sanadId: targetId, mode: presence, platform: data.platform || "mobile", ts: Date.now() });
         if (presence === "online") {
           broadcast({ type: "presence_update", sanadId: targetId, presence, online: true, lampColor: "green", ...rec }, null, { skipInvisible: true });
+          if (actState !== "idle" && actTo) emitActivityToPeer(targetId, actTo, actState);
         }
       }
       return;
@@ -3517,10 +3672,7 @@ wss.on("connection", (ws, req) => {
       markPeerActivity(from);
       if (active) peerActivityState.set(from, { state: activity, to, updatedAt: Date.now() });
       else peerActivityState.delete(from);
-      const targets = isGroup ? getGroupOrRoomMembers(to).filter((m) => m !== from) : [to];
-      if (targets.length) {
-        broadcast({ type: "typing", from, to, active, activity, state: activity, ts: Date.now() }, targets);
-      }
+      emitActivityToPeer(from, to, activity);
       return;
     }
 
@@ -3640,7 +3792,10 @@ wss.on("connection", (ws, req) => {
     if (boundId && onlineClients.has(boundId) && clientEntry) {
       onlineClients.get(boundId).delete(clientEntry);
       if (!onlineClients.get(boundId).size) {
-        onlineClients.delete(boundId); peerActivityState.delete(boundId);
+        const prevAct = peerActivityState.get(boundId);
+        onlineClients.delete(boundId);
+        peerActivityState.delete(boundId);
+        if (prevAct?.to) emitActivityToPeer(boundId, prevAct.to, "idle");
         const priv = getPrivacyForPeer(boundId);
         const rec = setPeerPresenceRecord({ sanadId: boundId, mode: "offline", ts: Date.now() });
         if (rec && !priv.hideOnlineStatus) {

@@ -1,9 +1,10 @@
 /* Service Worker — SANAD / سَنَد (public/sw.js) */
-const CACHE_VERSION = 'sanad-sw-v14';
+const CACHE_VERSION = 'sanad-sw-v15';
 const CORE_CACHE_NAME = `${CACHE_VERSION}-core`;
 const RUNTIME_CACHE_NAME = `${CACHE_VERSION}-runtime`;
 const ACTIVE_CACHES = new Set([CORE_CACHE_NAME, RUNTIME_CACHE_NAME]);
 const NAV_TIMEOUT_MS = 6500;
+const MAX_RUNTIME_ENTRIES = 120;
 
 const CORE_ASSETS = [
   '/',
@@ -44,6 +45,9 @@ const NETWORK_FIRST_PATHS = new Set([
 
 const BYPASS_PREFIXES = [
   '/api/',
+  '/auth/',
+  '/session/',
+  '/health',
   '/uploads/',
   '/socket.io/',
   '/ws',
@@ -85,7 +89,19 @@ function isCacheableResponse(response) {
   if (!response || !response.ok) return false;
   if (response.status === 206 || response.status >= 400) return false;
   if (response.type !== 'basic' && response.type !== 'default') return false;
+  const cacheControl = (response.headers.get('cache-control') || '').toLowerCase();
+  if (cacheControl.includes('no-store') || cacheControl.includes('private')) return false;
   return true;
+}
+
+async function trimRuntimeCache(maxEntries = MAX_RUNTIME_ENTRIES) {
+  try {
+    const cache = await caches.open(RUNTIME_CACHE_NAME);
+    const keys = await cache.keys();
+    if (keys.length <= maxEntries) return;
+    const excess = keys.length - maxEntries;
+    await Promise.all(keys.slice(0, excess).map((req) => cache.delete(req)));
+  } catch (_) {}
 }
 
 async function cachePutSafe(cacheName, requestOrUrl, response) {
@@ -93,6 +109,9 @@ async function cachePutSafe(cacheName, requestOrUrl, response) {
   try {
     const cache = await caches.open(cacheName);
     await cache.put(requestOrUrl, response.clone());
+    if (cacheName === RUNTIME_CACHE_NAME) {
+      await trimRuntimeCache();
+    }
   } catch (_) {}
 }
 
@@ -215,11 +234,38 @@ self.addEventListener('message', (event) => {
   if (!data) return;
 
   if (data === 'SKIP_WAITING' || (typeof data === 'object' && data.type === 'SKIP_WAITING')) {
-    self.skipWaiting();
+    event.waitUntil(
+      self.skipWaiting().then(() =>
+        broadcastToClients({
+          type: 'SANAD_SW_SKIPPED_WAITING',
+          version: CACHE_VERSION
+        })
+      )
+    );
+    replyPort(event, { ok: true, version: CACHE_VERSION });
     return;
   }
 
   if (typeof data !== 'object') return;
+
+  if (data.type === 'PRECACHE_URLS' && Array.isArray(data.urls)) {
+    const safeUrls = data.urls
+      .filter((u) => typeof u === 'string' && u.startsWith('/'))
+      .slice(0, 50);
+    event.waitUntil(
+      caches.open(RUNTIME_CACHE_NAME).then((cache) =>
+        Promise.allSettled(
+          safeUrls.map((u) =>
+            fetch(u, { cache: 'no-store' })
+              .then((res) => (isCacheableResponse(res) ? cache.put(u, res) : null))
+              .catch(() => null)
+          )
+        )
+      )
+    );
+    replyPort(event, { ok: true, count: safeUrls.length });
+    return;
+  }
 
   if (data.type === 'CLEAR_SANAD_CACHE') {
     event.waitUntil(
@@ -533,7 +579,10 @@ self.addEventListener('notificationclick', (event) => {
       const sameOriginClients = clients.filter((c) => c.url.startsWith(self.location.origin));
 
       if (sameOriginClients.length > 0) {
-        const primary = sameOriginClients[0];
+        const primary =
+          sameOriginClients.find((c) => c.focused || c.visibilityState === 'visible') ||
+          sameOriginClients[0];
+
         if (action !== 'reject-call' && 'focus' in primary) {
           try {
             await primary.focus();
@@ -603,4 +652,16 @@ self.addEventListener('pushsubscriptionchange', (event) => {
       });
     })()
   );
+});
+
+/* 10. مزامنة خلفية للرسائل المؤجلة عند توفر الاتصال */
+self.addEventListener('sync', (event) => {
+  if (event.tag === 'sanad-outbox-sync') {
+    event.waitUntil(
+      broadcastToClients({
+        type: 'SANAD_SYNC_OUTBOX',
+        timestamp: Date.now()
+      })
+    );
+  }
 });

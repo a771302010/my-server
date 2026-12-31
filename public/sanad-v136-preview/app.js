@@ -2,6 +2,7 @@
   "use strict";
 
   const UNIFIED_STORAGE_KEY = "sanad_global_unified_v136_pro";
+  const EPOCH_STORAGE_KEY = "sanad_server_epoch_v136";
   const LEGACY_STORAGE_KEYS = [
     "sanad_global_unified_v135_pro",
     "sanad_global_unified_v133_pro",
@@ -10,7 +11,19 @@
     "sanad_state_v1"
   ];
   const BUNDLE_PREFIX = "SANAD-ENC:";
-  const BLOCKED_LEGACY_NUMBERS = new Set(["88881001", "88887998"]);
+
+  const RESERVED_ADMIN_NUMBERS = new Set([
+    "88888888",
+    "88880001",
+    "88880007",
+    "88880008",
+    "88889999"
+  ]);
+  const BLOCKED_LEGACY_NUMBERS = new Set([
+    "88881001",
+    "88887998",
+    ...RESERVED_ADMIN_NUMBERS
+  ]);
 
   const TIERS = {
     T1:  { id: "T1",  label: "الفئة العادية",  prefix: "881",  priceUsd: 1 },
@@ -22,6 +35,7 @@
 
   const DEFAULT_STATE = {
     version: 136,
+    serverEpoch: "",
     security: {
       pinSaltB64: "",
       pinVerifyB64: "",
@@ -239,7 +253,21 @@
       .replace(/[^\d]/g, "");
   }
 
+  function isReservedAdminNumber(num) {
+    return RESERVED_ADMIN_NUMBERS.has(cleanNumber(num));
+  }
+
+  function sanitizeLegacyNumber(num) {
+    const clean = cleanNumber(num);
+    if (!clean || BLOCKED_LEGACY_NUMBERS.has(clean)) return "";
+    return clean;
+  }
+
   function showToast(message) {
+    if (window.SanadCore?.showToast) {
+      window.SanadCore.showToast(message);
+      return;
+    }
     if (!dom.toastContainer) return;
     const el = document.createElement("div");
     el.className = "toast";
@@ -263,7 +291,7 @@
   }
 
   function getApiBase() {
-    const custom = (state.settings.apiUrl || "").trim().replace(/\/+$/, "");
+    const custom = (state.settings.apiUrl || window.SanadCore?.state?.apiUrl || "").trim().replace(/\/+$/, "");
     if (custom) return custom;
     if (window.location.protocol === "http:" || window.location.protocol === "https:") {
       return window.location.origin;
@@ -313,15 +341,11 @@
     return new TextDecoder().decode(plainBuf);
   }
 
-  function sanitizeLegacyNumber(num) {
-    const clean = cleanNumber(num);
-    if (!clean || BLOCKED_LEGACY_NUMBERS.has(clean)) return "";
-    return clean;
-  }
-
   function mergeLegacyObjects(target, legacy) {
     if (!legacy || typeof legacy !== "object") return target;
     const out = { ...target };
+
+    if (typeof legacy.serverEpoch === "string") out.serverEpoch = legacy.serverEpoch;
 
     if (legacy.profile && typeof legacy.profile === "object") {
       const cleanedNum = sanitizeLegacyNumber(legacy.profile.number);
@@ -329,8 +353,8 @@
         ...out.profile,
         name: legacy.profile.name || out.profile.name,
         region: legacy.profile.region || out.profile.region,
-        number: cleanedNum || out.profile.number,
-        activated: Boolean(cleanedNum || out.profile.number)
+        number: cleanedNum || "",
+        activated: Boolean(cleanedNum)
       };
     }
     if (legacy.settings && typeof legacy.settings === "object") {
@@ -338,13 +362,18 @@
       if (!["online", "stealth", "offline"].includes(out.settings.presenceMode)) out.settings.presenceMode = "online";
     }
     if (legacy.security && typeof legacy.security === "object") out.security = { ...out.security, ...legacy.security };
-    if (legacy.session && typeof legacy.session === "object") out.session = { ...out.session, ...legacy.session };
+    if (legacy.session && typeof legacy.session === "object") {
+      const safeNums = Array.isArray(legacy.session.numbers)
+        ? legacy.session.numbers.map(sanitizeLegacyNumber).filter(Boolean)
+        : [];
+      out.session = { ...out.session, ...legacy.session, numbers: safeNums };
+    }
     if (Array.isArray(legacy.orders)) out.orders = legacy.orders.slice(0, 50);
 
     if (Array.isArray(legacy.outbox) && legacy.outbox.length) {
       const seenOut = new Set(out.outbox.map((x) => x.id));
       for (const item of legacy.outbox) {
-        if (item && item.id && !seenOut.has(item.id)) {
+        if (item && item.id && !seenOut.has(item.id) && !isReservedAdminNumber(item.peerNumber)) {
           seenOut.add(item.id);
           out.outbox.push(item);
         }
@@ -367,10 +396,11 @@
         if (!v) continue;
         const masked = v.voucherMasked || maskVoucherCode(v.code || "");
         const num = sanitizeLegacyNumber(v.number);
+        if (!num) continue;
         const key = `${masked}_${num}`;
         if (!seenV.has(key)) {
           seenV.add(key);
-          out.voucherHistory.push({ voucherMasked: masked, tierLabel: v.tierLabel || "فئة مفعلة", number: num || "غير محدد", createdAt: v.createdAt || Date.now() });
+          out.voucherHistory.push({ voucherMasked: masked, tierLabel: v.tierLabel || "فئة مفعلة", number: num, createdAt: v.createdAt || Date.now() });
         }
       }
     }
@@ -378,6 +408,7 @@
       const byId = new Map(out.conversations.map((c) => [c.id, c]));
       for (const conv of legacy.conversations) {
         if (!conv || !conv.id) continue;
+        if (conv.peerNumber && isReservedAdminNumber(conv.peerNumber)) continue;
         if (!byId.has(conv.id)) byId.set(conv.id, conv);
         else {
           const existing = byId.get(conv.id);
@@ -430,6 +461,41 @@
     }
   }
 
+  async function resetForNewEpoch(remoteEpoch) {
+    const keepSecurity = { ...state.security };
+    const keepSettings = { ...state.settings };
+    state = cloneDefaultState();
+    state.security = keepSecurity;
+    state.settings = keepSettings;
+    state.serverEpoch = remoteEpoch;
+    try {
+      localStorage.setItem(EPOCH_STORAGE_KEY, remoteEpoch);
+      for (const k of LEGACY_STORAGE_KEYS) localStorage.removeItem(k);
+    } catch (_) {}
+    saveState();
+    renderAll();
+    showToast("تم بدء عام جديد وتصفير الأرقام والبيانات السابقة");
+  }
+
+  async function checkServerEpoch() {
+    const apiBase = getApiBase();
+    if (!apiBase) return;
+    try {
+      const resp = await fetch(`${apiBase}/health`, { cache: "no-store" });
+      if (!resp.ok) return;
+      const info = await resp.json();
+      const remoteEpoch = String(info.epoch || "");
+      const localEpoch = localStorage.getItem(EPOCH_STORAGE_KEY) || state.serverEpoch || "";
+      if (remoteEpoch && localEpoch && remoteEpoch !== localEpoch) {
+        await resetForNewEpoch(remoteEpoch);
+      } else if (remoteEpoch) {
+        state.serverEpoch = remoteEpoch;
+        localStorage.setItem(EPOCH_STORAGE_KEY, remoteEpoch);
+        saveState();
+      }
+    } catch (_) {}
+  }
+
   async function ensureIdentityKeys() {
     if (state.security.ecdhPublicJwk && state.security.ecdhPrivateJwk) return;
     if (!crypto.subtle) return;
@@ -456,13 +522,27 @@
     if (dom.lockStatus) dom.lockStatus.textContent = hasPin ? "ادخل رمز المرور لفتح الجلسة المشفرة" : "اعداد اولي: عين رمز مرور شخصي لحماية سند";
   }
 
+  function syncCoreBridge() {
+    if (!window.SanadCore?.state) return;
+    window.SanadCore.state.token = state.session.token || "";
+    window.SanadCore.state.apiUrl = state.settings.apiUrl || "";
+    window.SanadCore.state.wsUrl = state.settings.wsUrl || "";
+    window.SanadCore.state.profile.displayName = state.profile.name || "";
+    window.SanadCore.state.profile.region = state.profile.region || "";
+    window.SanadCore.state.profile.number = state.profile.number || "";
+    window.SanadCore.state.profile.numbers = Array.isArray(state.session.numbers) ? [...state.session.numbers] : [];
+    window.SanadCore.state.profile.tierId = state.session.tierId || "";
+  }
+
   function unlockApp() {
     isUnlocked = true;
     stopFaceCamera();
     if (dom.lockScreen) dom.lockScreen.classList.add("is-hidden");
     if (dom.mainShell) dom.mainShell.classList.remove("is-hidden");
     document.body.classList.remove("sanad-booting");
+    syncCoreBridge();
     renderAll();
+    checkServerEpoch();
     fetchRtcConfig();
     connectSignaling();
     syncInboxFromServer();
@@ -524,20 +604,59 @@
     return 1 - diff / a.length;
   }
 
-  function generateUniqueNumber(prefix) {
+  function buildTierNumberCandidate(prefix, tierId) {
+    const p = String(prefix || "881").replace(/\D/g, "") || "881";
+    const need = Math.max(1, 8 - p.length);
+    if (tierId === "T10") {
+      const d = String(Math.floor(1 + Math.random() * 8));
+      return `${p}${d}${d}${Math.floor(10 + Math.random() * 89)}`.slice(0, 8);
+    }
+    if (tierId === "T5") {
+      const d = String(Math.floor(1 + Math.random() * 8));
+      return `${p}${d}${Math.floor(100 + Math.random() * 899)}`.slice(0, 8);
+    }
+    const min = 10 ** (need - 1);
+    const max = (10 ** need) - 1;
+    return `${p}${Math.floor(min + Math.random() * (max - min + 1))}`.slice(0, 8);
+  }
+
+  function generateUniqueNumber(prefix, tierId = "T1") {
     const cleanPrefix = String(prefix || "881").replace(/\D/g, "") || "881";
     const used = new Set(state.issuedNumbers.map((x) => x.number));
     if (state.profile.number) used.add(state.profile.number);
-    for (let i = 0; i < 200; i += 1) {
-      const candidate = `${cleanPrefix}${String(Math.floor(100000 + Math.random() * 899999))}`.slice(0, 8);
-      if (!used.has(candidate) && !BLOCKED_LEGACY_NUMBERS.has(candidate)) return candidate;
+    for (let i = 0; i < 250; i += 1) {
+      const candidate = buildTierNumberCandidate(cleanPrefix, tierId);
+      if (candidate.length === 8 && !used.has(candidate) && !BLOCKED_LEGACY_NUMBERS.has(candidate)) {
+        return candidate;
+      }
     }
     return `${cleanPrefix}${String(Date.now()).slice(-5)}`.slice(0, 8);
+  }
+
+  async function verifyRegisteredNumber(num) {
+    const target = cleanNumber(num);
+    if (!target || target.length < 6) return { ok: false, reason: "رقم غير صالح" };
+    if (isReservedAdminNumber(target)) return { ok: false, reason: "رقم إداري محجوز" };
+    const apiBase = getApiBase();
+    if (!apiBase || !state.session.token) return { ok: true, peer: { number: target, state: "local" } };
+    try {
+      const res = await fetch(`${apiBase}/presence/${encodeURIComponent(target)}`, {
+        headers: { Authorization: `Bearer ${state.session.token}` }
+      });
+      if (!res.ok) return { ok: false, reason: "الرقم غير مفعّل في سند" };
+      const data = await res.json();
+      return { ok: true, peer: data };
+    } catch (_) {
+      return { ok: false, reason: "تعذر التحقق من الرقم عبر الخادم" };
+    }
   }
 
   async function redeemVoucher(code, tierId, name, region) {
     const cleanCode = String(code || "").trim().toUpperCase();
     const tier = TIERS[tierId] || TIERS.T1;
+    if (cleanCode && isReservedAdminNumber(cleanCode)) {
+      return showToast("هذا الرمز/الرقم محجوز للإدارة ولا يُفعل للعملاء");
+    }
     if (!cleanCode || cleanCode.length < 4) return showToast("ادخل رمز قسيمة صحيح");
     if (state.usedVouchers.includes(cleanCode)) return showToast("تم استخدام هذه القسيمة مسبقاً");
 
@@ -557,18 +676,25 @@
         });
         const data = await resp.json();
         if (!resp.ok || !data.ok) return showToast(data.error || "تعذر تفعيل القسيمة من الخادم");
-        issuedNumber = String(data.number || "");
+        issuedNumber = cleanNumber(data.number || "");
         issuedToken = String(data.token || issuedToken);
         if (Array.isArray(data.numbers)) serverNumbers = data.numbers;
-      } catch (_) {}
+      } catch (_) {
+        return showToast("تعذر الاتصال بالسيرفر لتفعيل القسيمة");
+      }
     }
 
-    if (!issuedNumber) issuedNumber = generateUniqueNumber(tier.prefix);
+    if (!issuedNumber) issuedNumber = generateUniqueNumber(tier.prefix, tier.id);
+    if (isReservedAdminNumber(issuedNumber)) return showToast("تم رفض رقم إداري محجوز");
 
     state.usedVouchers.push(cleanCode);
     state.session.token = issuedToken;
     state.session.tierId = tier.id;
-    const nums = new Set([...(state.session.numbers || []), ...serverNumbers, issuedNumber].map(cleanNumber).filter(Boolean));
+    const nums = new Set(
+      [...(state.session.numbers || []), ...serverNumbers, issuedNumber]
+        .map(sanitizeLegacyNumber)
+        .filter(Boolean)
+    );
     state.session.numbers = Array.from(nums);
 
     state.profile.name = (name || state.profile.name || "مستخدم سند").trim();
@@ -580,14 +706,37 @@
     state.voucherHistory.unshift({ voucherMasked: maskVoucherCode(cleanCode), tierLabel: tier.label, number: issuedNumber, createdAt: Date.now() });
 
     saveState();
+    syncCoreBridge();
     renderAll();
     connectSignaling();
-    showToast(`تم اصدار وتفعيل الرقم ${issuedNumber}`);
+    showToast(`تم اصدار وتفعيل الرقم ${issuedNumber} وربطه تلقائياً`);
+    return { ok: true, number: issuedNumber, token: issuedToken, tierId: tier.id };
+  }
+
+  async function openVerifiedPeer(rawNum, kind = "chat") {
+    const target = cleanNumber(rawNum);
+    const check = await verifyRegisteredNumber(target);
+    if (!check.ok) {
+      showToast(check.reason || "هذا الرقم غير مفعّل في سند");
+      return false;
+    }
+    const id = `conv_${target}`;
+    if (!state.conversations.some((c) => c.id === id)) {
+      state.conversations.unshift({ id, title: `مستخدم ${target}`, peerNumber: target, type: "direct", messages: [] });
+    }
+    state.activeConversationId = id;
+    saveState();
+    renderConversations();
+    renderMessages();
+    fetchPeerPresence(target);
+    setActiveTab("chats");
+    if (kind === "call") await startCall(false);
+    return true;
   }
 
   async function switchActiveNumber(targetNum) {
-    const clean = cleanNumber(targetNum);
-    if (!clean) return;
+    const clean = sanitizeLegacyNumber(targetNum);
+    if (!clean) return showToast("الرقم غير متاح أو محجوز للإدارة");
     const apiBase = getApiBase();
     if (apiBase && state.session.token) {
       try {
@@ -603,6 +752,7 @@
     state.profile.number = clean;
     state.profile.activated = true;
     saveState();
+    syncCoreBridge();
     renderAll();
     connectSignaling();
     showToast(`تم التبديل إلى الرقم ${clean}`);
@@ -927,7 +1077,7 @@
   async function fetchPeerPresence(peerNum) {
     const clean = cleanNumber(peerNum);
     const apiBase = getApiBase();
-    if (!clean || !apiBase || !state.session.token) return;
+    if (!clean || isReservedAdminNumber(clean) || !apiBase || !state.session.token) return;
     try {
       const resp = await fetch(`${apiBase}/presence/${encodeURIComponent(clean)}`, {
         headers: { Authorization: `Bearer ${state.session.token}` }
@@ -954,7 +1104,7 @@
     if (state.settings.presenceMode !== "online") return;
     const conv = getActiveConversation();
     const peerNum = cleanNumber(conv?.peerNumber);
-    if (!peerNum || !wsClient || wsClient.readyState !== WebSocket.OPEN) return;
+    if (!peerNum || isReservedAdminNumber(peerNum) || !wsClient || wsClient.readyState !== WebSocket.OPEN) return;
     try { wsClient.send(JSON.stringify({ type: "activity", to: peerNum, activity, mediaId: String(mediaId || "").slice(0, 120) })); } catch (_) {}
   }
 
@@ -1098,6 +1248,7 @@
   function sendReadReceiptForConversation(conv) {
     if (!conv?.peerNumber || !state.settings.shareReceipts) return;
     const peerNum = cleanNumber(conv.peerNumber);
+    if (isReservedAdminNumber(peerNum)) return;
     const ids = (conv.messages || []).filter((m) => m && m.sender !== state.profile.name && m.status !== "read").map((m) => m.id);
     if (!ids.length) return;
     for (const m of conv.messages || []) if (m && ids.includes(m.id)) m.status = "read";
@@ -1149,7 +1300,7 @@
 
   function renderWalletSwitcher() {
     if (!walletSwitcherBox) return;
-    const nums = Array.from(new Set([...(state.session.numbers || []), ...(state.issuedNumbers || []).map((x) => x.number), state.profile.number].map(cleanNumber).filter(Boolean)));
+    const nums = Array.from(new Set([...(state.session.numbers || []), ...(state.issuedNumbers || []).map((x) => x.number), state.profile.number].map(sanitizeLegacyNumber).filter(Boolean)));
     walletSwitcherBox.innerHTML = "";
     if (!nums.length) {
       walletSwitcherBox.innerHTML = `<span class="muted">لا توجد أرقام مفعلة بعد.</span>`;
@@ -1235,6 +1386,7 @@
   }
 
   function queueOutboxMessage(convId, peerNumber, msg) {
+    if (isReservedAdminNumber(peerNumber)) return;
     state.outbox.push({ convId, peerNumber, msg });
     saveState();
   }
@@ -1267,7 +1419,7 @@
 
   function deliverIncomingPacket(pkt) {
     const fromNum = cleanNumber(pkt.from || pkt.msg?.from || "");
-    if (!fromNum) return;
+    if (!fromNum || isReservedAdminNumber(fromNum)) return;
     const convId = `conv_${fromNum}`;
     let conv = state.conversations.find((c) => c.id === convId);
     if (!conv) {
@@ -1303,7 +1455,7 @@
     if (wsClient) { try { wsClient.close(); } catch (_) {} wsClient = null; }
 
     let wsUrl = (state.settings.wsUrl || "").trim();
-    if (!wsUrl && state.profile.activated && state.profile.number && state.session.token) {
+    if (!wsUrl && state.profile.activated && state.profile.number && !isReservedAdminNumber(state.profile.number) && state.session.token) {
       const apiBase = getApiBase();
       if (apiBase.startsWith("https://")) wsUrl = `${apiBase.replace("https://", "wss://")}/?num=${encodeURIComponent(state.profile.number)}&token=${encodeURIComponent(state.session.token)}`;
       else if (apiBase.startsWith("http://")) wsUrl = `${apiBase.replace("http://", "ws://")}/?num=${encodeURIComponent(state.profile.number)}&token=${encodeURIComponent(state.session.token)}`;
@@ -1381,7 +1533,7 @@
           if (conv && audioChunks.length) {
             const msg = { id: `msg_${Date.now()}`, sender: state.profile.name, text: `رسالة صوتية (${dom.voiceTimer?.textContent || "00:00"})`, audioDataUrl: reader.result, timestamp: Date.now(), kind: "audio", status: "sent" };
             conv.messages.push(msg); saveState(); renderMessages();
-            if (wsClient?.readyState === WebSocket.OPEN && conv.peerNumber) {
+            if (wsClient?.readyState === WebSocket.OPEN && conv.peerNumber && !isReservedAdminNumber(conv.peerNumber)) {
               try { wsClient.send(JSON.stringify({ type: "msg", to: conv.peerNumber, msg })); } catch (_) {}
             }
           }
@@ -1437,7 +1589,7 @@
   }
 
   function sendWebRtcSignal(to, payload) {
-    if (!wsClient || wsClient.readyState !== WebSocket.OPEN || !to) return;
+    if (!wsClient || wsClient.readyState !== WebSocket.OPEN || !to || isReservedAdminNumber(to)) return;
     try { wsClient.send(JSON.stringify({ type: "webrtc", to, signal: payload })); } catch (_) {}
   }
 
@@ -1491,8 +1643,10 @@
   async function startCall(withVideo) {
     const conv = getActiveConversation();
     if (!conv) return;
+    const peerNum = cleanNumber(conv.peerNumber);
+    if (!peerNum || isReservedAdminNumber(peerNum)) return showToast("لا يمكن الاتصال بهذا الرقم");
     hangupCall(false);
-    callPeerNumber = conv.peerNumber || ""; callWithVideo = withVideo;
+    callPeerNumber = peerNum; callWithVideo = withVideo;
     dom.callModal?.classList.remove("is-hidden");
     if (dom.callPeerLabel) dom.callPeerLabel.textContent = conv.title;
     if (dom.callStateLabel) dom.callStateLabel.textContent = "جاري التهيئة";
@@ -1502,7 +1656,7 @@
       const offer = await peerConnection.createOffer();
       await peerConnection.setLocalDescription(offer);
       if (dom.sdpIo) dom.sdpIo.value = JSON.stringify(peerConnection.localDescription);
-      if (callPeerNumber) sendWebRtcSignal(callPeerNumber, { kind: "offer", sdp: peerConnection.localDescription, withVideo });
+      sendWebRtcSignal(callPeerNumber, { kind: "offer", sdp: peerConnection.localDescription, withVideo });
       if (dom.callStateLabel) dom.callStateLabel.textContent = "بانتظار الرد";
     } catch (_) {
       if (dom.callStateLabel) dom.callStateLabel.textContent = "تعذر بدء الاتصال";
@@ -1558,13 +1712,29 @@
     dom.tabButtons.forEach((btn) => btn.addEventListener("click", () => setActiveTab(btn.dataset.tab)));
     dom.searchConversations?.addEventListener("input", renderConversations);
 
-    dom.btnNewChat?.addEventListener("click", () => {
+    dom.btnNewChat?.addEventListener("click", async () => {
       const peerNumber = prompt("ادخل رقم سند المستهدف (مثال 88100009):");
       const clean = cleanNumber(peerNumber);
       if (!clean) return showToast("رقم غير صالح");
-      const id = `conv_${clean}`;
-      if (!state.conversations.some((c) => c.id === id)) state.conversations.unshift({ id, title: `مستخدم ${clean}`, peerNumber: clean, type: "direct", messages: [] });
-      state.activeConversationId = id; saveState(); renderConversations(); renderMessages(); fetchPeerPresence(clean); setActiveTab("chats");
+      await openVerifiedPeer(clean, "chat");
+    });
+
+    document.getElementById("btn-add-contact-verify")?.addEventListener("click", async () => {
+      const num = document.getElementById("contact-number-input")?.value || "";
+      await openVerifiedPeer(num, "chat");
+    });
+
+    document.getElementById("btn-start-call-verify")?.addEventListener("click", async () => {
+      const num = document.getElementById("call-number-input")?.value || "";
+      await openVerifiedPeer(num, "call");
+    });
+
+    document.getElementById("voucher-redeem-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("voucher-code-input");
+      const tierSel = document.getElementById("voucher-tier-select");
+      await redeemVoucher(input?.value || "", tierSel?.value || "T1", dom.profileDisplayName?.value, dom.profileRegion?.value);
+      if (input) input.value = "";
     });
 
     dom.messageInput?.addEventListener("input", () => { if (dom.messageInput.value.trim()) triggerTypingActivity(); else sendActivity("idle", ""); });
@@ -1574,14 +1744,16 @@
       const text = dom.messageInput?.value.trim() || "";
       const conv = getActiveConversation();
       if (!text || !conv) return;
-      const sentRealtime = Boolean(wsClient?.readyState === WebSocket.OPEN && conv.peerNumber);
-      const msg = { id: `msg_${Date.now()}`, sender: state.profile.name, text, timestamp: Date.now(), kind: "text", status: sentRealtime ? "sent" : "queued", queued: !sentRealtime && Boolean(conv.peerNumber) };
+      const peerNum = cleanNumber(conv.peerNumber);
+      if (peerNum && isReservedAdminNumber(peerNum)) return showToast("لا يمكن إرسال رسائل لرقم إداري محجوز");
+      const sentRealtime = Boolean(wsClient?.readyState === WebSocket.OPEN && peerNum);
+      const msg = { id: `msg_${Date.now()}`, sender: state.profile.name, text, timestamp: Date.now(), kind: "text", status: sentRealtime ? "sent" : "queued", queued: !sentRealtime && Boolean(peerNum) };
       conv.messages.push(msg);
       if (dom.messageInput) dom.messageInput.value = "";
       sendActivity("idle", ""); saveState(); renderMessages();
       if (sentRealtime) {
-        try { wsClient.send(JSON.stringify({ type: "msg", to: conv.peerNumber, msg })); } catch (_) { msg.queued = true; queueOutboxMessage(conv.id, conv.peerNumber, msg); }
-      } else if (conv.peerNumber) queueOutboxMessage(conv.id, conv.peerNumber, msg);
+        try { wsClient.send(JSON.stringify({ type: "msg", to: peerNum, msg })); } catch (_) { msg.queued = true; queueOutboxMessage(conv.id, peerNum, msg); }
+      } else if (peerNum) queueOutboxMessage(conv.id, peerNum, msg);
     });
 
     dom.btnAttachFile?.addEventListener("click", () => dom.fileInput?.click());
@@ -1592,7 +1764,9 @@
       const fileUrl = await uploadFileToCloud(file);
       const msg = { id: `msg_${Date.now()}`, sender: state.profile.name, text: `تم ارفاق ملف (${Math.ceil(file.size / 1024)} ك.ب)`, fileName: file.name, fileUrl: fileUrl || "", timestamp: Date.now(), kind: "file", status: "sent" };
       conv.messages.push(msg); dom.fileInput.value = ""; saveState(); renderMessages();
-      if (wsClient?.readyState === WebSocket.OPEN && conv.peerNumber) { try { wsClient.send(JSON.stringify({ type: "msg", to: conv.peerNumber, msg })); } catch (_) {} }
+      if (wsClient?.readyState === WebSocket.OPEN && conv.peerNumber && !isReservedAdminNumber(conv.peerNumber)) {
+        try { wsClient.send(JSON.stringify({ type: "msg", to: conv.peerNumber, msg })); } catch (_) {}
+      }
     });
 
     dom.btnVoiceRecord?.addEventListener("click", startVoiceRecording);
@@ -1617,7 +1791,7 @@
       e.preventDefault();
       state.profile.name = dom.profileDisplayName?.value.trim() || "مستخدم سند";
       state.profile.region = dom.profileRegion?.value.trim() || "الساحل الغربي";
-      saveState(); renderAll(); showToast("تم حفظ بيانات الهوية. استخدم القسيمة لاصدار رقم جديد");
+      saveState(); syncCoreBridge(); renderAll(); showToast("تم حفظ بيانات الهوية. استخدم القسيمة لاصدار رقم جديد");
     });
 
     dom.btnExportIdentity?.addEventListener("click", () => {
@@ -1639,7 +1813,7 @@
       const pass = dom.bundlePassphrase?.value || "";
       const raw = dom.bundleIo?.value.trim() || "";
       if (!pass || !raw) return showToast("ادخل كلمة المرور والحزمة");
-      try { state = mergeLegacyObjects(cloneDefaultState(), JSON.parse(await decryptWithPassphrase(raw, pass))); saveState(); renderAll(); showToast("تم استيراد الحزمة ودمجها"); }
+      try { state = mergeLegacyObjects(cloneDefaultState(), JSON.parse(await decryptWithPassphrase(raw, pass))); saveState(); syncCoreBridge(); renderAll(); showToast("تم استيراد الحزمة ودمجها"); }
       catch (_) { showToast("فشل فك تشفير الحزمة"); }
     });
 
@@ -1670,7 +1844,7 @@
       state.settings.relayOnly = Boolean(dom.settingRelayOnly?.checked);
       if (presenceSelect) state.settings.presenceMode = presenceSelect.value || "online";
       if (shareReceiptsCheckbox) state.settings.shareReceipts = Boolean(shareReceiptsCheckbox.checked);
-      saveState(); renderAll(); fetchRtcConfig(); syncPresenceModeToServer(); connectSignaling();
+      saveState(); syncCoreBridge(); renderAll(); fetchRtcConfig(); syncPresenceModeToServer(); connectSignaling();
       dom.settingsModal?.classList.add("is-hidden"); showToast("تم حفظ الاعدادات");
     });
 
@@ -1693,11 +1867,21 @@
     ensureVoucherUiInNumbersTab();
     ensureCloudUiInSyncTab();
     ensurePrivacyUiInSettingsModal();
+    syncCoreBridge();
     bindEvents();
     syncPinModeUi();
     if (state.security.faceSignature && dom.faceStatus) dom.faceStatus.textContent = "مسجل";
     updateNetworkStatus();
+    checkServerEpoch();
     if (isUnlocked) renderAll();
+
+    window.SanadApp = {
+      verifyRegisteredNumber,
+      redeemVoucher,
+      openVerifiedPeer,
+      switchActiveNumber,
+      resetForNewEpoch
+    };
   }
 
   document.addEventListener("DOMContentLoaded", init);

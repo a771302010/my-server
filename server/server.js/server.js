@@ -1,414 +1,302 @@
 "use strict";
 
-const path = require("path");
-const fs = require("fs");
 const http = require("http");
-const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
 const express = require("express");
 const cors = require("cors");
 const { WebSocketServer } = require("ws");
 
-const PORT = Number(process.env.PORT || 10000);
-const APP_BUILD_VERSION = process.env.APP_BUILD_VERSION || "sanad-v180-unified";
-const DATA_DIR = process.env.SANAD_DATA_DIR || path.join(__dirname, "data");
-const STORE_FILE = path.join(DATA_DIR, "sanad_store.json");
+const PORT = Number(process.env.PORT || 3000);
+const DB_FILE = path.join(__dirname, "sanad_db.json");
 
-const SUPPORT_LINE = String(process.env.SANAD_SUPPORT_LINE || "88885059");
-const ADMIN_LINE = String(process.env.SANAD_ADMIN_LINE || "88888888");
-const ADMIN_ACCESS_KEY = String(process.env.SANAD_ADMIN_KEY || process.env.SANAD_ADMIN_TOKEN || process.env.SANAD_ADMIN_PIN || "8888");
-const API_TOKEN = String(process.env.SANAD_API_TOKEN || "");
-const STRICT_VERIFICATION = String(process.env.SANAD_STRICT_VERIFICATION || "false").toLowerCase() === "true";
+// الفئات الرسمية المعتمدة (8 أرقام ثابتة لكل رقم)
+const TIERS = {
+  T1:  { id: "T1",  prefix: "881",  priceUsd: 1 },
+  T2:  { id: "T2",  prefix: "882",  priceUsd: 2 },
+  T3:  { id: "T3",  prefix: "883",  priceUsd: 3 },
+  T5:  { id: "T5",  prefix: "8885", priceUsd: 5 },
+  T10: { id: "T10", prefix: "8888", priceUsd: 10 }
+};
 
-const RADIO_STREAMS = Object.freeze({
-  quran: process.env.SANAD_RADIO_QURAN_URL || "https://stream.radiojar.com/8s5u5tpdtwzuv",
-  sanad: process.env.SANAD_RADIO_SANAD_URL || "https://stream.radiojar.com/8s5u5tpdtwzuv"
-});
-
-fs.mkdirSync(DATA_DIR, { recursive: true });
-
-const defaultStore = () => ({
+// قاعدة بيانات محلية محفوظة على القرص
+let DB = {
+  numbers: {
+    "88885059": { ownerName: "دعم سَنَد المباشر", tier: "T10", verified: true, createdAt: new Date().toISOString() }
+  },
   messages: [],
-  presence: {},
-  redeemedVouchers: [],
-  treasurySettlements: [],
-  auditLogs: [],
-  sessions: {}
-});
+  ledger: [],
+  vouchers: {
+    "SANAD-10": { tier: "T10", amountUsd: 10, used: false },
+    "SANAD-5":  { tier: "T5",  amountUsd: 5,  used: false }
+  },
+  syncSnapshots: {}
+};
 
-let store = defaultStore();
-try {
-  if (fs.existsSync(STORE_FILE)) {
-    const parsed = JSON.parse(fs.readFileSync(STORE_FILE, "utf8"));
-    store = { ...defaultStore(), ...(parsed && typeof parsed === "object" ? parsed : {}) };
-  }
-} catch (_) {
-  store = defaultStore();
-}
-
-const redeemedVouchersSet = new Set(Array.isArray(store.redeemedVouchers) ? store.redeemedVouchers : []);
-const clientsByPeer = new Map(); // peerId -> Set<ws>
-const rateBuckets = new Map();
-
-function persistStore() {
+function loadDB() {
   try {
-    store.redeemedVouchers = Array.from(redeemedVouchersSet);
-    const tmp = `${STORE_FILE}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(store, null, 2), "utf8");
-    fs.renameSync(tmp, STORE_FILE);
+    if (fs.existsSync(DB_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
+      DB = { ...DB, ...raw };
+    }
   } catch (err) {
-    console.error("persistStore error:", err.message);
+    console.error("DB load error:", err.message);
   }
 }
 
-function normalizePeerId(raw) {
-  return String(raw || "").trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32);
-}
-
-function timingSafeEqualStr(a, b) {
-  const ba = Buffer.from(String(a || ""), "utf8");
-  const bb = Buffer.from(String(b || ""), "utf8");
-  if (!ba.length || ba.length !== bb.length) return false;
-  return crypto.timingSafeEqual(ba, bb);
-}
-
-function issueSessionToken(peerId, level = "otp") {
-  const token = crypto.randomBytes(24).toString("hex");
-  store.sessions[token] = { id: peerId, level, createdAt: Date.now() };
-  persistStore();
-  return token;
-}
-
-function resolveActor(req) {
-  const auth = String(req.headers.authorization || "");
-  const bearer = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
-  const hdrId = normalizePeerId(req.headers["x-sanad-num"] || req.headers["x-sanad-id"] || "");
-
-  if (bearer && store.sessions[bearer]) {
-    return { ok: true, id: store.sessions[bearer].id, level: store.sessions[bearer].level };
-  }
-  if (API_TOKEN && bearer && timingSafeEqualStr(bearer, API_TOKEN)) {
-    return { ok: true, id: hdrId || ADMIN_LINE, level: "kyc_admin" };
-  }
-  if (!STRICT_VERIFICATION && hdrId) {
-    return { ok: true, id: hdrId, level: "otp" };
-  }
-  return { ok: false, id: hdrId || "", level: "guest" };
-}
-
-function requireVerifiedClient(opts = {}) {
-  const minLevel = opts.minLevel || "otp";
-  return (req, res, next) => {
-    const actor = resolveActor(req);
-    if (!actor.ok) {
-      return res.status(401).json({ ok: false, error: "mandatory_verification_required" });
-    }
-    if (minLevel === "kyc_admin" && actor.level !== "kyc_admin") {
-      return res.status(403).json({ ok: false, error: "admin_required" });
-    }
-    req.verifiedActor = actor;
-    next();
-  };
-}
-
-function rateLimit({ windowMs = 60_000, max = 60, keyPrefix = "rl" }) {
-  return (req, res, next) => {
-    const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "ip").split(",")[0].trim();
-    const key = `${keyPrefix}:${ip}`;
-    const now = Date.now();
-    const b = rateBuckets.get(key);
-    if (!b || now - b.start > windowMs) {
-      rateBuckets.set(key, { start: now, count: 1 });
-      return next();
-    }
-    b.count += 1;
-    if (b.count > max) return res.status(429).json({ ok: false, error: "rate_limited" });
-    next();
-  };
-}
-
-function markPeerActivity(peerId) {
-  const id = normalizePeerId(peerId);
-  if (!id) return;
-  store.presence[id] = { online: true, lastSeen: Date.now() };
-}
-
-function logAdminAction(action, meta) {
-  store.auditLogs.unshift({ action, meta, at: Date.now() });
-  if (store.auditLogs.length > 500) store.auditLogs.length = 500;
-  persistStore();
-}
-
-function sendWs(ws, payload) {
-  if (ws && ws.readyState === 1) {
-    try { ws.send(JSON.stringify(payload)); } catch (_) {}
+function saveDB() {
+  try {
+    fs.writeFileSync(DB_FILE, JSON.stringify(DB, null, 2), "utf8");
+  } catch (err) {
+    console.error("DB save error:", err.message);
   }
 }
 
-function broadcastToPeer(peerId, payload) {
-  const id = normalizePeerId(peerId);
-  const set = clientsByPeer.get(id);
-  if (!set) return;
-  for (const ws of set) sendWs(ws, payload);
+function isValidSanadNumber(num, tierId) {
+  const code = String(num || "").trim();
+  if (!/^\d{8}$/.test(code)) return false;
+  if (tierId && TIERS[tierId]) {
+    return code.startsWith(TIERS[tierId].prefix);
+  }
+  return Object.values(TIERS).some(t => code.startsWith(t.prefix));
 }
 
-function storeAndDeliverMessage(rawMsg, senderWs = null) {
-  const from = normalizePeerId(rawMsg?.from) || SUPPORT_LINE;
-  const to = normalizePeerId(rawMsg?.to) || SUPPORT_LINE;
-  const text = String(rawMsg?.text || "").trim();
-  if (!text && !rawMsg?.mediaUrl && !rawMsg?.audioUrl) {
-    return { error: "empty_message" };
-  }
-
-  const msg = {
-    id: String(rawMsg?.id || `m_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`),
-    from,
-    to,
-    text: text.slice(0, 8000),
-    time: String(rawMsg?.time || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })),
-    status: "SENT",
-    meta: String(rawMsg?.meta || "E2EE").slice(0, 64),
-    kind: rawMsg?.kind || "text",
-    mediaUrl: rawMsg?.mediaUrl || "",
-    audioUrl: rawMsg?.audioUrl || "",
-    replyTo: rawMsg?.replyTo || null,
-    expiresAt: Number(rawMsg?.expiresAt || 0),
-    createdAt: Date.now()
-  };
-
-  if (!store.messages.some((m) => m.id === msg.id)) {
-    store.messages.push(msg);
-    if (store.messages.length > 2000) store.messages = store.messages.slice(-2000);
-    persistStore();
-  }
-
-  markPeerActivity(from);
-  broadcastToPeer(to, { type: "new_message", message: msg });
-  if (to !== from) broadcastToPeer(from, { type: "new_message", message: msg });
-  if (senderWs) sendWs(senderWs, { type: "ack", id: msg.id, status: "SENT" });
-
-  return { ok: true, id: msg.id, message: msg };
-}
+loadDB();
 
 const app = express();
 app.use(cors());
-app.use(express.json({ limit: "15mb" }));
+app.use(express.json({ limit: "10mb" }));
 
-// تقديم الملفات الثابتة (index.html, manifest, icons)
-const publicDir = fs.existsSync(path.join(__dirname, "public"))
-  ? path.join(__dirname, "public")
-  : path.join(__dirname, "..");
-app.use(express.static(publicDir));
+// تقديم ملفات الواجهة إن وُجدت في نفس المجلد أو مجلد public
+app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(__dirname));
 
-// Health
+// 1) فحص صحة السيرفر
 app.get("/api/health", (req, res) => {
   res.json({
     ok: true,
-    version: APP_BUILD_VERSION,
-    ts: Date.now(),
-    strictVerification: STRICT_VERIFICATION,
-    connectedPeers: clientsByPeer.size
+    service: "SANAD Global Server",
+    time: new Date().toISOString(),
+    onlineClients: clients.size,
+    registeredNumbers: Object.keys(DB.numbers).length,
+    totalMessages: DB.messages.length
   });
 });
 
-// Sync (متوافق مع الواجهة الجديدة)
-app.post("/api/sync", (req, res) => {
-  const from = normalizePeerId(req.body?.from || req.headers["x-sanad-num"] || "");
-  if (from) markPeerActivity(from);
-  res.json({ ok: true, ts: Date.now(), version: APP_BUILD_VERSION });
-});
-
-app.post("/api/sync/force", (req, res) => {
-  const since = Number(req.body?.since || 0);
-  const items = store.messages.filter((m) => Number(m.createdAt || 0) >= since).slice(-200);
-  res.json({ ok: true, ts: Date.now(), messages: items });
-});
-
-// Messages (متوافق مع الواجهة الجديدة + المسارات القديمة)
-app.get("/api/messages", (req, res) => {
-  const peer = normalizePeerId(req.query?.peer || "");
-  const since = Number(req.query?.since || 0);
-  const list = store.messages.filter((m) => {
-    if (since && Number(m.createdAt || 0) < since) return false;
-    if (!peer) return true;
-    return m.from === peer || m.to === peer;
-  }).slice(-200);
-  res.json({ ok: true, messages: list });
-});
-
-app.post("/api/messages", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
-  const raw = req.body?.message || req.body || {};
-  const out = storeAndDeliverMessage({ ...raw, from: req.verifiedActor.id || raw.from }, null);
-  if (out.error) return res.status(400).json({ ok: false, error: out.error });
-  res.json(out);
-});
-
-app.post("/api/messages/send", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
-  const raw = req.body?.message || req.body || {};
-  const out = storeAndDeliverMessage({ ...raw, from: req.verifiedActor.id || raw.from }, null);
-  if (out.error) return res.status(400).json({ ok: false, error: out.error });
-  res.json(out);
-});
-
-app.post("/api/messages/sync", (req, res) => {
-  const since = Number(req.body?.since || 0);
-  const list = store.messages.filter((m) => Number(m.createdAt || 0) >= since).slice(-200);
-  res.json({ ok: true, messages: list });
-});
-
-// Call signaling via HTTP fallback
-app.post("/api/calls/signal", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
-  const signal = req.body?.signal || req.body || {};
-  const to = normalizePeerId(signal.to);
-  if (!to) return res.status(400).json({ ok: false, error: "target_required" });
-  broadcastToPeer(to, { type: "call_signal", signal: { ...signal, from: req.verifiedActor.id || signal.from } });
-  res.json({ ok: true });
-});
-
-// Admin verify
-app.post("/api/admin/verify", rateLimit({ windowMs: 60_000, max: 20, keyPrefix: "adm_verify" }), (req, res) => {
-  const pin = String(req.body?.pin || "").trim();
-  const valid = Boolean(ADMIN_ACCESS_KEY && pin && timingSafeEqualStr(pin, ADMIN_ACCESS_KEY));
-  if (!valid) return res.status(401).json({ ok: false, valid: false, error: "unauthorized" });
-  const sub = normalizePeerId(req.body?.subscriberNum || SUPPORT_LINE) || SUPPORT_LINE;
-  const adminToken = issueSessionToken(sub, "kyc_admin");
-  logAdminAction("admin_verify", { subscriberNum: sub });
-  res.json({ ok: true, valid: true, adminToken });
-});
-
-// Vouchers redeem
-app.post("/api/vouchers/redeem", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
-  const code = String(req.body?.code || "").trim().toUpperCase();
-  if (!code) return res.status(400).json({ ok: false, error: "code_required" });
-  if (redeemedVouchersSet.has(code)) {
-    return res.status(409).json({ ok: false, error: "voucher_already_redeemed" });
+// 2) التحقق من توفر رقم (8 أرقام)
+app.get("/api/numbers/check/:code", (req, res) => {
+  const code = String(req.params.code || "").trim();
+  if (!isValidSanadNumber(code)) {
+    return res.status(400).json({ ok: false, error: "الرقم يجب أن يتكون من 8 أرقام ويبدأ ببادئة فئة معتمدة." });
   }
-  redeemedVouchersSet.add(code);
-  logAdminAction("voucher_redeem", { code, by: req.verifiedActor.id, type: req.body?.type || "VOUCHER" });
-  persistStore();
-  res.json({ ok: true, code, redeemedAt: Date.now() });
+  const taken = Boolean(DB.numbers[code]);
+  res.json({ ok: true, code, available: !taken, record: taken ? { tier: DB.numbers[code].tier, verified: DB.numbers[code].verified } : null });
 });
 
-// Treasury settle
-app.post("/api/treasury/settle", requireVerifiedClient({ minLevel: "otp" }), (req, res) => {
-  const entry = req.body?.entry || {};
-  const record = {
-    id: entry.id || `TX-${Date.now()}`,
-    item: String(entry.item || ""),
-    amountUsd: Number(entry.amountUsd || 0),
-    mode: String(entry.mode || "SETTLE"),
-    by: req.verifiedActor.id,
-    settledAt: Date.now()
+// 3) التفعيل الرسمي والتوريد المالي (حجز الرقم رسمياً ومنع التكرار)
+app.post("/api/treasury/settle", (req, res) => {
+  const { sanadId, tier, amountUsd, bank, ref } = req.body || {};
+  const code = String(sanadId || "").trim();
+
+  if (!tier || !TIERS[tier]) {
+    return res.status(400).json({ ok: false, error: "فئة غير معتمدة." });
+  }
+  if (!isValidSanadNumber(code, tier)) {
+    return res.status(400).json({ ok: false, error: `الرقم يجب أن يكون 8 أرقام ويبدأ بـ ${TIERS[tier].prefix}` });
+  }
+  if (!ref || String(ref).trim().length < 4) {
+    return res.status(400).json({ ok: false, error: "مرجع التحويل أو البطاقة البنكية مطلوب." });
+  }
+
+  // منع تكرار الرقم لشخص آخر
+  if (DB.numbers[code] && DB.numbers[code].bankRef && DB.numbers[code].bankRef !== String(ref).trim()) {
+    return res.status(409).json({ ok: false, error: "هذا الرقم محجوز ومفعّل لمستخدم آخر. اختر رقماً غيره." });
+  }
+
+  const entry = {
+    id: "TX-" + Date.now(),
+    sanadId: code,
+    tier,
+    amountUsd: Number(amountUsd || TIERS[tier].priceUsd),
+    bank: String(bank || "البنك المعتمد").trim(),
+    ref: String(ref).trim(),
+    verifiedAt: new Date().toISOString()
   };
-  store.treasurySettlements.unshift(record);
-  if (store.treasurySettlements.length > 1000) store.treasurySettlements.length = 1000;
-  persistStore();
-  res.json({ ok: true, settlement: record });
+
+  DB.numbers[code] = {
+    tier,
+    verified: true,
+    bank: entry.bank,
+    bankRef: entry.ref,
+    updatedAt: entry.verifiedAt
+  };
+  DB.ledger.unshift(entry);
+  saveDB();
+
+  res.json({ ok: true, status: "verified", entry, sanadId: code });
 });
 
-// Radio proxy / redirect streams
+// 4) تفعيل قسيمة
+app.post("/api/vouchers/redeem", (req, res) => {
+  const code = String(req.body?.code || "").trim().toUpperCase();
+  const sanadId = String(req.headers["x-sanad-id"] || req.body?.sanadId || "").trim();
+  const voucher = DB.vouchers[code];
+
+  if (!voucher) {
+    return res.status(404).json({ ok: false, error: "رمز القسيمة غير صحيح." });
+  }
+  if (voucher.used) {
+    return res.status(409).json({ ok: false, error: "هذه القسيمة مستخدمة مسبقاً." });
+  }
+
+  voucher.used = true;
+  voucher.usedBy = sanadId;
+  voucher.usedAt = new Date().toISOString();
+  DB.ledger.unshift({
+    id: "VC-" + Date.now(),
+    sanadId,
+    tier: voucher.tier,
+    amountUsd: voucher.amountUsd,
+    bank: "قسيمة سَنَد",
+    ref: code,
+    verifiedAt: voucher.usedAt
+  });
+  saveDB();
+
+  res.json({ ok: true, voucher });
+});
+
+// 5) إرسال وحفظ الرسائل عبر HTTP (للمزامنة من outbox)
+app.post("/api/messages", (req, res) => {
+  const msg = req.body?.message;
+  if (!msg || !msg.id) {
+    return res.status(400).json({ ok: false, error: "بيانات الرسالة غير مكتملة." });
+  }
+
+  const exists = DB.messages.some(m => m.id === msg.id);
+  if (!exists) {
+    const savedMsg = { ...msg, status: "مرسلة", serverTime: new Date().toISOString() };
+    DB.messages.push(savedMsg);
+    if (DB.messages.length > 5000) DB.messages = DB.messages.slice(-5000);
+    saveDB();
+    deliverRealtimeMessage(savedMsg);
+  }
+
+  res.json({ ok: true, msgId: msg.id });
+});
+
+// 6) المزامنة العامة
+app.post("/api/sync", (req, res) => {
+  const sanadId = String(req.headers["x-sanad-id"] || req.body?.sanadId || "unknown").trim();
+  DB.syncSnapshots[sanadId] = {
+    payload: req.body,
+    updatedAt: new Date().toISOString()
+  };
+  saveDB();
+  res.json({ ok: true, syncedAt: DB.syncSnapshots[sanadId].updatedAt });
+});
+
+// 7) مساعد سَنَد الذكي
+app.post("/api/ai/chat", (req, res) => {
+  const prompt = String(req.body?.prompt || "").trim();
+  const sanadId = String(req.body?.sanadId || req.headers["x-sanad-id"] || "").trim();
+  if (!prompt) return res.json({ ok: true, reply: "اكتب سؤالك وسأساعدك فوراً." });
+
+  let reply = `تم استلام رسالتك بنجاح على الرقم (${sanadId || "غير محدد"}).`;
+  if (/سعر|فئة|باقة|رقم/.test(prompt)) {
+    reply = "فئات أرقام سَنَد (8 أرقام): 1$ (بادئة 881)، 2$ (882)، 3$ (883)، 5$ (8885)، و10$ ملكي VIP (8888).";
+  } else if (/تفعيل|بنك|بطاقة/.test(prompt)) {
+    reply = "لتفعيل الحساب والرقم رسمياً: افتح تبويب (الأعمال)، اختر الرقم، وأدخل اسم البنك ورقم المرجع أو البطاقة ثم اضغط (تفعيل الحساب والرقم رسمياً).";
+  }
+  res.json({ ok: true, reply });
+});
+
+// 8) بث الراديو المباشر
 app.get("/api/radio/stream/:station", (req, res) => {
-  const st = String(req.params.station || "quran").toLowerCase();
-  const target = RADIO_STREAMS[st] || RADIO_STREAMS.quran;
-  res.redirect(302, target);
+  const station = req.params.station;
+  if (station === "quran" || station === "sanad") {
+    return res.redirect("https://stream.radiojar.com/8s5u5tpdtwzuv");
+  }
+  res.status(404).json({ ok: false, error: "المحطة غير متوفرة" });
 });
 
-// Fallback SPA
-app.get("*", (req, res) => {
-  const indexPath = path.join(publicDir, "index.html");
-  if (fs.existsSync(indexPath)) return res.sendFile(indexPath);
-  res.status(404).json({ ok: false, error: "not_found" });
-});
-
+// تشغيل HTTP + WebSocket على نفس المنفذ
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: "/ws" });
 
-wss.on("connection", (ws, req) => {
-  let registeredId = "";
-  try {
-    const u = new URL(req.url || "/ws", `http://${req.headers.host || "localhost"}`);
-    const qNum = normalizePeerId(u.searchParams.get("num") || u.searchParams.get("sanadId") || "");
-    const qTok = String(u.searchParams.get("token") || "").trim();
-    if (qTok && store.sessions[qTok]) {
-      registeredId = store.sessions[qTok].id;
-    } else if (!STRICT_VERIFICATION && qNum) {
-      registeredId = qNum;
+/** @type {Map<string, Set<import('ws').WebSocket>>} */
+const clients = new Map();
+
+function registerClient(num, ws) {
+  if (!num) return;
+  if (!clients.has(num)) clients.set(num, new Set());
+  clients.get(num).add(ws);
+  ws._sanadId = num;
+}
+
+function unregisterClient(ws) {
+  const num = ws._sanadId;
+  if (!num || !clients.has(num)) return;
+  clients.get(num).delete(ws);
+  if (clients.get(num).size === 0) clients.delete(num);
+}
+
+function sendJson(ws, obj) {
+  if (ws && ws.readyState === 1) {
+    ws.send(JSON.stringify(obj));
+  }
+}
+
+function deliverRealtimeMessage(msg) {
+  const target = String(msg.to || "");
+  if (target.startsWith("chn-")) {
+    // بث القناة للجميع
+    for (const set of clients.values()) {
+      for (const ws of set) sendJson(ws, { type: "channel_update", message: msg });
     }
+    return;
+  }
+  // رسالة مباشرة للمستلم والمرسل
+  const targets = new Set([msg.to, msg.from]);
+  for (const num of targets) {
+    const set = clients.get(num);
+    if (set) {
+      for (const ws of set) sendJson(ws, { type: "message", message: msg });
+    }
+  }
+}
+
+wss.on("connection", (ws, req) => {
+  try {
+    const url = new URL(req.url, `http://${req.headers.host}`);
+    const initialNum = url.searchParams.get("num");
+    if (initialNum) registerClient(initialNum, ws);
   } catch (_) {}
 
-  if (registeredId) {
-    if (!clientsByPeer.has(registeredId)) clientsByPeer.set(registeredId, new Set());
-    clientsByPeer.get(registeredId).add(ws);
-    markPeerActivity(registeredId);
-  }
-
   ws.on("message", (raw) => {
-    let pkt = null;
-    try { pkt = JSON.parse(String(raw || "{}")); } catch (_) { return; }
-    if (!pkt || typeof pkt !== "object") return;
-
-    if (pkt.type === "register_sanad") {
-      const tok = String(pkt.sessionToken || "").trim();
-      const requestedId = normalizePeerId(pkt.sanadId || pkt.num || "");
-      let verifiedId = "";
-      if (tok && store.sessions[tok]) verifiedId = store.sessions[tok].id;
-      else if (!STRICT_VERIFICATION && requestedId) verifiedId = requestedId;
-
-      if (!verifiedId) {
-        return sendWs(ws, { type: "error", error: "mandatory_verification_required" });
+    try {
+      const pkt = JSON.parse(String(raw || "{}"));
+      if (pkt.type === "register_sanad" && pkt.sanadId) {
+        registerClient(String(pkt.sanadId), ws);
+        sendJson(ws, { type: "registered", sanadId: pkt.sanadId });
+        return;
       }
-
-      if (registeredId && clientsByPeer.has(registeredId)) {
-        clientsByPeer.get(registeredId).delete(ws);
+      if ((pkt.type === "message" || pkt.type === "channel_update") && pkt.message) {
+        const msg = { ...pkt.message, status: "مرسلة", serverTime: new Date().toISOString() };
+        if (!DB.messages.some(m => m.id === msg.id)) {
+          DB.messages.push(msg);
+          if (DB.messages.length > 5000) DB.messages = DB.messages.slice(-5000);
+          saveDB();
+        }
+        deliverRealtimeMessage(msg);
       }
-      registeredId = verifiedId;
-      if (!clientsByPeer.has(registeredId)) clientsByPeer.set(registeredId, new Set());
-      clientsByPeer.get(registeredId).add(ws);
-      markPeerActivity(registeredId);
-      return sendWs(ws, { type: "registered", sanadId: registeredId, ts: Date.now() });
-    }
-
-    if (pkt.type === "message" || pkt.type === "new_message") {
-      const msg = pkt.message || pkt;
-      const from = registeredId || normalizePeerId(msg.from);
-      if (STRICT_VERIFICATION && !registeredId) {
-        return sendWs(ws, { type: "error", error: "mandatory_verification_required" });
-      }
-      storeAndDeliverMessage({ ...msg, from }, ws);
-      return;
-    }
-
-    if (pkt.type === "delete_message") {
-      const delId = String(pkt.msgId || pkt.id || "").trim();
-      if (!delId) return;
-      const targetMsg = store.messages.find((m) => m.id === delId);
-      store.messages = store.messages.filter((m) => m.id !== delId);
-      persistStore();
-      if (targetMsg) {
-        broadcastToPeer(targetMsg.to, { type: "delete_message", msgId: delId });
-        broadcastToPeer(targetMsg.from, { type: "delete_message", msgId: delId });
-      }
-      return;
-    }
-
-    if (pkt.type === "call_signal" && pkt.signal) {
-      const sig = pkt.signal;
-      const to = normalizePeerId(sig.to);
-      if (to) {
-        broadcastToPeer(to, { type: "call_signal", signal: { ...sig, from: registeredId || sig.from } });
-      }
-    }
+    } catch (_) {}
   });
 
-  ws.on("close", () => {
-    if (registeredId && clientsByPeer.has(registeredId)) {
-      clientsByPeer.get(registeredId).delete(ws);
-      if (clientsByPeer.get(registeredId).size === 0) {
-        clientsByPeer.delete(registeredId);
-      }
-    }
-  });
+  ws.on("close", () => unregisterClient(ws));
+  ws.on("error", () => unregisterClient(ws));
 });
 
 server.listen(PORT, () => {
-  console.log(`SANAD server listening on :${PORT} (${APP_BUILD_VERSION})`);
+  console.log(`SANAD Global Server running on port ${PORT}`);
 });

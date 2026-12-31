@@ -1,14 +1,20 @@
 /* Service Worker — SANAD / سَنَد (public/sw.js) */
-const CACHE_VERSION = 'sanad-sw-v16';
+const CACHE_VERSION = 'sanad-sw-v17';
 const CORE_CACHE_NAME = `${CACHE_VERSION}-core`;
 const RUNTIME_CACHE_NAME = `${CACHE_VERSION}-runtime`;
 const ACTIVE_CACHES = new Set([CORE_CACHE_NAME, RUNTIME_CACHE_NAME]);
 const NAV_TIMEOUT_MS = 6500;
-const MAX_RUNTIME_ENTRIES = 120;
+const MAX_RUNTIME_ENTRIES = 140;
+const TAB_TTL_MS = 1000 * 60 * 30;
 
 const CORE_ASSETS = [
   '/',
   '/index.html',
+  '/styles.css',
+  '/app.js',
+  '/sanad-v136-preview/index.html',
+  '/sanad-v136-preview/styles.css',
+  '/sanad-v136-preview/app.js',
   '/sanad-client-shell.html',
   '/client.html',
   '/admin.html',
@@ -33,13 +39,19 @@ const CORE_ASSETS = [
   '/sanad-ui-fixes.js'
 ];
 
+const CORE_ASSET_SET = new Set(CORE_ASSETS);
+
 const NETWORK_FIRST_PATHS = new Set([
   '/',
   '/index.html',
+  '/app.js',
+  '/styles.css',
+  '/sanad-v136-preview/index.html',
+  '/sanad-v136-preview/app.js',
+  '/sanad-v136-preview/styles.css',
   '/sanad-client-shell.html',
   '/client.html',
   '/onboarding.html',
-  '/sw.js',
   '/sanad-hotfix.js',
   '/sanad-runtime-fix.js',
   '/sanad-rtc-fix.js',
@@ -76,16 +88,18 @@ const SECURITY_STATE = {
   hasFaceEnrollment: false,
   faceAvatarUrl: '/sanad-icon.png',
   lastUnlockAt: 0,
-  migrationStatus: 'idle' // 'idle' | 'exporting' | 'importing' | 'completed'
+  migrationStatus: 'idle', // 'idle' | 'exporting' | 'importing' | 'completed'
+  lastOutboxSyncAt: 0
 };
 
 /* 1. أدوات الكاش والشبكة */
 function isSanadCacheKey(key) {
-  return typeof key === 'string' && (key.startsWith('sanad-') || key.includes('cache'));
+  return typeof key === 'string' && key.startsWith('sanad-');
 }
 
 function shouldBypassRequest(url, request) {
   if (!url || url.origin !== self.location.origin) return true;
+  if (url.pathname === '/sw.js') return true;
   if (request.headers.get('range')) return true;
   if (request.cache === 'no-store') return true;
   if (request.destination === 'audio' || request.destination === 'video') return true;
@@ -128,10 +142,11 @@ function fetchWithTimeout(request, timeoutMs = NAV_TIMEOUT_MS) {
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 
-  const fetchOpts = { cache: 'no-store' };
-  if (controller) fetchOpts.signal = controller.signal;
+  const fetchPromise = controller
+    ? fetch(request, { signal: controller.signal })
+    : fetch(request);
 
-  return fetch(request, fetchOpts).finally(() => {
+  return fetchPromise.finally(() => {
     if (timer) clearTimeout(timer);
   });
 }
@@ -169,7 +184,7 @@ async function broadcastToClients(message) {
 }
 
 /* 2. إدارة التبويبات والقفل والترحيل */
-function pruneStaleTabs(maxAgeMs = 1000 * 60 * 30) {
+function pruneStaleTabs(maxAgeMs = TAB_TTL_MS) {
   const now = Date.now();
   for (const [tabId, info] of TAB_REGISTRY.entries()) {
     if (now - (info.lastSeen || 0) > maxAgeMs) {
@@ -194,6 +209,18 @@ function replyPort(event, payload) {
       event.ports[0].postMessage(payload);
     } catch (_) {}
   }
+}
+
+function buildStateSnapshot(cacheKeys = []) {
+  return {
+    version: CACHE_VERSION,
+    coreCache: CORE_CACHE_NAME,
+    runtimeCache: RUNTIME_CACHE_NAME,
+    coreCount: CORE_ASSETS.length,
+    cacheKeys,
+    securityState: { ...SECURITY_STATE },
+    tabs: getTabsSnapshot()
+  };
 }
 
 /* 3. التثبيت والتفعيل وتنظيف النسخ القديمة */
@@ -226,14 +253,13 @@ self.addEventListener('activate', (event) => {
         )
       )
       .then(() => self.clients.claim())
-      .then(() =>
-        broadcastToClients({
+      .then(async () => {
+        const keys = (await caches.keys()).filter(isSanadCacheKey);
+        await broadcastToClients({
           type: 'SANAD_SW_ACTIVATED',
-          version: CACHE_VERSION,
-          securityState: { ...SECURITY_STATE },
-          tabs: getTabsSnapshot()
-        })
-      )
+          ...buildStateSnapshot(keys)
+        });
+      })
   );
 });
 
@@ -257,10 +283,15 @@ self.addEventListener('message', (event) => {
 
   if (typeof data !== 'object') return;
 
+  if (data.type === 'SANAD_PING') {
+    replyPort(event, { ok: true, version: CACHE_VERSION, now: Date.now() });
+    return;
+  }
+
   if (data.type === 'PRECACHE_URLS' && Array.isArray(data.urls)) {
     const safeUrls = data.urls
-      .filter((u) => typeof u === 'string' && u.startsWith('/'))
-      .slice(0, 50);
+      .filter((u) => typeof u === 'string' && u.startsWith('/') && !u.startsWith('//'))
+      .slice(0, 60);
     event.waitUntil(
       caches.open(RUNTIME_CACHE_NAME).then((cache) =>
         Promise.allSettled(
@@ -290,18 +321,10 @@ self.addEventListener('message', (event) => {
     return;
   }
 
-  if (data.type === 'GET_SW_VERSION') {
+  if (data.type === 'GET_SW_VERSION' || data.type === 'SANAD_GET_STATE') {
     event.waitUntil(
       caches.keys().then((keys) => {
-        replyPort(event, {
-          version: CACHE_VERSION,
-          coreCache: CORE_CACHE_NAME,
-          runtimeCache: RUNTIME_CACHE_NAME,
-          coreCount: CORE_ASSETS.length,
-          cacheKeys: keys.filter(isSanadCacheKey),
-          securityState: { ...SECURITY_STATE },
-          tabs: getTabsSnapshot()
-        });
+        replyPort(event, buildStateSnapshot(keys.filter(isSanadCacheKey)));
       })
     );
     return;
@@ -327,6 +350,20 @@ self.addEventListener('message', (event) => {
     return;
   }
 
+  if (data.type === 'SANAD_CLEAR_TAB_REGISTRY') {
+    TAB_REGISTRY.clear();
+    event.waitUntil(
+      broadcastToClients({
+        type: 'SANAD_TABS_UPDATED',
+        sourceTabId: '',
+        tabs: [],
+        patch: null
+      })
+    );
+    replyPort(event, { ok: true, tabs: [] });
+    return;
+  }
+
   if (data.type === 'SANAD_AUTH_STATE_SYNC') {
     SECURITY_STATE.isLocked = Boolean(data.isLocked);
     if (data.lockMethod === 'pin' || data.lockMethod === 'face' || data.lockMethod === 'biometric') {
@@ -335,7 +372,7 @@ self.addEventListener('message', (event) => {
     if (typeof data.hasFaceEnrollment === 'boolean') {
       SECURITY_STATE.hasFaceEnrollment = data.hasFaceEnrollment;
     }
-    if (typeof data.faceAvatarUrl === 'string' && data.faceAvatarUrl.trim()) {
+    if (typeof data.faceAvatarUrl === 'string' && data.faceAvatarUrl.trim().startsWith('/')) {
       SECURITY_STATE.faceAvatarUrl = data.faceAvatarUrl.trim();
     }
     if (!SECURITY_STATE.isLocked) {
@@ -395,7 +432,7 @@ self.addEventListener('message', (event) => {
             lockMethod: SECURITY_STATE.lockMethod,
             hasFaceEnrollment: SECURITY_STATE.hasFaceEnrollment
           },
-          note: 'يتم تجميع البيانات المشفرة والملفات المحلية في العميل ثم نقلها عبر رمز/ملف محمي بكلمة مرور.'
+          note: 'يتم تجميع البيانات المشفرة والملفات المحلية في العميل ثم نقلها عبر رمز أو ملف محمي بكلمة مرور.'
         });
       })
     );
@@ -426,6 +463,7 @@ self.addEventListener('fetch', (event) => {
         .catch(async () => {
           const cachedPage =
             (await matchAnyCache(request)) ||
+            (await matchAnyCache('/sanad-v136-preview/index.html')) ||
             (await matchAnyCache('/sanad-client-shell.html')) ||
             (await matchAnyCache('/client.html')) ||
             (await matchAnyCache('/index.html'));
@@ -457,10 +495,10 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     matchAnyCache(request).then((cached) => {
-      const networkFetch = fetch(request, { cache: 'no-store' })
+      const networkFetch = fetch(request)
         .then((response) => {
           if (isCacheableResponse(response)) {
-            const targetCache = CORE_ASSETS.includes(url.pathname)
+            const targetCache = CORE_ASSET_SET.has(url.pathname)
               ? CORE_CACHE_NAME
               : RUNTIME_CACHE_NAME;
             cachePutSafe(targetCache, request, response);
@@ -483,9 +521,9 @@ self.addEventListener('push', (event) => {
     payload = event.data.json();
   } catch (_) {
     try {
-      payload = { title: 'SANAD | سَنَد', body: event.data.text() };
+      payload = { title: 'سند', body: event.data.text() };
     } catch (_) {
-      payload = { title: 'SANAD | سَنَد', body: 'لديك إشعار جديد' };
+      payload = { title: 'سند', body: 'لديك اشعار جديد' };
     }
   }
 
@@ -497,8 +535,8 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body: hideDetailsWhenLocked
-      ? 'التطبيق مقفل — افتح سَنَد بالرمز السري أو صورة الوجه لعرض الرسالة'
-      : payload.body || (isCall ? 'مكالمة واردة عبر تطبيق سَنَد — اضغط للرد' : 'لديك إشعار جديد'),
+      ? 'التطبيق مقفل - افتح سند بالرمز السري او مطابقة الوجه لعرض الرسالة'
+      : payload.body || (isCall ? 'مكالمة واردة عبر سند - اضغط للرد' : 'لديك اشعار جديد'),
     icon: payload.icon || SECURITY_STATE.faceAvatarUrl || '/sanad-icon.png',
     badge: payload.badge || '/sanad-icon.png',
     tag:
@@ -526,18 +564,18 @@ self.addEventListener('push', (event) => {
   if (isCall) {
     options.requireInteraction = true;
     options.actions = [
-      { action: 'accept-call', title: callKind === 'video' ? '📹 رد فيديو' : '📞 رد' },
+      { action: 'accept-call', title: callKind === 'video' ? 'رد مرئي' : 'رد صوتي' },
       { action: 'reject-call', title: 'رفض' }
     ];
   }
 
   event.waitUntil(
     Promise.all([
-      self.registration.showNotification(payload.title || 'SANAD | سَنَد', options),
+      self.registration.showNotification(payload.title || 'سند', options),
       broadcastToClients({
         type: 'SANAD_PUSH_RECEIVED',
         payload: options.data,
-        title: payload.title || 'SANAD | سَنَد',
+        title: payload.title || 'سند',
         body: options.body
       })
     ])
@@ -641,8 +679,11 @@ self.addEventListener('pushsubscriptionchange', (event) => {
       let resubscribedEndpoint = '';
       try {
         const oldSub = event.oldSubscription;
-        if (oldSub && oldSub.options && self.registration.pushManager) {
-          const newSub = await self.registration.pushManager.subscribe(oldSub.options);
+        if (oldSub && self.registration.pushManager) {
+          const subOpts = oldSub.options && oldSub.options.applicationServerKey
+            ? { userVisibleOnly: true, applicationServerKey: oldSub.options.applicationServerKey }
+            : { userVisibleOnly: true };
+          const newSub = await self.registration.pushManager.subscribe(subOpts);
           resubscribedEndpoint = newSub?.endpoint || '';
         }
       } catch (_) {}
@@ -660,11 +701,18 @@ self.addEventListener('pushsubscriptionchange', (event) => {
 /* 10. مزامنة خلفية للرسائل المؤجلة عند توفر الاتصال */
 self.addEventListener('sync', (event) => {
   if (event.tag === 'sanad-outbox-sync') {
+    SECURITY_STATE.lastOutboxSyncAt = Date.now();
     event.waitUntil(
       broadcastToClients({
         type: 'SANAD_SYNC_OUTBOX',
-        timestamp: Date.now()
+        timestamp: SECURITY_STATE.lastOutboxSyncAt
       })
     );
+  }
+});
+
+self.addEventListener('unhandledrejection', (event) => {
+  if (event && typeof event.preventDefault === 'function') {
+    event.preventDefault();
   }
 });

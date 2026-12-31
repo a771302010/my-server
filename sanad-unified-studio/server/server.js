@@ -8,6 +8,9 @@ const express = require("express");
 const { WebSocketServer } = require("ws");
 
 const PORT = Number(process.env.PORT || 10000);
+const HOST = process.env.HOST || "0.0.0.0";
+const ALLOW_ANY_88 = process.env.SANAD_ALLOW_ANY_88 === "1";
+
 const BASE_DIR = __dirname;
 const STUDIO_DIR = path.resolve(BASE_DIR, "..");
 const ROOT_DIR = path.resolve(BASE_DIR, "../..");
@@ -88,7 +91,9 @@ function cleanSanadCode(raw = "") {
 }
 
 function isValid88Format(num) {
-  return /^88\d{4,12}$/.test(cleanSanadCode(num));
+  const digits = cleanSanadCode(num);
+  if (ALLOW_ANY_88) return /^88\d{0,12}$/.test(digits);
+  return /^88\d{4,12}$/.test(digits);
 }
 
 function normalizeTier(rawTier = "") {
@@ -286,6 +291,7 @@ function upsertCardRecord({ sanadCode, name, country, email, phone, tier, source
 }
 
 const app = express();
+app.disable("x-powered-by");
 app.use(express.json({ limit: "25mb" }));
 
 app.use((req, res, next) => {
@@ -293,6 +299,7 @@ app.use((req, res, next) => {
   res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS,HEAD");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization,x-sanad-id,x-sanad-token,Range");
   res.setHeader("Access-Control-Expose-Headers", "Content-Range,Accept-Ranges,Content-Length");
+  res.setHeader("X-Content-Type-Options", "nosniff");
   if (req.method === "OPTIONS") return res.sendStatus(204);
   next();
 });
@@ -398,7 +405,6 @@ function sendToSanadId(targetSanadId, payload, excludeSock = null) {
   return delivered;
 }
 
-// إعداد ICE/TURN الموحّد للعميل
 function buildIceServers() {
   const servers = [
     { urls: "stun:stun.l.google.com:19302" },
@@ -428,7 +434,6 @@ app.get("/api/rtc/config", (req, res) => {
   res.json({ ok: true, ...cfg });
 });
 
-// رفع صوت خفيف بدون اعتماد خارجي (يدعم multipart/form-data الأساسي و JSON base64)
 function extractMultipartAudio(req) {
   return new Promise((resolve, reject) => {
     const ct = String(req.headers["content-type"] || "");
@@ -839,10 +844,6 @@ app.post("/api/messages/send", (req, res) => {
   const threadId = String(req.body?.threadId || req.body?.groupId || "direct").trim() || "direct";
   const recipientPhone = cleanSanadCode(req.body?.recipientPhone || req.body?.to || "");
   const roomCode = String(req.body?.roomCode || "").trim().toUpperCase();
-  const deliveredRealtime = recipientPhone ? sendToSanadId(recipientPhone, {
-    type: "new_message",
-    message: null
-  }) : false;
 
   const message = {
     id: String(req.body?.id || ("m-" + Date.now() + "-" + crypto.randomBytes(3).toString("hex"))),
@@ -859,7 +860,7 @@ app.post("/api/messages/send", (req, res) => {
     attachName,
     attachmentName: attachName,
     deletedForAll: false,
-    delivered: Boolean(deliveredRealtime || getOnlineSanadIds().includes(recipientPhone)),
+    delivered: Boolean(recipientPhone && getOnlineSanadIds().includes(recipientPhone)),
     readAt: null,
     time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     timestamp: Date.now(),
@@ -872,10 +873,11 @@ app.post("/api/messages/send", (req, res) => {
     scheduleSave();
   }
 
-  broadcastWs({
-    type: "new_message",
-    message
-  });
+  if (recipientPhone) {
+    sendToSanadId(recipientPhone, { type: "new_message", message });
+  } else {
+    broadcastWs({ type: "new_message", message });
+  }
 
   res.json({ ok: true, deliveredRealtime: message.delivered, message });
 });
@@ -934,25 +936,11 @@ function handleDeleteMessage(req, res) {
     changed = store.messages.length !== before;
   }
 
-  if (changed) {
-    scheduleSave();
-  }
+  if (changed) scheduleSave();
 
   const actionName = scope === "both" || scope === "delete_both" ? "delete_both" : "delete_me";
-  broadcastWs({
-    type: "message_action",
-    messageId,
-    action: actionName,
-    scope
-  });
-  broadcastWs({
-    type: "edit_delete",
-    messageId,
-    msgId: messageId,
-    id: messageId,
-    action: actionName,
-    scope
-  });
+  broadcastWs({ type: "message_action", messageId, action: actionName, scope });
+  broadcastWs({ type: "edit_delete", messageId, msgId: messageId, id: messageId, action: actionName, scope });
 
   res.json({ ok: true, messageId, scope });
 }
@@ -987,12 +975,9 @@ app.post("/api/calls/signal", (req, res) => {
     ts: Date.now()
   };
 
-  const payload = {
-    type: "call_signal",
-    signal
-  };
-
+  const payload = { type: "call_signal", signal };
   let deliveredWs = false;
+
   if (signal.to) {
     deliveredWs = sendToSanadId(signal.to, payload);
     if (!deliveredWs) {
@@ -1029,18 +1014,10 @@ app.post("/api/radio/state", (req, res) => {
       : current.activeIndex;
   const live = req.body?.live !== undefined ? Boolean(req.body.live) : current.live;
 
-  store.radio = {
-    ...current,
-    live,
-    activeIndex: nextIndex
-  };
+  store.radio = { ...current, live, activeIndex: nextIndex };
   scheduleSave();
 
-  broadcastWs({
-    type: "radio_state",
-    radio: store.radio
-  });
-
+  broadcastWs({ type: "radio_state", radio: store.radio });
   res.json({ ok: true, radio: store.radio });
 });
 
@@ -1059,16 +1036,12 @@ async function handleAiAssist(req, res) {
       const apiRes = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }]
-        })
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
       });
       if (apiRes.ok) {
         const data = await apiRes.json();
         const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text).filter(Boolean).join("\n").trim();
-        if (text) {
-          return res.json({ ok: true, reply: text });
-        }
+        if (text) return res.json({ ok: true, reply: text });
       }
     } catch (_) {}
   }
@@ -1090,19 +1063,14 @@ async function handleAiAssist(req, res) {
       if (apiRes.ok) {
         const data = await apiRes.json();
         const text = data?.choices?.[0]?.message?.content?.trim();
-        if (text) {
-          return res.json({ ok: true, reply: text });
-        }
+        if (text) return res.json({ ok: true, reply: text });
       }
     } catch (_) {}
   }
 
   return res.json({
     ok: true,
-    reply:
-      lang === "en"
-        ? "SANAD AI assistant is online on the server."
-        : "مساعد سَنَد الذكي يعمل داخل السيرفر."
+    reply: lang === "en" ? "SANAD AI assistant is online on the server." : "مساعد سَنَد الذكي يعمل داخل السيرفر."
   });
 }
 
@@ -1151,7 +1119,6 @@ wss.on("connection", (ws) => {
       return;
     }
     if (!msg || typeof msg !== "object") return;
-
     ws.isAlive = true;
 
     if (msg.type === "ping" || msg.type === "heartbeat") {
@@ -1159,25 +1126,11 @@ wss.on("connection", (ws) => {
       if (pid) {
         ws.sanadId = pid;
         markSeen(pid);
-        broadcastWs({
-          type: "peer_presence",
-          sanadId: pid,
-          peerId: pid,
-          online: true,
-          lastSeen: Date.now(),
-          ts: Date.now()
-        });
+        broadcastWs({ type: "peer_presence", sanadId: pid, peerId: pid, online: true, lastSeen: Date.now(), ts: Date.now() });
       }
       try {
         const { onlineIds, presence } = buildPresenceMap();
-        ws.send(
-          JSON.stringify({
-            type: "pong",
-            ts: Date.now(),
-            onlineSanadIds: onlineIds,
-            presence
-          })
-        );
+        ws.send(JSON.stringify({ type: "pong", ts: Date.now(), onlineSanadIds: onlineIds, presence }));
       } catch (_) {}
       return;
     }
@@ -1200,14 +1153,7 @@ wss.on("connection", (ws) => {
       ws.sanadId = isOnline ? nextId : "";
       if (nextId) {
         markSeen(nextId);
-        broadcastWs({
-          type: "peer_presence",
-          sanadId: nextId,
-          peerId: nextId,
-          online: Boolean(isOnline),
-          lastSeen: Date.now(),
-          ts: Date.now()
-        });
+        broadcastWs({ type: "peer_presence", sanadId: nextId, peerId: nextId, online: Boolean(isOnline), lastSeen: Date.now(), ts: Date.now() });
         broadcastPresenceSnapshot();
       }
       return;
@@ -1235,12 +1181,7 @@ wss.on("connection", (ws) => {
     ) {
       const fromId = cleanSanadCode(msg.from || ws.sanadId || "");
       const targetId = cleanSanadCode(msg.to || msg.targetPeerId || "");
-      const outgoing = {
-        ...msg,
-        from: fromId,
-        to: targetId,
-        ts: Date.now()
-      };
+      const outgoing = { ...msg, from: fromId, to: targetId, ts: Date.now() };
 
       if (targetId) {
         const sent = sendToSanadId(targetId, outgoing, ws);
@@ -1298,16 +1239,16 @@ if (pingInterval.unref) pingInterval.unref();
 
 process.on("SIGINT", () => {
   persistStoreNow();
-  process.exit(0);
+  server.close(() => process.exit(0));
 });
 
 process.on("SIGTERM", () => {
   persistStoreNow();
-  process.exit(0);
+  server.close(() => process.exit(0));
 });
 
-server.listen(PORT, () => {
-  console.log(`SANAD Unified Server listening on port ${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`SANAD Unified Server listening on http://${HOST}:${PORT}`);
   console.log(`Public dir: ${PUBLIC_DIR}`);
   console.log(`Audio uploads dir: ${AUDIO_UPLOADS_DIR}`);
   console.log(`Data file: ${DATA_FILE}`);

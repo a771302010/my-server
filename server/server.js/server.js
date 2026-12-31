@@ -7,6 +7,8 @@ const crypto = require("crypto");
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || "0.0.0.0";
+const ALLOW_DEV_VOUCHERS = process.env.ALLOW_DEV_VOUCHERS === "1";
+
 const SERVER_DIR = __dirname;
 const APP_ROOT = fs.existsSync(path.join(SERVER_DIR, "public"))
   ? SERVER_DIR
@@ -137,17 +139,19 @@ function getSafeOrigin(req) {
 }
 
 function generateUniqueNumber(prefix) {
+  const cleanPrefix = String(prefix || "881").replace(/\D/g, "") || "881";
   for (let i = 0; i < 80; i++) {
     const suffix = String(crypto.randomInt(100000, 999999));
-    const candidate = `${prefix}${suffix}`.slice(0, 8);
+    const candidate = `${cleanPrefix}${suffix}`.slice(0, 8);
     if (!db.numbers[candidate]) return candidate;
   }
-  return `${prefix}${Date.now().toString().slice(-5)}`.slice(0, 8);
+  return `${cleanPrefix}${Date.now().toString().slice(-5)}`.slice(0, 8);
 }
 
 function isCloudVoucherValid(code, planId) {
   const normalized = String(code || "").trim().toUpperCase();
-  if (!normalized) return process.env.ALLOW_DEV_VOUCHERS === "1";
+  if (!normalized) return ALLOW_DEV_VOUCHERS;
+  if (ALLOW_DEV_VOUCHERS) return true;
   if (normalized.startsWith("SND-CLD")) return true;
   if (planId === "CLOUD_5G" && normalized.includes("5")) return true;
   if (planId === "CLOUD_25G" && normalized.includes("25")) return true;
@@ -298,7 +302,12 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "GET" && pathname === "/health") {
-    return sendJson(res, 200, { ok: true, service: "sanad-backend", onlinePeers: peersSocketMap.size });
+    return sendJson(res, 200, {
+      ok: true,
+      service: "sanad-backend",
+      devVouchers: ALLOW_DEV_VOUCHERS,
+      onlinePeers: peersSocketMap.size
+    });
   }
 
   if (req.method === "GET" && pathname.startsWith("/uploads/")) {
@@ -328,20 +337,23 @@ const server = http.createServer(async (req, res) => {
     try {
       const raw = await readBody(req, 1024 * 1024);
       const body = JSON.parse(raw.toString("utf8") || "{}");
-      const code = String(body.code || "").trim().toUpperCase();
+      const rawCode = String(body.code || "").trim().toUpperCase();
+      const code = rawCode || (ALLOW_DEV_VOUCHERS ? `AUTO-${crypto.randomBytes(3).toString("hex").toUpperCase()}` : "");
       const tier = TIERS[body.tierId] || TIERS.T1;
 
-      if (!code || code.length < 4 || code.length > 64) {
+      if (!ALLOW_DEV_VOUCHERS && (!code || code.length < 4 || code.length > 64)) {
         return sendJson(res, 400, { error: "أدخل رمز قسيمة صحيح" });
       }
-      if (db.usedVouchers.includes(code)) {
+      if (!ALLOW_DEV_VOUCHERS && db.usedVouchers.includes(code)) {
         return sendJson(res, 409, { error: "تم استخدام هذه القسيمة مسبقاً" });
       }
 
-      const number = generateUniqueNumber(tier.prefix);
+      const customPrefix = ALLOW_DEV_VOUCHERS && /^\d{2,4}$/.test(code) ? code : tier.prefix;
+      const number = generateUniqueNumber(customPrefix);
       const token = crypto.randomBytes(24).toString("hex");
 
-      db.usedVouchers.push(code);
+      const usageKey = ALLOW_DEV_VOUCHERS ? `${code || "DEV"}_${Date.now()}` : code;
+      db.usedVouchers.push(usageKey);
       db.sessions[token] = {
         number,
         tierId: tier.id,
@@ -371,7 +383,7 @@ const server = http.createServer(async (req, res) => {
       const voucherCode = String(body.voucherCode || "").trim().toUpperCase();
 
       if (!CLOUD_PLANS[planId]) return sendJson(res, 400, { error: "باقة سحابة غير معروفة" });
-      if (voucherCode && db.usedVouchers.includes(voucherCode)) {
+      if (!ALLOW_DEV_VOUCHERS && voucherCode && db.usedVouchers.includes(voucherCode)) {
         return sendJson(res, 409, { error: "تم استخدام رمز القسيمة مسبقاً" });
       }
       if (!isCloudVoucherValid(voucherCode, planId)) {
@@ -381,7 +393,9 @@ const server = http.createServer(async (req, res) => {
       const expiry = new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString();
       session.cloudPlan = planId;
       session.cloudExpiry = expiry;
-      if (voucherCode) db.usedVouchers.push(voucherCode);
+      if (voucherCode) {
+        db.usedVouchers.push(ALLOW_DEV_VOUCHERS ? `${voucherCode}_${Date.now()}` : voucherCode);
+      }
       persistDB();
 
       return sendJson(res, 200, {

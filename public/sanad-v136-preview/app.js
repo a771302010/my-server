@@ -10,6 +10,7 @@
     "sanad_state_v1"
   ];
   const BUNDLE_PREFIX = "SANAD-ENC:";
+  const BLOCKED_LEGACY_NUMBERS = new Set(["88881001", "88887998"]);
 
   const TIERS = {
     T1:  { id: "T1",  label: "الفئة العادية",  prefix: "881",  priceUsd: 1 },
@@ -33,7 +34,9 @@
       wsUrl: "",
       language: "ar",
       relayOnly: false,
-      radioUrl: ""
+      radioUrl: "",
+      presenceMode: "online", // online | stealth | offline
+      shareReceipts: true
     },
     session: {
       token: "",
@@ -64,7 +67,8 @@
             sender: "النظام",
             text: "مرحبا بك في سند. فعل قسيمتك لاصدار رقمك الخاص دون عرض ارقام مسبقة للعامة.",
             timestamp: Date.now(),
-            kind: "text"
+            kind: "text",
+            status: "read"
           }
         ]
       }
@@ -173,8 +177,12 @@
   let faceStream = null;
   let wsClient = null;
   let pollTimer = null;
+  let heartbeatTimer = null;
   let reconnectTimer = null;
   let reconnectAttempt = 0;
+
+  let presenceSelect = null;
+  let shareReceiptsCheckbox = null;
 
   let voucherTierSelect = null;
   let voucherCodeInput = null;
@@ -202,9 +210,25 @@
   let micMuted = false;
   let camDisabled = false;
   let pendingIceCandidates = [];
+  let rtcIceServers = [{ urls: "stun:stun.l.google.com:19302" }];
+
+  // حالة حضور ونشاط الطرف الآخر (ذاكرة مؤقتة فقط)
+  const peerPresenceCache = new Map(); // peerNum -> { state, mode, online, lastSeen, activity, updatedAt }
+  const activityIdleTimers = new Map(); // peerNum -> timeoutId
+  let lastTypingSentAt = 0;
+  let activePlayingMediaId = "";
+
+  const tabId = `tab_${Math.random().toString(36).slice(2, 10)}`;
 
   function cloneDefaultState() {
     return JSON.parse(JSON.stringify(DEFAULT_STATE));
+  }
+
+  function cleanNumber(raw) {
+    return String(raw || "")
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+      .replace(/[^\d]/g, "");
   }
 
   function showToast(message) {
@@ -305,8 +329,8 @@
   }
 
   function sanitizeLegacyNumber(num) {
-    const clean = String(num || "").trim();
-    if (!clean || clean === "88881001" || clean === "88887998") return "";
+    const clean = cleanNumber(num);
+    if (!clean || BLOCKED_LEGACY_NUMBERS.has(clean)) return "";
     return clean;
   }
 
@@ -324,7 +348,12 @@
         activated: Boolean(cleanedNum)
       };
     }
-    if (legacy.settings && typeof legacy.settings === "object") out.settings = { ...out.settings, ...legacy.settings };
+    if (legacy.settings && typeof legacy.settings === "object") {
+      out.settings = { ...out.settings, ...legacy.settings };
+      if (!["online", "stealth", "offline"].includes(out.settings.presenceMode)) {
+        out.settings.presenceMode = "online";
+      }
+    }
     if (legacy.security && typeof legacy.security === "object") out.security = { ...out.security, ...legacy.security };
     if (legacy.session && typeof legacy.session === "object") out.session = { ...out.session, ...legacy.session };
 
@@ -476,12 +505,17 @@
     dom.mainShell.classList.remove("is-hidden");
     document.body.classList.remove("sanad-booting");
     renderAll();
+    fetchRtcConfig();
     connectSignaling();
+    syncInboxFromServer();
+    syncTabRoute(state.activeTab || "chats");
   }
 
   function lockApp() {
     isUnlocked = false;
     clearTimeout(reconnectTimer);
+    clearInterval(heartbeatTimer);
+    sendActivity("idle", "");
     hangupCall();
     stopVoiceRecording(true);
     dom.mainShell.classList.add("is-hidden");
@@ -549,7 +583,7 @@
     for (let i = 0; i < 200; i += 1) {
       const suffix = String(Math.floor(100000 + Math.random() * 899999));
       const candidate = `${cleanPrefix}${suffix}`.slice(0, 8);
-      if (!used.has(candidate)) return candidate;
+      if (!used.has(candidate) && !BLOCKED_LEGACY_NUMBERS.has(candidate)) return candidate;
     }
     return `${cleanPrefix}${String(Date.now()).slice(-5)}`.slice(0, 8);
   }
@@ -608,6 +642,31 @@
     renderAll();
     connectSignaling();
     showToast(`تم اصدار الرقم ${issuedNumber} بنجاح`);
+  }
+
+  function ensurePrivacyUiInSettingsModal() {
+    if (!dom.settingsForm || document.getElementById("sanad-privacy-block")) return;
+    const block = document.createElement("div");
+    block.id = "sanad-privacy-block";
+    block.className = "field-group";
+    block.innerHTML = `
+      <label for="sanad-presence-mode" class="field-label">وضع الحضور والخصوصية</label>
+      <select id="sanad-presence-mode" class="text-input">
+        <option value="online">متصل (إضاءة نشطة وإظهار النشاط)</option>
+        <option value="stealth">متخفي (إخفاء الاتصال والنشاط)</option>
+        <option value="offline">غير متصل</option>
+      </select>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:8px">
+        <input id="sanad-share-receipts" type="checkbox">
+        <span>إرسال مؤشر قراءة الرسائل للطرف الآخر</span>
+      </label>
+    `;
+    const actionsRow = dom.settingsForm.querySelector(".action-row");
+    if (actionsRow) dom.settingsForm.insertBefore(block, actionsRow);
+    else dom.settingsForm.appendChild(block);
+
+    presenceSelect = document.getElementById("sanad-presence-mode");
+    shareReceiptsCheckbox = document.getElementById("sanad-share-receipts");
   }
 
   function ensureVoucherUiInNumbersTab() {
@@ -741,6 +800,218 @@
     return data.url || null;
   }
 
+  async function fetchRtcConfig() {
+    const apiBase = getApiBase();
+    if (!apiBase) return;
+    try {
+      const resp = await fetch(`${apiBase}/rtc/config`);
+      const data = await resp.json();
+      if (resp.ok && data.ok && Array.isArray(data.iceServers) && data.iceServers.length) {
+        rtcIceServers = data.iceServers;
+      }
+    } catch (_) {}
+  }
+
+  async function syncPresenceModeToServer() {
+    const apiBase = getApiBase();
+    const mode = state.settings.presenceMode || "online";
+    const shareReceipts = Boolean(state.settings.shareReceipts);
+
+    if (wsClient && wsClient.readyState === WebSocket.OPEN) {
+      try {
+        wsClient.send(JSON.stringify({ type: "presence_mode", mode, shareReceipts }));
+      } catch (_) {}
+    }
+    if (!apiBase || !state.session.token) return;
+    try {
+      await fetch(`${apiBase}/presence/mode`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${state.session.token}`
+        },
+        body: JSON.stringify({ mode, shareReceipts })
+      });
+    } catch (_) {}
+  }
+
+  async function fetchPeerPresence(peerNum) {
+    const clean = cleanNumber(peerNum);
+    const apiBase = getApiBase();
+    if (!clean || !apiBase || !state.session.token) return;
+    try {
+      const resp = await fetch(`${apiBase}/presence/${encodeURIComponent(clean)}`, {
+        headers: { Authorization: `Bearer ${state.session.token}` }
+      });
+      const data = await resp.json();
+      if (resp.ok && data.ok) {
+        const prev = peerPresenceCache.get(clean) || {};
+        const keepFreshActivity =
+          prev.activity &&
+          prev.updatedAt &&
+          Date.now() - prev.updatedAt < 8000 &&
+          prev.activity !== "idle";
+        peerPresenceCache.set(clean, {
+          state: data.state || "offline",
+          mode: data.mode || "online",
+          online: Boolean(data.online),
+          lastSeen: data.lastSeen || null,
+          activity: keepFreshActivity ? prev.activity : (data.activity ? data.activity.activity : "idle"),
+          updatedAt: Date.now()
+        });
+        const activeConv = getActiveConversation();
+        if (activeConv && cleanNumber(activeConv.peerNumber) === clean) {
+          renderThreadHeader();
+        }
+      }
+    } catch (_) {}
+  }
+
+  function sendActivity(activity, mediaId = "") {
+    if (state.settings.presenceMode !== "online") return;
+    const conv = getActiveConversation();
+    const peerNum = cleanNumber(conv && conv.peerNumber);
+    if (!peerNum || !wsClient || wsClient.readyState !== WebSocket.OPEN) return;
+    try {
+      wsClient.send(
+        JSON.stringify({
+          type: "activity",
+          to: peerNum,
+          activity,
+          mediaId: String(mediaId || "").slice(0, 120)
+        })
+      );
+    } catch (_) {}
+  }
+
+  function triggerTypingActivity() {
+    const now = Date.now();
+    if (now - lastTypingSentAt < 1800) return;
+    lastTypingSentAt = now;
+    sendActivity("typing", "");
+    const conv = getActiveConversation();
+    const peerNum = cleanNumber(conv && conv.peerNumber);
+    if (!peerNum) return;
+    clearTimeout(activityIdleTimers.get(`self_${peerNum}`));
+    activityIdleTimers.set(
+      `self_${peerNum}`,
+      setTimeout(() => sendActivity("idle", ""), 3500)
+    );
+  }
+
+  function setPeerActivity(fromNum, activity) {
+    const clean = cleanNumber(fromNum);
+    if (!clean) return;
+    const current = peerPresenceCache.get(clean) || {
+      state: "online",
+      mode: "online",
+      online: true,
+      lastSeen: null,
+      activity: "idle",
+      updatedAt: Date.now()
+    };
+    current.activity = activity || "idle";
+    current.updatedAt = Date.now();
+    if (activity && activity !== "idle") {
+      current.state = "online";
+      current.online = true;
+    }
+    peerPresenceCache.set(clean, current);
+
+    clearTimeout(activityIdleTimers.get(`peer_${clean}`));
+    if (activity && activity !== "idle") {
+      activityIdleTimers.set(
+        `peer_${clean}`,
+        setTimeout(() => {
+          const item = peerPresenceCache.get(clean);
+          if (item) {
+            item.activity = "idle";
+            peerPresenceCache.set(clean, item);
+          }
+          const conv = getActiveConversation();
+          if (conv && cleanNumber(conv.peerNumber) === clean) renderThreadHeader();
+        }, 7000)
+      );
+    }
+
+    const conv = getActiveConversation();
+    if (conv && cleanNumber(conv.peerNumber) === clean) renderThreadHeader();
+  }
+
+  function formatPresenceSubtitle(conv) {
+    if (!conv) return "";
+    const peerNum = cleanNumber(conv.peerNumber);
+    const baseText = `الرقم: ${conv.peerNumber || "غير محدد"}`;
+    const cached = peerNum ? peerPresenceCache.get(peerNum) : null;
+
+    if (!cached || cached.state === "stealth" || cached.state === "offline") {
+      return `${baseText} - غير متصل`;
+    }
+
+    const act = cached.activity;
+    if (act === "typing") return `${baseText} - متصل • يكتب الآن...`;
+    if (act === "recording") return `${baseText} - متصل • يسجل صوتاً...`;
+    if (act === "playing") return `${baseText} - متصل • جاري التشغيل...`;
+    return `${baseText} - متصل الآن`;
+  }
+
+  function renderThreadHeader() {
+    const conv = getActiveConversation();
+    if (!conv) {
+      dom.threadTitle.textContent = "اختر محادثة";
+      dom.threadSubtitle.textContent = "";
+      return;
+    }
+    dom.threadTitle.textContent = conv.title;
+    dom.threadSubtitle.textContent = formatPresenceSubtitle(conv);
+  }
+
+  async function syncInboxFromServer() {
+    const apiBase = getApiBase();
+    if (!apiBase || !state.session.token) return;
+    try {
+      const resp = await fetch(`${apiBase}/messages/inbox`, {
+        headers: { Authorization: `Bearer ${state.session.token}` }
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok || !Array.isArray(data.items) || !data.items.length) return;
+
+      const ackIds = [];
+      for (const item of data.items) {
+        const pkt = item && item.packet;
+        if (pkt && pkt.type === "msg" && pkt.msg) {
+          deliverIncomingPacket(pkt);
+          if (item.id) ackIds.push(String(item.id));
+        }
+      }
+      if (ackIds.length) {
+        await fetch(`${apiBase}/messages/ack`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${state.session.token}`
+          },
+          body: JSON.stringify({ ids: ackIds })
+        }).catch(() => {});
+      }
+    } catch (_) {}
+  }
+
+  async function syncTabRoute(route) {
+    const apiBase = getApiBase();
+    if (!apiBase || !state.session.token) return;
+    try {
+      await fetch(`${apiBase}/tabs/sync`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${state.session.token}`
+        },
+        body: JSON.stringify({ tabId, route })
+      });
+    } catch (_) {}
+  }
+
   function renderCloudStatus() {
     ensureCloudUiInSyncTab();
     if (!cloudStatusText) return;
@@ -762,6 +1033,7 @@
       panel.classList.toggle("is-hidden", panel.id !== `tab-${tabName}`);
     });
     saveState();
+    if (isUnlocked) syncTabRoute(tabName);
   }
 
   function getActiveConversation() {
@@ -784,32 +1056,57 @@
 
     dom.conversationsList.innerHTML = "";
     for (const conv of list) {
+      const peerNum = cleanNumber(conv.peerNumber);
+      const cached = peerNum ? peerPresenceCache.get(peerNum) : null;
+      const isPeerOnline = Boolean(cached && cached.online && cached.state === "online");
+      const dot = isPeerOnline ? '<span style="color:#22c55e;margin-left:6px">●</span>' : "";
+
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `btn btn-ghost ${conv.id === state.activeConversationId ? "btn-secondary" : ""}`;
       btn.style.textAlign = "right";
       btn.style.display = "flex";
       btn.style.flexDirection = "column";
-      btn.innerHTML = `<strong>${escapeHtml(conv.title)}</strong><span class="mono-number">${escapeHtml(conv.peerNumber || "")}</span>`;
+      btn.innerHTML = `<strong>${dot}${escapeHtml(conv.title)}</strong><span class="mono-number">${escapeHtml(conv.peerNumber || "")}</span>`;
       btn.addEventListener("click", () => {
         state.activeConversationId = conv.id;
         saveState();
         renderConversations();
         renderMessages();
+        fetchPeerPresence(conv.peerNumber);
+        sendReadReceiptForConversation(conv);
       });
       dom.conversationsList.appendChild(btn);
+    }
+  }
+
+  function sendReadReceiptForConversation(conv) {
+    if (!conv || !conv.peerNumber || !state.settings.shareReceipts) return;
+    const peerNum = cleanNumber(conv.peerNumber);
+    const ids = (conv.messages || [])
+      .filter((m) => m && m.sender !== state.profile.name && m.status !== "read")
+      .map((m) => m.id);
+    if (!ids.length) return;
+    for (const m of conv.messages || []) {
+      if (m && ids.includes(m.id)) m.status = "read";
+    }
+    saveState();
+
+    if (wsClient && wsClient.readyState === WebSocket.OPEN) {
+      try {
+        wsClient.send(JSON.stringify({ type: "read_receipt", to: peerNum, ids }));
+      } catch (_) {}
     }
   }
 
   function renderMessages() {
     const conv = getActiveConversation();
     if (!conv) {
-      dom.threadTitle.textContent = "اختر محادثة";
+      renderThreadHeader();
       dom.messagesList.innerHTML = "";
       return;
     }
-    dom.threadTitle.textContent = conv.title;
-    dom.threadSubtitle.textContent = `الرقم: ${conv.peerNumber || "غير محدد"} - تشفير طرف الى طرف نشط`;
+    renderThreadHeader();
     dom.messagesList.innerHTML = "";
 
     for (const msg of conv.messages || []) {
@@ -819,16 +1116,39 @@
         hour: "2-digit",
         minute: "2-digit"
       });
-      const statusText = msg.queued ? "بانتظار الارسال" : "";
+      const statusText = msg.queued
+        ? "بانتظار الارسال"
+        : msg.status === "read"
+          ? "تمت القراءة"
+          : msg.status === "delivered"
+            ? "تم التسليم"
+            : "";
       let bodyHtml = `<p style="margin:4px 0 0">${escapeHtml(msg.text || "")}</p>`;
       if (msg.kind === "audio" && msg.audioDataUrl) {
-        bodyHtml += `<audio controls src="${msg.audioDataUrl}" style="width:100%;margin-top:8px"></audio>`;
+        bodyHtml += `<audio controls data-msg-id="${escapeHtml(msg.id)}" src="${msg.audioDataUrl}" style="width:100%;margin-top:8px"></audio>`;
       } else if (msg.kind === "file" && msg.fileName) {
         bodyHtml += `<div class="muted" style="margin-top:6px">مرفق: ${escapeHtml(msg.fileName)}${msg.fileUrl ? ` - ${escapeHtml(msg.fileUrl)}` : ""}</div>`;
       }
       item.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><strong>${escapeHtml(msg.sender || "مستخدم")}</strong><span class="muted">${timeText} ${statusText}</span></div>${bodyHtml}`;
       dom.messagesList.appendChild(item);
     }
+
+    dom.messagesList.querySelectorAll("audio[data-msg-id]").forEach((audioEl) => {
+      const msgId = audioEl.getAttribute("data-msg-id") || "";
+      audioEl.addEventListener("play", () => {
+        activePlayingMediaId = msgId;
+        sendActivity("playing", msgId);
+      });
+      const onStopMedia = () => {
+        if (activePlayingMediaId === msgId) {
+          activePlayingMediaId = "";
+          sendActivity("idle", msgId);
+        }
+      };
+      audioEl.addEventListener("pause", onStopMedia);
+      audioEl.addEventListener("ended", onStopMedia);
+    });
+
     dom.messagesList.scrollTop = dom.messagesList.scrollHeight;
   }
 
@@ -865,6 +1185,8 @@
   function renderAll() {
     ensureVoucherUiInNumbersTab();
     ensureCloudUiInSyncTab();
+    ensurePrivacyUiInSettingsModal();
+
     dom.activeUserName.textContent = state.profile.name || "مستخدم سند";
     dom.activeUserNumber.textContent = state.profile.activated && state.profile.number
       ? state.profile.number
@@ -876,6 +1198,8 @@
     dom.settingWsUrl.value = state.settings.wsUrl || "";
     dom.settingLanguage.value = state.settings.language || "ar";
     dom.settingRelayOnly.checked = Boolean(state.settings.relayOnly);
+    if (presenceSelect) presenceSelect.value = state.settings.presenceMode || "online";
+    if (shareReceiptsCheckbox) shareReceiptsCheckbox.checked = Boolean(state.settings.shareReceipts);
     document.documentElement.lang = state.settings.language || "ar";
 
     updateNetworkStatus();
@@ -888,10 +1212,21 @@
   }
 
   function updateNetworkStatus() {
-    const online = navigator.onLine;
-    dom.networkIndicator.textContent = online ? "متصل" : "غير متصل";
-    dom.networkIndicator.classList.toggle("pill-offline", !online);
-    if (online && isUnlocked) flushOutbox();
+    const netOnline = navigator.onLine;
+    const mode = state.settings.presenceMode || "online";
+    const wsOpen = Boolean(wsClient && wsClient.readyState === WebSocket.OPEN);
+
+    if (!netOnline || mode === "offline") {
+      dom.networkIndicator.textContent = "غير متصل";
+      dom.networkIndicator.classList.add("pill-offline");
+    } else if (mode === "stealth") {
+      dom.networkIndicator.textContent = "متخفي";
+      dom.networkIndicator.classList.remove("pill-offline");
+    } else {
+      dom.networkIndicator.textContent = wsOpen ? "متصل" : "متصل محلياً";
+      dom.networkIndicator.classList.remove("pill-offline");
+    }
+    if (netOnline && isUnlocked) flushOutbox();
   }
 
   function queueOutboxMessage(convId, peerNumber, msg) {
@@ -907,7 +1242,10 @@
         wsClient.send(JSON.stringify({ type: "msg", to: item.peerNumber, msg: item.msg }));
         const conv = state.conversations.find((c) => c.id === item.convId);
         const targetMsg = conv && conv.messages.find((m) => m.id === item.msg.id);
-        if (targetMsg) targetMsg.queued = false;
+        if (targetMsg) {
+          targetMsg.queued = false;
+          targetMsg.status = "delivered";
+        }
       } catch (_) {
         remaining.push(item);
       }
@@ -925,8 +1263,41 @@
     reconnectTimer = setTimeout(connectSignaling, delay);
   }
 
+  function deliverIncomingPacket(pkt) {
+    const fromNum = cleanNumber(pkt.from || (pkt.msg && pkt.msg.from) || "");
+    if (!fromNum) return;
+    const convId = `conv_${fromNum}`;
+    let conv = state.conversations.find((c) => c.id === convId);
+    if (!conv) {
+      conv = { id: convId, title: `رقم ${fromNum}`, peerNumber: fromNum, type: "direct", messages: [] };
+      state.conversations.unshift(conv);
+    }
+    const msgId = pkt.msg.id || `msg_${Date.now()}`;
+    if (!conv.messages.some((m) => m.id === msgId)) {
+      conv.messages.push({
+        id: msgId,
+        sender: fromNum,
+        text: String(pkt.msg.text || ""),
+        audioDataUrl: pkt.msg.audioDataUrl || "",
+        fileName: pkt.msg.fileName || "",
+        fileUrl: pkt.msg.fileUrl || "",
+        timestamp: Number(pkt.msg.timestamp || Date.now()),
+        kind: pkt.msg.kind || "text",
+        status: "delivered"
+      });
+    }
+    setPeerActivity(fromNum, "idle");
+    saveState();
+    renderConversations();
+    if (state.activeConversationId === conv.id) {
+      renderMessages();
+      sendReadReceiptForConversation(conv);
+    }
+  }
+
   function connectSignaling() {
     clearTimeout(reconnectTimer);
+    clearInterval(heartbeatTimer);
     if (wsClient) {
       try { wsClient.close(); } catch (_) {}
       wsClient = null;
@@ -948,36 +1319,60 @@
         wsClient.onopen = () => {
           reconnectAttempt = 0;
           dom.syncIndicator.textContent = "مزامنة فورية";
+          syncPresenceModeToServer();
           flushOutbox();
+          syncInboxFromServer();
+          const activeConv = getActiveConversation();
+          if (activeConv && activeConv.peerNumber) fetchPeerPresence(activeConv.peerNumber);
+
+          heartbeatTimer = setInterval(() => {
+            if (wsClient && wsClient.readyState === WebSocket.OPEN) {
+              try { wsClient.send(JSON.stringify({ type: "ping" })); } catch (_) {}
+              const conv = getActiveConversation();
+              if (conv && conv.peerNumber) fetchPeerPresence(conv.peerNumber);
+            }
+          }, 20000);
+          updateNetworkStatus();
         };
         wsClient.onmessage = async (event) => {
           try {
             const pkt = JSON.parse(event.data);
             if (pkt.type === "msg" && pkt.msg) {
-              const fromNum = String(pkt.from || pkt.msg.from || "مستخدم");
-              const convId = `conv_${fromNum}`;
-              let conv = state.conversations.find((c) => c.id === convId);
-              if (!conv) {
-                conv = { id: convId, title: `رقم ${fromNum}`, peerNumber: fromNum, type: "direct", messages: [] };
-                state.conversations.unshift(conv);
+              deliverIncomingPacket(pkt);
+            } else if (pkt.type === "activity") {
+              setPeerActivity(pkt.from, pkt.activity || "idle");
+            } else if (pkt.type === "delivery_receipt") {
+              for (const conv of state.conversations) {
+                const m = (conv.messages || []).find((x) => x.id === pkt.id);
+                if (m && m.status !== "read") m.status = "delivered";
               }
-              conv.messages.push({
-                id: pkt.msg.id || `msg_${Date.now()}`,
-                sender: fromNum,
-                text: String(pkt.msg.text || ""),
-                timestamp: Date.now(),
-                kind: "text"
-              });
               saveState();
-              renderConversations();
-              if (state.activeConversationId === conv.id) renderMessages();
+              renderMessages();
+            } else if (pkt.type === "read_receipt") {
+              const ids = new Set((pkt.ids || []).map(String));
+              for (const conv of state.conversations) {
+                for (const m of conv.messages || []) {
+                  if (!ids.size || ids.has(String(m.id))) m.status = "read";
+                }
+              }
+              saveState();
+              renderMessages();
+            } else if (pkt.type === "delete_msg") {
+              for (const conv of state.conversations) {
+                conv.messages = (conv.messages || []).filter((m) => m.id !== pkt.msgId);
+              }
+              saveState();
+              renderMessages();
             } else if (pkt.type === "webrtc") {
               await handleIncomingWebRtcSignal(pkt);
+            } else if (pkt.type === "call_signal" && pkt.signal) {
+              await handleIncomingWebRtcSignal({ from: pkt.signal.from, signal: pkt.signal });
             }
           } catch (_) {}
         };
         wsClient.onclose = () => {
           dom.syncIndicator.textContent = "مزامنة محلية";
+          updateNetworkStatus();
           scheduleReconnect();
         };
       } catch (_) {
@@ -1001,21 +1396,29 @@
         if (e.data && e.data.size > 0) audioChunks.push(e.data);
       };
       mediaRecorder.onstop = () => {
+        sendActivity("idle", "");
         const blob = new Blob(audioChunks, { type: "audio/webm" });
         const reader = new FileReader();
         reader.onload = () => {
           const conv = getActiveConversation();
           if (conv && audioChunks.length) {
-            conv.messages.push({
+            const msg = {
               id: `msg_${Date.now()}`,
               sender: state.profile.name,
               text: `رسالة صوتية (${dom.voiceTimer.textContent})`,
               audioDataUrl: reader.result,
               timestamp: Date.now(),
-              kind: "audio"
-            });
+              kind: "audio",
+              status: "sent"
+            };
+            conv.messages.push(msg);
             saveState();
             renderMessages();
+            if (wsClient && wsClient.readyState === WebSocket.OPEN && conv.peerNumber) {
+              try {
+                wsClient.send(JSON.stringify({ type: "msg", to: conv.peerNumber, msg }));
+              } catch (_) {}
+            }
           }
         };
         reader.readAsDataURL(blob);
@@ -1028,6 +1431,7 @@
       src.connect(analyser);
 
       mediaRecorder.start();
+      sendActivity("recording", "");
       dom.voiceRecorderBar.classList.remove("is-hidden");
       voiceSeconds = 0;
       dom.voiceTimer.textContent = "00:00";
@@ -1036,6 +1440,7 @@
         const m = String(Math.floor(voiceSeconds / 60)).padStart(2, "0");
         const s = String(voiceSeconds % 60).padStart(2, "0");
         dom.voiceTimer.textContent = `${m}:${s}`;
+        sendActivity("recording", "");
       }, 1000);
       drawWaveform();
     } catch (_) {
@@ -1080,6 +1485,7 @@
       audioCtx.close().catch(() => {});
       audioCtx = null;
     }
+    sendActivity("idle", "");
     dom.voiceRecorderBar.classList.add("is-hidden");
   }
 
@@ -1092,7 +1498,7 @@
 
   async function initPeerConnection(withVideo, peerNum) {
     const rtcConfig = {
-      iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+      iceServers: rtcIceServers,
       iceTransportPolicy: state.settings.relayOnly ? "relay" : "all"
     };
     peerConnection = new RTCPeerConnection(rtcConfig);
@@ -1255,7 +1661,8 @@
     dom.btnNewChat.addEventListener("click", () => {
       const peerNumber = prompt("ادخل رقم سند المستهدف (مثال 88100009):");
       if (!peerNumber) return;
-      const clean = peerNumber.trim();
+      const clean = cleanNumber(peerNumber);
+      if (!clean) return showToast("رقم غير صالح");
       const id = `conv_${clean}`;
       if (!state.conversations.some((c) => c.id === id)) {
         state.conversations.unshift({ id, title: `مستخدم ${clean}`, peerNumber: clean, type: "direct", messages: [] });
@@ -1264,7 +1671,13 @@
       saveState();
       renderConversations();
       renderMessages();
+      fetchPeerPresence(clean);
       setActiveTab("chats");
+    });
+
+    dom.messageInput.addEventListener("input", () => {
+      if (dom.messageInput.value.trim()) triggerTypingActivity();
+      else sendActivity("idle", "");
     });
 
     dom.messageForm.addEventListener("submit", (e) => {
@@ -1280,10 +1693,12 @@
         text,
         timestamp: Date.now(),
         kind: "text",
+        status: sentRealtime ? "sent" : "queued",
         queued: !sentRealtime && Boolean(conv.peerNumber)
       };
       conv.messages.push(msg);
       dom.messageInput.value = "";
+      sendActivity("idle", "");
       saveState();
       renderMessages();
 
@@ -1305,18 +1720,23 @@
       const conv = getActiveConversation();
       if (!file || !conv) return;
       const fileUrl = await uploadFileToCloud(file);
-      conv.messages.push({
+      const msg = {
         id: `msg_${Date.now()}`,
         sender: state.profile.name,
         text: `تم ارفاق ملف (${Math.ceil(file.size / 1024)} ك.ب)`,
         fileName: file.name,
         fileUrl: fileUrl || "",
         timestamp: Date.now(),
-        kind: "file"
-      });
+        kind: "file",
+        status: "sent"
+      };
+      conv.messages.push(msg);
       dom.fileInput.value = "";
       saveState();
       renderMessages();
+      if (wsClient && wsClient.readyState === WebSocket.OPEN && conv.peerNumber) {
+        try { wsClient.send(JSON.stringify({ type: "msg", to: conv.peerNumber, msg })); } catch (_) {}
+      }
     });
 
     dom.btnVoiceRecord.addEventListener("click", startVoiceRecording);
@@ -1429,7 +1849,12 @@
       }
     });
 
-    dom.btnOpenSettings.addEventListener("click", () => dom.settingsModal.classList.remove("is-hidden"));
+    dom.btnOpenSettings.addEventListener("click", () => {
+      ensurePrivacyUiInSettingsModal();
+      if (presenceSelect) presenceSelect.value = state.settings.presenceMode || "online";
+      if (shareReceiptsCheckbox) shareReceiptsCheckbox.checked = Boolean(state.settings.shareReceipts);
+      dom.settingsModal.classList.remove("is-hidden");
+    });
     dom.btnCloseSettings.addEventListener("click", () => dom.settingsModal.classList.add("is-hidden"));
 
     dom.settingsForm.addEventListener("submit", (e) => {
@@ -1438,8 +1863,12 @@
       state.settings.wsUrl = dom.settingWsUrl.value.trim();
       state.settings.language = dom.settingLanguage.value;
       state.settings.relayOnly = dom.settingRelayOnly.checked;
+      if (presenceSelect) state.settings.presenceMode = presenceSelect.value || "online";
+      if (shareReceiptsCheckbox) state.settings.shareReceipts = Boolean(shareReceiptsCheckbox.checked);
       saveState();
       renderAll();
+      fetchRtcConfig();
+      syncPresenceModeToServer();
       connectSignaling();
       dom.settingsModal.classList.add("is-hidden");
       showToast("تم حفظ الاعدادات");
@@ -1459,6 +1888,8 @@
     window.addEventListener("offline", updateNetworkStatus);
     window.addEventListener("beforeunload", () => {
       clearTimeout(reconnectTimer);
+      clearInterval(heartbeatTimer);
+      sendActivity("idle", "");
       stopFaceCamera();
       stopVoiceRecording(true);
       hangupCall(false);
@@ -1470,6 +1901,7 @@
     await ensureIdentityKeys();
     ensureVoucherUiInNumbersTab();
     ensureCloudUiInSyncTab();
+    ensurePrivacyUiInSettingsModal();
     bindEvents();
     syncPinModeUi();
     if (state.security.faceSignature) dom.faceStatus.textContent = "مسجل";

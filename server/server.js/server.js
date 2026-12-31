@@ -8,6 +8,7 @@ const crypto = require("crypto");
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || "0.0.0.0";
 const ALLOW_DEV_VOUCHERS = process.env.ALLOW_DEV_VOUCHERS === "1";
+const RESET_ON_BOOT = process.env.SANAD_RESET_ON_BOOT === "1";
 const ADMIN_KEY = String(process.env.SANAD_ADMIN_KEY || "").trim();
 const MAX_BODY_BYTES = Number(process.env.SANAD_MAX_BODY_BYTES || 25 * 1024 * 1024);
 const MAX_UPLOAD_BYTES = Number(process.env.SANAD_MAX_UPLOAD_BYTES || 20 * 1024 * 1024);
@@ -49,6 +50,19 @@ const UPLOADS_DIR = process.env.SANAD_CORE_UPLOADS_DIR
   : path.join(APP_ROOT, "uploads");
 
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+
+/* أرقام إدارة وسيادة محجوزة: لا تُولد للعملاء ولا تُفعل ولا تظهر في القوائم */
+const RESERVED_ADMIN_NUMBERS = new Set([
+  "88888888",
+  "88880001",
+  "88880007",
+  "88880008",
+  "88889999",
+  ...String(process.env.SANAD_ADMIN_NUMBERS || "")
+    .split(",")
+    .map((n) => n.replace(/\D/g, ""))
+    .filter(Boolean)
+]);
 
 const SIGNAL_TTL_MS = 180 * 1000;
 const ACTIVITY_TTL_MS = 12 * 1000;
@@ -92,24 +106,40 @@ const CLOUD_PLANS = {
   CLOUD_100G: { id: "CLOUD_100G", quotaMb: 100 * 1024, priceUsd: 20 }
 };
 
-const DEFAULT_DB = {
-  usedVouchers: [],
-  issuedVouchers: {},
-  orders: [],
-  sessions: {},
-  numbers: {},
-  offlineInbox: {},
-  callSignals: {},
-  presencePrefs: {},
-  rooms: [{ code: "ROOM-8801", title: "غرفة Sanad المغلقة", createdAt: new Date().toISOString() }],
-  deletedMessageIds: []
-};
+function createFreshDB() {
+  return {
+    meta: {
+      epoch: new Date().toISOString(),
+      resetCount: 1
+    },
+    usedVouchers: [],
+    issuedVouchers: {},
+    orders: [],
+    sessions: {},
+    numbers: {},
+    offlineInbox: {},
+    callSignals: {},
+    presencePrefs: {},
+    rooms: [{ code: "ROOM-8801", title: "غرفة Sanad المغلقة", createdAt: new Date().toISOString() }],
+    deletedMessageIds: []
+  };
+}
 
 function loadDB() {
+  if (RESET_ON_BOOT) {
+    const fresh = createFreshDB();
+    try {
+      fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+      fs.writeFileSync(DATA_FILE, JSON.stringify(fresh, null, 2), "utf8");
+    } catch (_) {}
+    return fresh;
+  }
+
   try {
     if (fs.existsSync(DATA_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
       return {
+        meta: parsed.meta && typeof parsed.meta === "object" ? parsed.meta : { epoch: new Date().toISOString(), resetCount: 0 },
         usedVouchers: Array.isArray(parsed.usedVouchers) ? parsed.usedVouchers : [],
         issuedVouchers: parsed.issuedVouchers && typeof parsed.issuedVouchers === "object" ? parsed.issuedVouchers : {},
         orders: Array.isArray(parsed.orders) ? parsed.orders : [],
@@ -118,12 +148,12 @@ function loadDB() {
         offlineInbox: parsed.offlineInbox && typeof parsed.offlineInbox === "object" ? parsed.offlineInbox : {},
         callSignals: parsed.callSignals && typeof parsed.callSignals === "object" ? parsed.callSignals : {},
         presencePrefs: parsed.presencePrefs && typeof parsed.presencePrefs === "object" ? parsed.presencePrefs : {},
-        rooms: Array.isArray(parsed.rooms) && parsed.rooms.length ? parsed.rooms : DEFAULT_DB.rooms,
+        rooms: Array.isArray(parsed.rooms) && parsed.rooms.length ? parsed.rooms : createFreshDB().rooms,
         deletedMessageIds: Array.isArray(parsed.deletedMessageIds) ? parsed.deletedMessageIds.slice(-1000) : []
       };
     }
   } catch (_) {}
-  return structuredClone(DEFAULT_DB);
+  return createFreshDB();
 }
 
 let db = loadDB();
@@ -147,7 +177,6 @@ function persistDB() {
   saveTimer = setTimeout(flushDBNow, 150);
 }
 
-/* Rate Limiter بسيط في الذاكرة لتخفيف إساءة الاستخدام */
 const rateBuckets = new Map();
 function isRateLimited(ip, bucket = "api", limit = 120, windowMs = 60000) {
   const now = Date.now();
@@ -234,14 +263,43 @@ function cleanNumber(raw) {
     .replace(/[^\d]/g, "");
 }
 
-function generateUniqueNumber(prefix) {
-  const cleanPrefix = String(prefix || "881").replace(/\D/g, "") || "881";
-  for (let i = 0; i < 120; i++) {
-    const suffix = String(crypto.randomInt(100000, 999999));
-    const candidate = `${cleanPrefix}${suffix}`.slice(0, 8);
-    if (!db.numbers[candidate]) return candidate;
+function isReservedAdminNumber(num) {
+  return RESERVED_ADMIN_NUMBERS.has(cleanNumber(num));
+}
+
+function buildTierCandidate(prefix, tierId) {
+  const p = String(prefix || "881").replace(/\D/g, "") || "881";
+  const need = Math.max(1, 8 - p.length);
+
+  if (tierId === "T10") {
+    const patterns = [
+      () => `${p}${crypto.randomInt(1, 9)}${String(crypto.randomInt(1, 9)).repeat(3)}`,
+      () => `${p}${String(crypto.randomInt(10, 99)).repeat(2)}`
+    ];
+    const raw = patterns[crypto.randomInt(0, patterns.length)]();
+    return `${p}${raw.slice(p.length)}`.slice(0, 8);
   }
-  return `${cleanPrefix}${Date.now().toString().slice(-5)}`.slice(0, 8);
+
+  if (tierId === "T5") {
+    const d = String(crypto.randomInt(1, 9));
+    return `${p}${d}${d}${crypto.randomInt(10, 99)}`.slice(0, 8);
+  }
+
+  const min = 10 ** (need - 1);
+  const max = (10 ** need) - 1;
+  return `${p}${crypto.randomInt(min, max + 1)}`.slice(0, 8);
+}
+
+function generateUniqueNumber(prefix, tierId = "T1") {
+  const cleanPrefix = String(prefix || "881").replace(/\D/g, "") || "881";
+  for (let i = 0; i < 250; i++) {
+    const candidate = buildTierCandidate(cleanPrefix, tierId);
+    if (candidate.length === 8 && !db.numbers[candidate] && !isReservedAdminNumber(candidate)) {
+      return candidate;
+    }
+  }
+  const fallback = `${cleanPrefix}${Date.now().toString().slice(-5)}`.slice(0, 8);
+  return isReservedAdminNumber(fallback) ? `${cleanPrefix}${crypto.randomInt(10000, 99999)}`.slice(0, 8) : fallback;
 }
 
 function normalizeSessionNumbers(session) {
@@ -250,15 +308,13 @@ function normalizeSessionNumbers(session) {
   if (Array.isArray(session.numbers)) {
     for (const n of session.numbers) {
       const c = cleanNumber(n);
-      if (c) set.add(c);
+      if (c && !isReservedAdminNumber(c)) set.add(c);
     }
   }
   const active = cleanNumber(session.number);
-  if (active) set.add(active);
+  if (active && !isReservedAdminNumber(active)) set.add(active);
   session.numbers = Array.from(set);
-  if (!session.number && session.numbers.length) {
-    session.number = session.numbers[0];
-  }
+  session.number = session.numbers.includes(active) ? active : (session.numbers[0] || "");
   return session.numbers;
 }
 
@@ -345,7 +401,6 @@ function isAuthorizedAdmin(req) {
   return crypto.timingSafeEqual(a, b);
 }
 
-/* خرائط الاتصال والحضور والنشاط اللحظي */
 const peersSocketMap = new Map();
 const activeSockets = new Set();
 const lastSeenMap = new Map();
@@ -362,7 +417,7 @@ function getPresenceMode(num) {
 
 function setPresenceMode(num, mode, shareReceipts) {
   const key = cleanNumber(num);
-  if (!key) return null;
+  if (!key || isReservedAdminNumber(key)) return null;
   const current = getPresenceMode(key);
   const nextMode = VALID_MODES.has(mode) ? mode : current.mode;
   const nextReceipts = typeof shareReceipts === "boolean" ? shareReceipts : current.shareReceipts;
@@ -373,11 +428,14 @@ function setPresenceMode(num, mode, shareReceipts) {
 
 function markSeen(num, ts = Date.now()) {
   const clean = cleanNumber(num);
-  if (clean) lastSeenMap.set(clean, ts);
+  if (clean && !isReservedAdminNumber(clean)) lastSeenMap.set(clean, ts);
 }
 
 function getPeerPresenceSnapshot(targetNum, viewerNum = "") {
   const clean = cleanNumber(targetNum);
+  if (isReservedAdminNumber(clean)) {
+    return { number: clean, state: "offline", mode: "offline", online: false, lastSeen: null, activity: null };
+  }
   const pref = getPresenceMode(clean);
   const hasSocket = peersSocketMap.has(clean);
   const isStealth = pref.mode === "stealth";
@@ -455,7 +513,7 @@ function sendWsJson(socket, obj) {
 
 function enqueueOfflineMessage(targetNum, packet) {
   const key = cleanNumber(targetNum);
-  if (!key) return;
+  if (!key || isReservedAdminNumber(key)) return;
   if (!Array.isArray(db.offlineInbox[key])) db.offlineInbox[key] = [];
   db.offlineInbox[key].push({
     id: packet.msg?.id || `m-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,
@@ -468,7 +526,7 @@ function enqueueOfflineMessage(targetNum, packet) {
 
 function enqueueCallSignal(targetNum, signal) {
   const key = cleanNumber(targetNum);
-  if (!key) return;
+  if (!key || isReservedAdminNumber(key)) return;
   const now = Date.now();
   const current = Array.isArray(db.callSignals[key])
     ? db.callSignals[key].filter((s) => s && now - Number(s.ts || 0) <= SIGNAL_TTL_MS)
@@ -491,7 +549,7 @@ function flushOfflineInboxToSocket(num, socket) {
 
 function handleActivityPacket(fromNum, fromSocket, pkt) {
   const targetNum = cleanNumber(pkt.to);
-  if (!targetNum) return;
+  if (!targetNum || isReservedAdminNumber(targetNum)) return;
   const activity = VALID_ACTIVITIES.has(pkt.activity) ? pkt.activity : "idle";
   const pref = getPresenceMode(fromNum);
   const key = `${fromNum}:${targetNum}`;
@@ -532,7 +590,7 @@ function routeWsPacket(fromNum, fromSocket, pkt) {
   }
 
   const targetNum = cleanNumber(pkt.to);
-  if (!targetNum) return;
+  if (!targetNum || isReservedAdminNumber(targetNum)) return;
 
   if (pkt.type === "read_receipt") {
     const pref = getPresenceMode(fromNum);
@@ -612,7 +670,6 @@ function parseWsFrames(buffer, onMessage, onPing) {
   return { close: false, rest: buffer.subarray(offset) };
 }
 
-/* تنظيف دوري للذاكرة المؤقتة */
 setInterval(() => {
   const now = Date.now();
   for (const [k, v] of activityMap.entries()) {
@@ -650,6 +707,9 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, {
       ok: true,
       service: "sanad-core-backend",
+      epoch: db.meta?.epoch || "",
+      resetCount: db.meta?.resetCount || 0,
+      reservedAdminCount: RESERVED_ADMIN_NUMBERS.size,
       previewDirExists: fs.existsSync(PREVIEW_DIR),
       devVouchers: ALLOW_DEV_VOUCHERS,
       adminConfigured: Boolean(ADMIN_KEY),
@@ -674,11 +734,25 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
+  if (req.method === "POST" && pathname === "/admin/reset-system") {
+    if (!isAuthorizedAdmin(req)) return sendJson(res, 403, { error: "غير مصرح" });
+    const prevCount = Number(db.meta?.resetCount || 0);
+    db = createFreshDB();
+    db.meta.resetCount = prevCount + 1;
+    peersSocketMap.clear();
+    lastSeenMap.clear();
+    activityMap.clear();
+    tabRegistry.clear();
+    flushDBNow();
+    return sendJson(res, 200, { ok: true, reset: true, meta: db.meta });
+  }
+
   if (req.method === "GET" && pathname === "/session/me") {
     const token = getBearerToken(req);
     const session = db.sessions[token];
     if (!session) return sendJson(res, 401, { ok: false, error: "جلسة غير صالحة" });
     const numbers = normalizeSessionNumbers(session);
+    if (!session.number) return sendJson(res, 403, { ok: false, error: "لا يوجد رقم عميل نشط" });
     const pref = getPresenceMode(session.number);
     const pendingInbox = (db.offlineInbox[session.number] || []).length;
     return sendJson(res, 200, {
@@ -704,8 +778,11 @@ const server = http.createServer(async (req, res) => {
       if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
       const body = parseJsonBody(await readBody(req, 64 * 1024));
       const target = cleanNumber(body.number);
+      if (!target || isReservedAdminNumber(target)) {
+        return sendJson(res, 403, { error: "الرقم محجوز للإدارة ولا يمكن التبديل إليه" });
+      }
       const numbers = normalizeSessionNumbers(session);
-      if (!target || !numbers.includes(target)) {
+      if (!numbers.includes(target)) {
         return sendJson(res, 400, { error: "الرقم غير مرتبط بهذه الجلسة" });
       }
       session.number = target;
@@ -723,9 +800,7 @@ const server = http.createServer(async (req, res) => {
       if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
       const body = parseJsonBody(await readBody(req, 64 * 1024));
       const mode = String(body.mode || "online");
-      if (!VALID_MODES.has(mode)) {
-        return sendJson(res, 400, { error: "وضع الحضور غير صالح" });
-      }
+      if (!VALID_MODES.has(mode)) return sendJson(res, 400, { error: "وضع الحضور غير صالح" });
       const pref = setPresenceMode(session.number, mode, body.shareReceipts);
       return sendJson(res, 200, { ok: true, number: session.number, ...pref });
     } catch (err) {
@@ -739,6 +814,9 @@ const server = http.createServer(async (req, res) => {
     if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
     const targetNum = cleanNumber(pathname.slice("/presence/".length));
     if (!targetNum) return sendJson(res, 400, { error: "رقم غير صالح" });
+    if (isReservedAdminNumber(targetNum)) {
+      return sendJson(res, 404, { error: "الرقم غير متاح للعرض العام" });
+    }
     return sendJson(res, 200, { ok: true, ...getPeerPresenceSnapshot(targetNum, session.number) });
   }
 
@@ -776,7 +854,7 @@ const server = http.createServer(async (req, res) => {
       const body = parseJsonBody(await readBody(req, 1024 * 1024));
       const to = cleanNumber(body.to);
       const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
-      if (to && peersSocketMap.has(to)) {
+      if (to && !isReservedAdminNumber(to) && peersSocketMap.has(to)) {
         for (const sock of peersSocketMap.get(to)) {
           sendWsJson(sock, { type: "read_receipt", from: session.number, to, ids, ts: Date.now() });
         }
@@ -802,7 +880,7 @@ const server = http.createServer(async (req, res) => {
         db.deletedMessageIds = db.deletedMessageIds.slice(-1000);
         persistDB();
       }
-      if (scope === "both" && to && peersSocketMap.has(to)) {
+      if (scope === "both" && to && !isReservedAdminNumber(to) && peersSocketMap.has(to)) {
         for (const sock of peersSocketMap.get(to)) {
           sendWsJson(sock, { type: "delete_msg", from: session.number, to, msgId, scope, ts: Date.now() });
         }
@@ -820,6 +898,9 @@ const server = http.createServer(async (req, res) => {
       if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
       const body = parseJsonBody(await readBody(req, 1024 * 1024));
       const to = cleanNumber(body.to);
+      if (!to || isReservedAdminNumber(to)) {
+        return sendJson(res, 403, { error: "لا يمكن إرسال إشارة اتصال لهذا الرقم" });
+      }
       const signal = {
         action: String(body.action || "start"),
         callKind: body.callKind === "video" ? "video" : "audio",
@@ -831,12 +912,12 @@ const server = http.createServer(async (req, res) => {
         ts: Date.now()
       };
       let delivered = false;
-      if (to && peersSocketMap.has(to)) {
+      if (peersSocketMap.has(to)) {
         for (const sock of peersSocketMap.get(to)) {
           sendWsJson(sock, { type: "call_signal", signal });
           delivered = true;
         }
-      } else if (to) {
+      } else {
         enqueueCallSignal(to, signal);
       }
       return sendJson(res, 200, { ok: true, delivered, queued: !delivered, signal });
@@ -937,9 +1018,7 @@ const server = http.createServer(async (req, res) => {
       const body = parseJsonBody(await readBody(req, 64 * 1024));
       const orderId = String(body.orderId || "").trim().toUpperCase();
       const proofRef = String(body.proofRef || "").trim().slice(0, 120);
-      if (!orderId || !proofRef) {
-        return sendJson(res, 400, { error: "رقم الطلب ورقم المرجع/الحوالة مطلوبان" });
-      }
+      if (!orderId || !proofRef) return sendJson(res, 400, { error: "رقم الطلب ورقم المرجع/الحوالة مطلوبان" });
       const order = db.orders.find((o) => o.orderId === orderId);
       if (!order) return sendJson(res, 404, { error: "الطلب غير موجود" });
       if (order.status !== "paid") {
@@ -1034,6 +1113,9 @@ const server = http.createServer(async (req, res) => {
       const raw = await readBody(req, 1024 * 1024);
       const body = parseJsonBody(raw);
       const rawCode = String(body.code || "").trim().toUpperCase();
+      if (rawCode && isReservedAdminNumber(rawCode)) {
+        return sendJson(res, 403, { error: "هذا الرمز/الرقم محجوز للإدارة ولا يُفعل للعملاء" });
+      }
       const code = rawCode || (ALLOW_DEV_VOUCHERS ? `AUTO-${crypto.randomBytes(3).toString("hex").toUpperCase()}` : "");
       const issuedMeta = code ? db.issuedVouchers[code] : null;
       const tierId = issuedMeta && TIERS[issuedMeta.itemId] ? issuedMeta.itemId : body.tierId;
@@ -1042,15 +1124,12 @@ const server = http.createServer(async (req, res) => {
       if (!ALLOW_DEV_VOUCHERS && !issuedMeta && (!code || code.length < 4 || code.length > 64)) {
         return sendJson(res, 400, { error: "أدخل رمز قسيمة صحيح" });
       }
-      if (issuedMeta && issuedMeta.used) {
-        return sendJson(res, 409, { error: "تم استخدام هذه القسيمة مسبقاً" });
-      }
+      if (issuedMeta && issuedMeta.used) return sendJson(res, 409, { error: "تم استخدام هذه القسيمة مسبقاً" });
       if (!ALLOW_DEV_VOUCHERS && !issuedMeta && db.usedVouchers.includes(code)) {
         return sendJson(res, 409, { error: "تم استخدام هذه القسيمة مسبقاً" });
       }
 
-      const customPrefix = ALLOW_DEV_VOUCHERS && /^\d{2,4}$/.test(code) ? code : tier.prefix;
-      const number = generateUniqueNumber(customPrefix);
+      const number = generateUniqueNumber(tier.prefix, tier.id);
       const existingToken = getBearerToken(req);
       const existingSession = existingToken ? db.sessions[existingToken] : null;
       const token = existingSession ? existingToken : crypto.randomBytes(24).toString("hex");
@@ -1104,9 +1183,7 @@ const server = http.createServer(async (req, res) => {
 
       if (!CLOUD_PLANS[planId]) return sendJson(res, 400, { error: "باقة سحابة غير معروفة" });
       const issuedMeta = voucherCode ? db.issuedVouchers[voucherCode] : null;
-      if (issuedMeta && issuedMeta.used) {
-        return sendJson(res, 409, { error: "تم استخدام رمز القسيمة مسبقاً" });
-      }
+      if (issuedMeta && issuedMeta.used) return sendJson(res, 409, { error: "تم استخدام رمز القسيمة مسبقاً" });
       if (!ALLOW_DEV_VOUCHERS && !issuedMeta && voucherCode && db.usedVouchers.includes(voucherCode)) {
         return sendJson(res, 409, { error: "تم استخدام رمز القسيمة مسبقاً" });
       }
@@ -1180,7 +1257,7 @@ server.on("upgrade", (req, socket) => {
 
   const session = db.sessions[token];
   const sessionNumbers = session ? normalizeSessionNumbers(session) : [];
-  if (!key || !num || !session || !sessionNumbers.includes(num)) {
+  if (!key || !num || isReservedAdminNumber(num) || !session || !sessionNumbers.includes(num)) {
     socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
     socket.destroy();
     return;
@@ -1294,4 +1371,5 @@ server.listen(PORT, HOST, () => {
   console.log(`سيرفر الجذر (Sanad) يعمل على http://${HOST}:${PORT}`);
   console.log(`جذر التطبيق: ${APP_ROOT}`);
   console.log(`ملف البيانات: ${DATA_FILE}`);
+  console.log(`وضع التصفير عند الإقلاع: ${RESET_ON_BOOT ? "مفعل" : "معطل"}`);
 });

@@ -10,6 +10,7 @@
   <meta name="format-detection" content="telephone=no">
   <title>Sanad</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="sanad-theme.css">
 </head>
 <body class="sanad-booting" data-theme="auto">
   <div id="sanad-app" class="app-shell" aria-live="polite">
@@ -210,7 +211,7 @@
         </main>
       </div>
 
-      <!-- شريط التبويبات السفلي العصري (يغلق تلقائياً بعد الاستخدام عند الرغبة) -->
+      <!-- شريط التبويبات السفلي العصري -->
       <nav class="dock-nav" role="tablist" data-i18n-aria="bottom_tabs">
         <button class="dock-btn is-active" type="button" role="tab" data-tab="chats" aria-selected="true">
           <span class="dock-dot"></span>
@@ -251,7 +252,7 @@
       </div>
     </div>
 
-    <!-- نافذة الإعدادات واللغة والراديو (بإضاءة فرنسية هادئة في تبويب Radio Sanad) -->
+    <!-- نافذة الإعدادات واللغة والراديو -->
     <div id="settings-modal" class="modal is-hidden" role="dialog" aria-modal="true">
       <div class="modal-card settings-drawer">
         <div class="modal-head">
@@ -346,6 +347,7 @@
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
   </div>
 
-  <script type="module" src="js/main.js"></script>
+  <script src="sanad-i18n.js" defer></script>
+  <script src="sanad-main.js" defer></script>
 </body>
 </html>

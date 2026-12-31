@@ -1,7 +1,7 @@
 {
-  "name": "sanad-server",
+  "name": "sanad-core-server",
   "version": "1.0.0",
-  "description": "خادم منظومة سند لإدارة التفعيل والرفع السحابي وتوجيه WebSocket والواجهة الثابتة",
+  "description": "سيرفر نظام سند الأساسي للتفعيل والرسائل والرفع السحابي",
   "private": true,
   "main": "server/server.js",
   "license": "UNLICENSED",

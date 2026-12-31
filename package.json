@@ -1,14 +1,14 @@
 {
-  "name": "sanad-backend",
+  "name": "sanad-global-server",
   "version": "1.0.0",
-  "description": "Backend server for Sanad messaging, signaling, vouchers, and treasury",
+  "description": "SANAD Global Backend Server (REST + WebSocket)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
-    "express": "^4.21.1",
+    "express": "^4.19.2",
     "ws": "^8.18.0"
   }
 }

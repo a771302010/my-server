@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#081226">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
@@ -24,7 +25,7 @@
           </div>
         </div>
 
-        <div id="lock-status" class="status-banner" role="status">جاهز لفتح الجلسة المشفرة</div>
+        <div id="lock-status" class="status-banner" role="status" aria-live="polite">جاهز لفتح الجلسة المشفرة</div>
 
         <form id="pin-form" class="pin-form" autocomplete="off">
           <label for="pin-input" class="field-label">رمز المرور الشخصي</label>
@@ -61,7 +62,7 @@
         <div class="biometric-panel">
           <div class="biometric-head">
             <span>التحقق البصري المحلي</span>
-            <span id="face-status" class="badge">غير مفعل</span>
+            <span id="face-status" class="badge" aria-live="polite">غير مفعل</span>
           </div>
           <div class="video-frame compact">
             <video id="face-video" autoplay playsinline muted></video>
@@ -84,13 +85,13 @@
           <span class="brand-badge">سند</span>
           <div class="identity-meta">
             <strong id="active-user-name">مستخدم سند</strong>
-            <span id="active-user-number" class="mono-number">88000000</span>
+            <span id="active-user-number" class="mono-number">غير مفعل</span>
           </div>
         </div>
 
         <div class="topbar-status">
-          <span id="network-indicator" class="pill pill-offline">غير متصل</span>
-          <span id="sync-indicator" class="pill pill-gold">مزامنة محلية</span>
+          <span id="network-indicator" class="pill pill-offline" aria-live="polite">غير متصل</span>
+          <span id="sync-indicator" class="pill pill-gold" aria-live="polite">مزامنة محلية</span>
         </div>
 
         <nav class="topbar-actions" aria-label="ادوات سريعة">
@@ -104,15 +105,15 @@
         <!-- القائمة الجانبية للتنقل -->
         <aside class="sidebar" aria-label="اقسام سند">
           <div class="tab-list" role="tablist">
-            <button class="tab-btn is-active" role="tab" data-tab="chats" aria-selected="true">المحادثات</button>
-            <button class="tab-btn" role="tab" data-tab="channels" aria-selected="false">الغرف والقنوات</button>
-            <button class="tab-btn" role="tab" data-tab="numbers" aria-selected="false">اصدار الارقام</button>
-            <button class="tab-btn" role="tab" data-tab="radio" aria-selected="false">الراديو المباشر</button>
-            <button class="tab-btn" role="tab" data-tab="sync" aria-selected="false">المزامنة والتشفير</button>
+            <button class="tab-btn is-active" type="button" role="tab" data-tab="chats" aria-selected="true">المحادثات</button>
+            <button class="tab-btn" type="button" role="tab" data-tab="channels" aria-selected="false">الغرف والقنوات</button>
+            <button class="tab-btn" type="button" role="tab" data-tab="numbers" aria-selected="false">اصدار الارقام</button>
+            <button class="tab-btn" type="button" role="tab" data-tab="radio" aria-selected="false">الراديو المباشر</button>
+            <button class="tab-btn" type="button" role="tab" data-tab="sync" aria-selected="false">المزامنة والتشفير</button>
           </div>
 
           <div class="sidebar-toolbar">
-            <input id="search-conversations" type="search" class="text-input" placeholder="بحث في المحادثات والارقام">
+            <input id="search-conversations" type="search" class="text-input" placeholder="بحث في المحادثات والارقام" aria-label="بحث في المحادثات والارقام">
             <button id="btn-new-chat" type="button" class="btn btn-primary btn-sm">محادثة جديدة</button>
           </div>
 
@@ -147,13 +148,14 @@
 
             <form id="message-form" class="composer">
               <button id="btn-attach-file" type="button" class="icon-btn" title="ارفاق ملف">ملف</button>
-              <input id="file-input" type="file" class="is-hidden">
+              <input id="file-input" type="file" class="is-hidden" accept=".pdf,.png,.jpg,.jpeg,.webp,.zip,.txt,.doc,.docx">
               <button id="btn-voice-record" type="button" class="icon-btn" title="تسجيل صوتي">صوت</button>
               <textarea
                 id="message-input"
                 class="composer-input"
                 rows="1"
                 placeholder="اكتب رسالتك المشفرة هنا"
+                aria-label="اكتب رسالتك المشفرة هنا"
               ></textarea>
               <button type="submit" class="btn btn-primary">ارسال</button>
             </form>
@@ -183,10 +185,12 @@
                 <input id="profile-region" type="text" class="text-input" placeholder="مثال: الساحل الغربي">
               </div>
               <div class="action-row">
-                <button type="submit" class="btn btn-primary">توليد رقم سند جديد</button>
+                <button type="submit" class="btn btn-primary">حفظ بيانات الهوية</button>
                 <button id="btn-export-identity" type="button" class="btn btn-secondary">حفظ بطاقة الهوية</button>
               </div>
             </form>
+
+            <!-- بطاقة القسائم تُحقن هنا بواسطة app.js -->
             <div id="issued-numbers-list" class="cards-grid"></div>
           </section>
 

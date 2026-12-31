@@ -12,6 +12,7 @@ const APP_ROOT = fs.existsSync(path.join(SERVER_DIR, "public"))
   ? SERVER_DIR
   : path.resolve(SERVER_DIR, "..");
 const PUBLIC_DIR = path.join(APP_ROOT, "public");
+const PREVIEW_DIR = path.join(PUBLIC_DIR, "sanad-v136-preview");
 const DATA_FILE = path.join(APP_ROOT, "sanad-server-data.json");
 const UPLOADS_DIR = path.join(APP_ROOT, "uploads");
 
@@ -27,6 +28,9 @@ const MIME_TYPES = {
   ".jpeg": "image/jpeg",
   ".webp": "image/webp",
   ".svg": "image/svg+xml",
+  ".pdf": "application/pdf",
+  ".zip": "application/zip",
+  ".txt": "text/plain; charset=utf-8",
   ".webm": "audio/webm",
   ".mp3": "audio/mpeg",
   ".wav": "audio/wav",
@@ -70,17 +74,21 @@ function loadDB() {
 let db = loadDB();
 let saveTimer = null;
 
+function flushDBNow() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  try {
+    const tmpFile = `${DATA_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), "utf8");
+    fs.renameSync(tmpFile, DATA_FILE);
+  } catch (err) {
+    console.error("خطأ في حفظ قاعدة البيانات:", err.message);
+  }
+}
+
 function persistDB() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try {
-      const tmpFile = `${DATA_FILE}.tmp`;
-      fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), "utf8");
-      fs.renameSync(tmpFile, DATA_FILE);
-    } catch (err) {
-      console.error("خطأ في حفظ قاعدة البيانات:", err.message);
-    }
-  }, 150);
+  saveTimer = setTimeout(flushDBNow, 150);
 }
 
 function sendJson(res, status, payload) {
@@ -88,6 +96,7 @@ function sendJson(res, status, payload) {
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Content-Length": Buffer.byteLength(body),
+    "X-Content-Type-Options": "nosniff",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name"
@@ -119,13 +128,21 @@ function getBearerToken(req) {
   return "";
 }
 
+function getSafeOrigin(req) {
+  const proto = String(req.headers["x-forwarded-proto"] || "http").toLowerCase() === "https"
+    ? "https"
+    : "http";
+  const hostHeader = String(req.headers.host || `localhost:${PORT}`).replace(/[^a-zA-Z0-9.:-]/g, "");
+  return `${proto}://${hostHeader || `localhost:${PORT}`}`;
+}
+
 function generateUniqueNumber(prefix) {
-  for (let i = 0; i < 50; i++) {
+  for (let i = 0; i < 80; i++) {
     const suffix = String(crypto.randomInt(100000, 999999));
-    const candidate = `${prefix}${suffix}`;
+    const candidate = `${prefix}${suffix}`.slice(0, 8);
     if (!db.numbers[candidate]) return candidate;
   }
-  return `${prefix}${Date.now().toString().slice(-6)}`;
+  return `${prefix}${Date.now().toString().slice(-5)}`.slice(0, 8);
 }
 
 function isCloudVoucherValid(code, planId) {
@@ -138,18 +155,30 @@ function isCloudVoucherValid(code, planId) {
   return false;
 }
 
-function serveStaticFile(filePath, res) {
-  const resolved = path.resolve(filePath);
-  if (!resolved.startsWith(path.resolve(PUBLIC_DIR) + path.sep)) {
-    return sendJson(res, 403, { error: "وصول غير مسموح" });
+function serveFromDir(baseDir, relPath, res) {
+  const resolved = path.resolve(baseDir, relPath);
+  const rootResolved = path.resolve(baseDir);
+  if (!resolved.startsWith(rootResolved + path.sep) && resolved !== rootResolved) {
+    sendJson(res, 403, { error: "وصول غير مسموح" });
+    return true;
   }
   if (!fs.existsSync(resolved) || fs.statSync(resolved).isDirectory()) {
     return false;
   }
   const ext = path.extname(resolved).toLowerCase();
-  res.writeHead(200, { "Content-Type": MIME_TYPES[ext] || "application/octet-stream" });
+  res.writeHead(200, {
+    "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
+    "X-Content-Type-Options": "nosniff"
+  });
   fs.createReadStream(resolved).pipe(res);
   return true;
+}
+
+function serveStaticFile(relPath, res) {
+  const cleanRel = relPath.replace(/^\/+/, "");
+  if (serveFromDir(PUBLIC_DIR, cleanRel, res)) return true;
+  if (fs.existsSync(PREVIEW_DIR) && serveFromDir(PREVIEW_DIR, cleanRel, res)) return true;
+  return false;
 }
 
 /* خريطة اتصالات WebSocket: number -> Set<socket> */
@@ -167,21 +196,21 @@ function unregisterSocket(num, socket) {
   if (set.size === 0) peersSocketMap.delete(num);
 }
 
-function encodeWsFrame(payloadText) {
+function encodeWsFrame(payloadText, opcode = 0x81) {
   const payload = Buffer.from(payloadText, "utf8");
   const len = payload.length;
   if (len < 126) {
-    return Buffer.concat([Buffer.from([0x81, len]), payload]);
+    return Buffer.concat([Buffer.from([opcode, len]), payload]);
   }
   if (len < 65536) {
     const header = Buffer.alloc(4);
-    header[0] = 0x81;
+    header[0] = opcode;
     header[1] = 126;
     header.writeUInt16BE(len, 2);
     return Buffer.concat([header, payload]);
   }
   const header = Buffer.alloc(10);
-  header[0] = 0x81;
+  header[0] = opcode;
   header[1] = 127;
   header.writeBigUInt64BE(BigInt(len), 2);
   return Buffer.concat([header, payload]);
@@ -190,16 +219,19 @@ function encodeWsFrame(payloadText) {
 function sendWsJson(socket, obj) {
   if (socket.destroyed || !socket.writable) return;
   try {
-    socket.write(encodeWsFrame(JSON.stringify(obj)));
+    socket.write(encodeWsFrame(JSON.stringify(obj), 0x81));
   } catch (_) {}
 }
 
-function routeWsPacket(fromNum, pkt) {
+function routeWsPacket(fromNum, fromSocket, pkt) {
   if (!pkt || typeof pkt !== "object") return;
   const targetNum = String(pkt.to || "").trim();
   if (!targetNum) return;
   const targets = peersSocketMap.get(targetNum);
-  if (!targets || targets.size === 0) return;
+  if (!targets || targets.size === 0) {
+    sendWsJson(fromSocket, { type: "offline_peer", to: targetNum, id: pkt.msg && pkt.msg.id });
+    return;
+  }
 
   const outgoing = { ...pkt, from: fromNum };
   if (outgoing.msg && typeof outgoing.msg === "object") {
@@ -210,7 +242,7 @@ function routeWsPacket(fromNum, pkt) {
   }
 }
 
-function parseWsFrames(buffer, onMessage) {
+function parseWsFrames(buffer, onMessage, onPing) {
   let offset = 0;
   while (offset + 2 <= buffer.length) {
     const b0 = buffer[offset];
@@ -245,10 +277,7 @@ function parseWsFrames(buffer, onMessage) {
     }
 
     if (opcode === 0x8) return { close: true, rest: Buffer.alloc(0) };
-    if (opcode === 0x9) {
-      offset = frameEnd;
-      continue;
-    }
+    if (opcode === 0x9 && onPing) onPing(data);
     if (opcode === 0x1 || opcode === 0x2) onMessage(data.toString("utf8"));
     offset = frameEnd;
   }
@@ -279,6 +308,7 @@ const server = http.createServer(async (req, res) => {
     const ext = path.extname(safeName).toLowerCase();
     res.writeHead(200, {
       "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
+      "X-Content-Type-Options": "nosniff",
       "Content-Disposition": `inline; filename="${encodeURIComponent(safeName)}"`
     });
     return fs.createReadStream(fullPath).pipe(res);
@@ -286,12 +316,12 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "GET") {
     if (pathname === "/" || pathname === "/index.html") {
-      if (serveStaticFile(path.join(PUBLIC_DIR, "index.html"), res)) return;
+      if (serveStaticFile("index.html", res)) return;
     }
     if (pathname.endsWith("/")) {
-      if (serveStaticFile(path.join(PUBLIC_DIR, pathname, "index.html"), res)) return;
+      if (serveStaticFile(path.join(pathname, "index.html"), res)) return;
     }
-    if (serveStaticFile(path.join(PUBLIC_DIR, pathname), res)) return;
+    if (serveStaticFile(pathname, res)) return;
   }
 
   if (req.method === "POST" && pathname === "/vouchers/redeem") {
@@ -301,8 +331,12 @@ const server = http.createServer(async (req, res) => {
       const code = String(body.code || "").trim().toUpperCase();
       const tier = TIERS[body.tierId] || TIERS.T1;
 
-      if (!code || code.length < 4) return sendJson(res, 400, { error: "أدخل رمز قسيمة صحيح" });
-      if (db.usedVouchers.includes(code)) return sendJson(res, 409, { error: "تم استخدام هذه القسيمة مسبقاً" });
+      if (!code || code.length < 4 || code.length > 64) {
+        return sendJson(res, 400, { error: "أدخل رمز قسيمة صحيح" });
+      }
+      if (db.usedVouchers.includes(code)) {
+        return sendJson(res, 409, { error: "تم استخدام هذه القسيمة مسبقاً" });
+      }
 
       const number = generateUniqueNumber(tier.prefix);
       const token = crypto.randomBytes(24).toString("hex");
@@ -337,6 +371,9 @@ const server = http.createServer(async (req, res) => {
       const voucherCode = String(body.voucherCode || "").trim().toUpperCase();
 
       if (!CLOUD_PLANS[planId]) return sendJson(res, 400, { error: "باقة سحابة غير معروفة" });
+      if (voucherCode && db.usedVouchers.includes(voucherCode)) {
+        return sendJson(res, 409, { error: "تم استخدام رمز القسيمة مسبقاً" });
+      }
       if (!isCloudVoucherValid(voucherCode, planId)) {
         return sendJson(res, 400, { error: "رمز قسيمة السحابة غير مطابق للباقة" });
       }
@@ -344,7 +381,7 @@ const server = http.createServer(async (req, res) => {
       const expiry = new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString();
       session.cloudPlan = planId;
       session.cloudExpiry = expiry;
-      if (voucherCode && !db.usedVouchers.includes(voucherCode)) db.usedVouchers.push(voucherCode);
+      if (voucherCode) db.usedVouchers.push(voucherCode);
       persistDB();
 
       return sendJson(res, 200, {
@@ -383,8 +420,11 @@ const server = http.createServer(async (req, res) => {
       session.cloudUsedMb = nextUsedMb;
       persistDB();
 
-      const origin = `${req.headers["x-forwarded-proto"] || "http"}://${req.headers.host || `localhost:${PORT}`}`;
-      return sendJson(res, 200, { ok: true, url: `${origin}/uploads/${storedName}`, cloudUsedMb: nextUsedMb });
+      return sendJson(res, 200, {
+        ok: true,
+        url: `${getSafeOrigin(req)}/uploads/${storedName}`,
+        cloudUsedMb: nextUsedMb
+      });
     } catch (err) {
       return sendJson(res, 400, { error: err.message || "فشل رفع الملف" });
     }
@@ -426,14 +466,22 @@ server.on("upgrade", (req, socket) => {
 
   socket.on("data", (chunk) => {
     rxBuf = Buffer.concat([rxBuf, chunk]);
-    const parsed = parseWsFrames(rxBuf, (text) => {
-      try {
-        const pkt = JSON.parse(text);
-        if (pkt.type === "msg" || pkt.type === "presence" || pkt.type === "webrtc") {
-          routeWsPacket(num, pkt);
+    const parsed = parseWsFrames(
+      rxBuf,
+      (text) => {
+        try {
+          const pkt = JSON.parse(text);
+          if (pkt.type === "msg" || pkt.type === "presence" || pkt.type === "webrtc") {
+            routeWsPacket(num, socket, pkt);
+          }
+        } catch (_) {}
+      },
+      (pingData) => {
+        if (!socket.destroyed && socket.writable) {
+          socket.write(encodeWsFrame(pingData.toString("utf8"), 0x8a));
         }
-      } catch (_) {}
-    });
+      }
+    );
     rxBuf = parsed.rest;
     if (parsed.close) socket.destroy();
   });
@@ -443,6 +491,13 @@ server.on("upgrade", (req, socket) => {
   socket.on("end", cleanup);
   socket.on("error", cleanup);
 });
+
+for (const sig of ["SIGINT", "SIGTERM"]) {
+  process.on(sig, () => {
+    flushDBNow();
+    server.close(() => process.exit(0));
+  });
+}
 
 server.listen(PORT, HOST, () => {
   console.log(`سيرفر سند يعمل على http://${HOST}:${PORT}`);

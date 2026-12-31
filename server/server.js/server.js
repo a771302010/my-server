@@ -7,11 +7,31 @@ const crypto = require("crypto");
 
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || "0.0.0.0";
-const ROOT_DIR = __dirname;
-const DATA_FILE = path.join(ROOT_DIR, "sanad-server-data.json");
-const UPLOADS_DIR = path.join(ROOT_DIR, "uploads");
+const SERVER_DIR = __dirname;
+const APP_ROOT = fs.existsSync(path.join(SERVER_DIR, "public"))
+  ? SERVER_DIR
+  : path.resolve(SERVER_DIR, "..");
+const PUBLIC_DIR = path.join(APP_ROOT, "public");
+const DATA_FILE = path.join(APP_ROOT, "sanad-server-data.json");
+const UPLOADS_DIR = path.join(APP_ROOT, "uploads");
 
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+  ".webm": "audio/webm",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg"
+};
 
 const TIERS = {
   T1:  { id: "T1",  prefix: "881",  priceUsd: 1 },
@@ -29,8 +49,8 @@ const CLOUD_PLANS = {
 
 const DEFAULT_DB = {
   usedVouchers: [],
-  sessions: {}, // token -> { number, tierId, cloudPlan, cloudExpiry, cloudUsedMb, createdAt }
-  numbers: {}   // number -> { token, tierId }
+  sessions: {},
+  numbers: {}
 };
 
 function loadDB() {
@@ -54,7 +74,9 @@ function persistDB() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     try {
-      fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2), "utf8");
+      const tmpFile = `${DATA_FILE}.tmp`;
+      fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), "utf8");
+      fs.renameSync(tmpFile, DATA_FILE);
     } catch (err) {
       console.error("خطأ في حفظ قاعدة البيانات:", err.message);
     }
@@ -107,13 +129,27 @@ function generateUniqueNumber(prefix) {
 }
 
 function isCloudVoucherValid(code, planId) {
-  if (!code) return true; // يسمح بالاختبار المباشر إذا لم يُرسل كود في بيئة التطوير
-  const normalized = code.toUpperCase();
+  const normalized = String(code || "").trim().toUpperCase();
+  if (!normalized) return process.env.ALLOW_DEV_VOUCHERS === "1";
   if (normalized.startsWith("SND-CLD")) return true;
   if (planId === "CLOUD_5G" && normalized.includes("5")) return true;
   if (planId === "CLOUD_25G" && normalized.includes("25")) return true;
   if (planId === "CLOUD_100G" && normalized.includes("100")) return true;
   return false;
+}
+
+function serveStaticFile(filePath, res) {
+  const resolved = path.resolve(filePath);
+  if (!resolved.startsWith(path.resolve(PUBLIC_DIR) + path.sep)) {
+    return sendJson(res, 403, { error: "وصول غير مسموح" });
+  }
+  if (!fs.existsSync(resolved) || fs.statSync(resolved).isDirectory()) {
+    return false;
+  }
+  const ext = path.extname(resolved).toLowerCase();
+  res.writeHead(200, { "Content-Type": MIME_TYPES[ext] || "application/octet-stream" });
+  fs.createReadStream(resolved).pipe(res);
+  return true;
 }
 
 /* خريطة اتصالات WebSocket: number -> Set<socket> */
@@ -167,7 +203,7 @@ function routeWsPacket(fromNum, pkt) {
 
   const outgoing = { ...pkt, from: fromNum };
   if (outgoing.msg && typeof outgoing.msg === "object") {
-    outgoing.msg = { ...outgoing.msg, from: fromNum, to: targetNum, status: "read" };
+    outgoing.msg = { ...outgoing.msg, from: fromNum, to: targetNum, status: "delivered" };
   }
   for (const sock of targets) {
     sendWsJson(sock, outgoing);
@@ -208,17 +244,12 @@ function parseWsFrames(buffer, onMessage) {
       data = unmasked;
     }
 
-    if (opcode === 0x8) {
-      return { close: true, rest: Buffer.alloc(0) };
-    }
+    if (opcode === 0x8) return { close: true, rest: Buffer.alloc(0) };
     if (opcode === 0x9) {
-      // Pong
       offset = frameEnd;
       continue;
     }
-    if (opcode === 0x1 || opcode === 0x2) {
-      onMessage(data.toString("utf8"));
-    }
+    if (opcode === 0x1 || opcode === 0x2) onMessage(data.toString("utf8"));
     offset = frameEnd;
   }
   return { close: false, rest: buffer.subarray(offset) };
@@ -226,7 +257,7 @@ function parseWsFrames(buffer, onMessage) {
 
 const server = http.createServer(async (req, res) => {
   const urlObj = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
-  const pathname = urlObj.pathname;
+  const pathname = decodeURIComponent(urlObj.pathname);
 
   if (req.method === "OPTIONS") {
     res.writeHead(204, {
@@ -237,34 +268,32 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
-  // 1) تقديم واجهة سند (index.html)
-  if (req.method === "GET" && (pathname === "/" || pathname === "/index.html")) {
-    const indexPath = path.join(ROOT_DIR, "index.html");
-    if (fs.existsSync(indexPath)) {
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      return fs.createReadStream(indexPath).pipe(res);
-    }
-    return sendJson(res, 404, { error: "ملف index.html غير موجود" });
-  }
-
-  // 2) فحص صحة السيرفر
   if (req.method === "GET" && pathname === "/health") {
     return sendJson(res, 200, { ok: true, service: "sanad-backend", onlinePeers: peersSocketMap.size });
   }
 
-  // 3) خدمة الملفات المرفوعة سحابياً
   if (req.method === "GET" && pathname.startsWith("/uploads/")) {
     const safeName = path.basename(pathname);
     const fullPath = path.join(UPLOADS_DIR, safeName);
     if (!fs.existsSync(fullPath)) return sendJson(res, 404, { error: "الملف غير موجود" });
+    const ext = path.extname(safeName).toLowerCase();
     res.writeHead(200, {
-      "Content-Type": "application/octet-stream",
+      "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
       "Content-Disposition": `inline; filename="${encodeURIComponent(safeName)}"`
     });
     return fs.createReadStream(fullPath).pipe(res);
   }
 
-  // 4) تفعيل رقم عبر قسيمة موزع
+  if (req.method === "GET") {
+    if (pathname === "/" || pathname === "/index.html") {
+      if (serveStaticFile(path.join(PUBLIC_DIR, "index.html"), res)) return;
+    }
+    if (pathname.endsWith("/")) {
+      if (serveStaticFile(path.join(PUBLIC_DIR, pathname, "index.html"), res)) return;
+    }
+    if (serveStaticFile(path.join(PUBLIC_DIR, pathname), res)) return;
+  }
+
   if (req.method === "POST" && pathname === "/vouchers/redeem") {
     try {
       const raw = await readBody(req, 1024 * 1024);
@@ -272,12 +301,8 @@ const server = http.createServer(async (req, res) => {
       const code = String(body.code || "").trim().toUpperCase();
       const tier = TIERS[body.tierId] || TIERS.T1;
 
-      if (!code || code.length < 4) {
-        return sendJson(res, 400, { error: "أدخل رمز قسيمة صحيح" });
-      }
-      if (db.usedVouchers.includes(code)) {
-        return sendJson(res, 409, { error: "تم استخدام هذه القسيمة مسبقاً" });
-      }
+      if (!code || code.length < 4) return sendJson(res, 400, { error: "أدخل رمز قسيمة صحيح" });
+      if (db.usedVouchers.includes(code)) return sendJson(res, 409, { error: "تم استخدام هذه القسيمة مسبقاً" });
 
       const number = generateUniqueNumber(tier.prefix);
       const token = crypto.randomBytes(24).toString("hex");
@@ -294,19 +319,12 @@ const server = http.createServer(async (req, res) => {
       db.numbers[number] = { token, tierId: tier.id };
       persistDB();
 
-      return sendJson(res, 200, {
-        ok: true,
-        number,
-        token,
-        tierId: tier.id,
-        priceUsd: tier.priceUsd
-      });
+      return sendJson(res, 200, { ok: true, number, token, tierId: tier.id, priceUsd: tier.priceUsd });
     } catch (err) {
       return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
     }
   }
 
-  // 5) تفعيل اشتراك السحابة السنوي
   if (req.method === "POST" && pathname === "/subscriptions/cloud") {
     try {
       const token = getBearerToken(req);
@@ -326,9 +344,7 @@ const server = http.createServer(async (req, res) => {
       const expiry = new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString();
       session.cloudPlan = planId;
       session.cloudExpiry = expiry;
-      if (voucherCode && !db.usedVouchers.includes(voucherCode)) {
-        db.usedVouchers.push(voucherCode);
-      }
+      if (voucherCode && !db.usedVouchers.includes(voucherCode)) db.usedVouchers.push(voucherCode);
       persistDB();
 
       return sendJson(res, 200, {
@@ -342,7 +358,6 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // 6) الرفع السحابي للملفات والوسائط
   if (req.method === "POST" && pathname === "/cloud/upload") {
     try {
       const token = getBearerToken(req);
@@ -358,9 +373,7 @@ const server = http.createServer(async (req, res) => {
       const fileBuf = await readBody(req, 20 * 1024 * 1024);
       const sizeMb = Number((fileBuf.length / (1024 * 1024)).toFixed(2));
       const nextUsedMb = Number(((session.cloudUsedMb || 0) + sizeMb).toFixed(2));
-      if (nextUsedMb > plan.quotaMb) {
-        return sendJson(res, 413, { error: "تم تجاوز سعة الباقة السحابية السنوية" });
-      }
+      if (nextUsedMb > plan.quotaMb) return sendJson(res, 413, { error: "تم تجاوز سعة الباقة السحابية السنوية" });
 
       const rawName = decodeURIComponent(String(req.headers["x-file-name"] || "attachment.bin"));
       const cleanName = path.basename(rawName).replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -371,11 +384,7 @@ const server = http.createServer(async (req, res) => {
       persistDB();
 
       const origin = `${req.headers["x-forwarded-proto"] || "http"}://${req.headers.host || `localhost:${PORT}`}`;
-      return sendJson(res, 200, {
-        ok: true,
-        url: `${origin}/uploads/${storedName}`,
-        cloudUsedMb: nextUsedMb
-      });
+      return sendJson(res, 200, { ok: true, url: `${origin}/uploads/${storedName}`, cloudUsedMb: nextUsedMb });
     } catch (err) {
       return sendJson(res, 400, { error: err.message || "فشل رفع الملف" });
     }
@@ -384,7 +393,6 @@ const server = http.createServer(async (req, res) => {
   return sendJson(res, 404, { error: "المسار غير موجود" });
 });
 
-// ترقية الاتصال إلى WebSocket للرسائل والحضور و WebRTC
 server.on("upgrade", (req, socket) => {
   const urlObj = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const num = String(urlObj.searchParams.get("num") || "").trim();
@@ -437,5 +445,5 @@ server.on("upgrade", (req, socket) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`سيرفر سند يعمل على http://localhost:${PORT}`);
+  console.log(`سيرفر سند يعمل على http://${HOST}:${PORT}`);
 });

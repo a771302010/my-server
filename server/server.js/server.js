@@ -9,6 +9,8 @@ const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || "0.0.0.0";
 const ALLOW_DEV_VOUCHERS = process.env.ALLOW_DEV_VOUCHERS === "1";
 const ADMIN_KEY = String(process.env.SANAD_ADMIN_KEY || "").trim();
+const MAX_BODY_BYTES = Number(process.env.SANAD_MAX_BODY_BYTES || 25 * 1024 * 1024);
+const MAX_UPLOAD_BYTES = Number(process.env.SANAD_MAX_UPLOAD_BYTES || 20 * 1024 * 1024);
 
 const SERVER_DIR = __dirname;
 
@@ -50,6 +52,7 @@ fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
 const SIGNAL_TTL_MS = 180 * 1000;
 const ACTIVITY_TTL_MS = 12 * 1000;
+const TAB_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_OFFLINE_PER_PEER = 200;
 const MAX_CALL_SIGNALS_PER_PEER = 100;
 const VALID_MODES = new Set(["online", "stealth", "offline"]);
@@ -98,7 +101,7 @@ const DEFAULT_DB = {
   offlineInbox: {},
   callSignals: {},
   presencePrefs: {},
-  rooms: [{ code: "ROOM-8801", title: "غرفة سند المغلقة", createdAt: new Date().toISOString() }],
+  rooms: [{ code: "ROOM-8801", title: "غرفة Sanad المغلقة", createdAt: new Date().toISOString() }],
   deletedMessageIds: []
 };
 
@@ -144,6 +147,20 @@ function persistDB() {
   saveTimer = setTimeout(flushDBNow, 150);
 }
 
+/* Rate Limiter بسيط في الذاكرة لتخفيف إساءة الاستخدام */
+const rateBuckets = new Map();
+function isRateLimited(ip, bucket = "api", limit = 120, windowMs = 60000) {
+  const now = Date.now();
+  const key = `${bucket}:${ip}`;
+  const entry = rateBuckets.get(key);
+  if (!entry || now - entry.start > windowMs) {
+    rateBuckets.set(key, { start: now, count: 1 });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > limit;
+}
+
 function sendJson(res, status, payload) {
   const body = JSON.stringify(payload);
   res.writeHead(status, {
@@ -158,7 +175,7 @@ function sendJson(res, status, payload) {
   res.end(body);
 }
 
-function readBody(req, maxBytes = 25 * 1024 * 1024) {
+function readBody(req, maxBytes = MAX_BODY_BYTES) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
@@ -169,7 +186,7 @@ function readBody(req, maxBytes = 25 * 1024 * 1024) {
       total += chunk.length;
       if (total > maxBytes) {
         settled = true;
-        reject(new Error("حجم الملف يتجاوز الحد المسموح"));
+        reject(new Error("حجم البيانات يتجاوز الحد المسموح"));
         req.destroy();
         return;
       }
@@ -299,7 +316,8 @@ function serveFromDir(baseDir, relPath, res, isHead = false) {
   res.writeHead(200, {
     "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
     "Content-Length": stat.size,
-    "X-Content-Type-Options": "nosniff"
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": ext === ".html" ? "no-cache" : "public, max-age=300"
   });
   if (isHead) {
     res.end();
@@ -312,13 +330,24 @@ function serveFromDir(baseDir, relPath, res, isHead = false) {
 function serveStaticFile(relPath, res, isHead = false) {
   const cleanRel = String(relPath || "").replace(/^\/+/, "");
   if (!cleanRel) return false;
-  if (serveFromDir(PUBLIC_DIR, cleanRel, res, isHead)) return true;
   if (serveFromDir(PREVIEW_DIR, cleanRel, res, isHead)) return true;
+  if (serveFromDir(PUBLIC_DIR, cleanRel, res, isHead)) return true;
   return false;
+}
+
+function isAuthorizedAdmin(req) {
+  if (!ADMIN_KEY) return false;
+  const headerKey = String(req.headers["x-admin-key"] || "").trim();
+  if (!headerKey) return false;
+  const a = Buffer.from(headerKey, "utf8");
+  const b = Buffer.from(ADMIN_KEY, "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
 }
 
 /* خرائط الاتصال والحضور والنشاط اللحظي */
 const peersSocketMap = new Map();
+const activeSockets = new Set();
 const lastSeenMap = new Map();
 const activityMap = new Map();
 const tabRegistry = new Map();
@@ -382,12 +411,14 @@ function getPeerPresenceSnapshot(targetNum, viewerNum = "") {
 }
 
 function registerSocket(num, socket) {
+  activeSockets.add(socket);
   if (!peersSocketMap.has(num)) peersSocketMap.set(num, new Set());
   peersSocketMap.get(num).add(socket);
   markSeen(num);
 }
 
 function unregisterSocket(num, socket) {
+  activeSockets.delete(socket);
   const set = peersSocketMap.get(num);
   if (!set) return;
   set.delete(socket);
@@ -581,13 +612,22 @@ function parseWsFrames(buffer, onMessage, onPing) {
   return { close: false, rest: buffer.subarray(offset) };
 }
 
-function isAuthorizedAdmin(req) {
-  if (!ADMIN_KEY) return false;
-  const headerKey = String(req.headers["x-admin-key"] || "").trim();
-  return headerKey.length > 0 && headerKey === ADMIN_KEY;
-}
+/* تنظيف دوري للذاكرة المؤقتة */
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of activityMap.entries()) {
+    if (now - v.updatedAt > ACTIVITY_TTL_MS * 2) activityMap.delete(k);
+  }
+  for (const [k, v] of tabRegistry.entries()) {
+    if (now - v.updatedAt > TAB_TTL_MS) tabRegistry.delete(k);
+  }
+  for (const [k, v] of rateBuckets.entries()) {
+    if (now - v.start > 120000) rateBuckets.delete(k);
+  }
+}, 60000).unref();
 
 const server = http.createServer(async (req, res) => {
+  const clientIp = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
   const urlObj = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const pathname = decodeURIComponent(urlObj.pathname);
   const isHead = req.method === "HEAD";
@@ -601,14 +641,20 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
 
+  if (req.method === "POST" && isRateLimited(clientIp, "post", 90, 60000)) {
+    return sendJson(res, 429, { error: "تم تجاوز حد الطلبات المؤقت" });
+  }
+
   if ((req.method === "GET" || isHead) && pathname === "/health") {
     const rtc = buildIceServers();
     return sendJson(res, 200, {
       ok: true,
       service: "sanad-core-backend",
+      previewDirExists: fs.existsSync(PREVIEW_DIR),
       devVouchers: ALLOW_DEV_VOUCHERS,
       adminConfigured: Boolean(ADMIN_KEY),
       onlinePeers: peersSocketMap.size,
+      activeSockets: activeSockets.size,
       turnConfigured: rtc.turnConfigured,
       roomsCount: db.rooms.length,
       ordersCount: db.orders.length
@@ -617,6 +663,15 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "GET" && pathname === "/rtc/config") {
     return sendJson(res, 200, { ok: true, ...buildIceServers() });
+  }
+
+  if (req.method === "GET" && pathname === "/radio/meta") {
+    return sendJson(res, 200, {
+      ok: true,
+      brand: "Sanad",
+      lighting: "french-soft",
+      supportsExternalStream: true
+    });
   }
 
   if (req.method === "GET" && pathname === "/session/me") {
@@ -814,7 +869,7 @@ const server = http.createServer(async (req, res) => {
       if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
       const body = parseJsonBody(await readBody(req, 1024 * 1024));
       const code = String(body.code || `ROOM-${crypto.randomInt(1000, 9999)}`).trim().toUpperCase();
-      const title = String(body.title || "غرفة سند").trim();
+      const title = String(body.title || "غرفة Sanad").trim();
       if (!db.rooms.some((r) => r.code === code)) {
         db.rooms.unshift({ code, title, owner: session.number, createdAt: new Date().toISOString() });
         db.rooms = db.rooms.slice(-200);
@@ -844,7 +899,6 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  /* دورة الطلبات والدفع الداخلي (بدون كشف الحساب البنكي الخام) */
   if (req.method === "POST" && pathname === "/orders/create") {
     try {
       const body = parseJsonBody(await readBody(req, 64 * 1024));
@@ -1084,7 +1138,7 @@ const server = http.createServer(async (req, res) => {
     try {
       const token = getBearerToken(req);
       const session = db.sessions[token];
-      if (!session) return sendJson(res, 401, { error: "يلزم تسجيل الدخول برقم سند مفعل" });
+      if (!session) return sendJson(res, 401, { error: "يلزم تسجيل الدخول برقم Sanad مفعل" });
 
       const plan = CLOUD_PLANS[session.cloudPlan];
       const activeExpiry = session.cloudExpiry ? new Date(session.cloudExpiry).getTime() : 0;
@@ -1092,7 +1146,7 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 403, { error: "الرفع السحابي يتطلب اشتراكاً سنوياً نشطاً" });
       }
 
-      const fileBuf = await readBody(req, 20 * 1024 * 1024);
+      const fileBuf = await readBody(req, MAX_UPLOAD_BYTES);
       const sizeMb = Number((fileBuf.length / (1024 * 1024)).toFixed(2));
       const nextUsedMb = Number(((session.cloudUsedMb || 0) + sizeMb).toFixed(2));
       if (nextUsedMb > plan.quotaMb) return sendJson(res, 413, { error: "تم تجاوز سعة الباقة السحابية السنوية" });
@@ -1210,11 +1264,21 @@ server.on("upgrade", (req, socket) => {
   socket.on("error", cleanup);
 });
 
+let shuttingDown = false;
+function shutdown(sig) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`إيقاف السيرفر (${sig}) وحفظ البيانات...`);
+  flushDBNow();
+  for (const sock of activeSockets) {
+    try { sock.destroy(); } catch (_) {}
+  }
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 4000).unref();
+}
+
 for (const sig of ["SIGINT", "SIGTERM"]) {
-  process.on(sig, () => {
-    flushDBNow();
-    server.close(() => process.exit(0));
-  });
+  process.on(sig, () => shutdown(sig));
 }
 
 process.on("uncaughtException", (err) => {
@@ -1227,7 +1291,7 @@ process.on("unhandledRejection", (reason) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`سيرفر الجذر (سند) يعمل على http://${HOST}:${PORT}`);
+  console.log(`سيرفر الجذر (Sanad) يعمل على http://${HOST}:${PORT}`);
   console.log(`جذر التطبيق: ${APP_ROOT}`);
   console.log(`ملف البيانات: ${DATA_FILE}`);
 });

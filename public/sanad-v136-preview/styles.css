@@ -41,6 +41,12 @@ body {
   line-height: 1.55;
   -webkit-text-size-adjust: 100%;
   overflow-x: hidden;
+  scrollbar-color: var(--navy-700) var(--navy-950);
+  scrollbar-width: thin;
+}
+
+body.sanad-booting #main-shell {
+  opacity: 0;
 }
 
 body.bg-arabesque {
@@ -188,12 +194,15 @@ body.bg-arabesque {
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.text-input:focus,
-.code-box:focus,
-.composer-input:focus {
+.text-input:focus-visible,
+.code-box:focus-visible,
+.composer-input:focus-visible,
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.tab-btn:focus-visible {
   outline: none;
   border-color: var(--gold-primary);
-  box-shadow: 0 0 0 3px rgba(212, 166, 74, 0.18);
+  box-shadow: 0 0 0 3px rgba(212, 166, 74, 0.22);
 }
 
 .pin-input {
@@ -301,6 +310,7 @@ body.bg-arabesque {
   border: 1px solid var(--border-gold);
   background: var(--gold-soft);
   color: var(--gold-bright);
+  white-space: nowrap;
 }
 
 .pill-offline {
@@ -357,6 +367,7 @@ body.bg-arabesque {
   flex-direction: column;
   height: 100dvh;
   overflow: hidden;
+  transition: opacity 0.18s ease;
 }
 
 .topbar {
@@ -493,6 +504,14 @@ body.bg-arabesque {
   border-radius: var(--radius-md);
 }
 
+.panel-header h2,
+.modal-head h2,
+.card h3 {
+  margin: 0;
+  color: var(--gold-bright);
+  font-size: 1.08rem;
+}
+
 .thread-peer {
   display: flex;
   flex-direction: column;
@@ -515,6 +534,10 @@ body.bg-arabesque {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.messages-list .card audio {
+  accent-color: var(--gold-primary);
 }
 
 .voice-bar {
@@ -557,6 +580,18 @@ body.bg-arabesque {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: 16px;
+}
+
+#sanad-voucher-card,
+#sanad-cloud-card {
+  border-color: var(--border-gold);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#sanad-voucher-history {
+  margin-top: 4px;
 }
 
 .cards-grid {
@@ -671,6 +706,12 @@ body.bg-arabesque {
   }
 
   .topbar-status {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar-status .pill-gold {
     display: none;
   }
 }
@@ -688,5 +729,19 @@ body.bg-arabesque {
   .composer {
     gap: 6px;
     padding: 8px;
+  }
+
+  .btn,
+  .icon-btn {
+    padding: 9px 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
   }
 }

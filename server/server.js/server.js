@@ -8,6 +8,7 @@ const crypto = require("crypto");
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || "0.0.0.0";
 const ALLOW_DEV_VOUCHERS = process.env.ALLOW_DEV_VOUCHERS === "1";
+const ADMIN_KEY = String(process.env.SANAD_ADMIN_KEY || "").trim();
 
 const SERVER_DIR = __dirname;
 
@@ -83,13 +84,15 @@ const TIERS = {
 };
 
 const CLOUD_PLANS = {
-  CLOUD_5G:   { id: "CLOUD_5G",   quotaMb: 5 * 1024 },
-  CLOUD_25G:  { id: "CLOUD_25G",  quotaMb: 25 * 1024 },
-  CLOUD_100G: { id: "CLOUD_100G", quotaMb: 100 * 1024 }
+  CLOUD_5G:   { id: "CLOUD_5G",   quotaMb: 5 * 1024,   priceUsd: 5 },
+  CLOUD_25G:  { id: "CLOUD_25G",  quotaMb: 25 * 1024,  priceUsd: 10 },
+  CLOUD_100G: { id: "CLOUD_100G", quotaMb: 100 * 1024, priceUsd: 20 }
 };
 
 const DEFAULT_DB = {
   usedVouchers: [],
+  issuedVouchers: {},
+  orders: [],
   sessions: {},
   numbers: {},
   offlineInbox: {},
@@ -105,6 +108,8 @@ function loadDB() {
       const parsed = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
       return {
         usedVouchers: Array.isArray(parsed.usedVouchers) ? parsed.usedVouchers : [],
+        issuedVouchers: parsed.issuedVouchers && typeof parsed.issuedVouchers === "object" ? parsed.issuedVouchers : {},
+        orders: Array.isArray(parsed.orders) ? parsed.orders : [],
         sessions: parsed.sessions && typeof parsed.sessions === "object" ? parsed.sessions : {},
         numbers: parsed.numbers && typeof parsed.numbers === "object" ? parsed.numbers : {},
         offlineInbox: parsed.offlineInbox && typeof parsed.offlineInbox === "object" ? parsed.offlineInbox : {},
@@ -148,7 +153,7 @@ function sendJson(res, status, payload) {
     "Cache-Control": "no-store",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET,HEAD,POST,OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name"
+    "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name,X-Admin-Key"
   });
   res.end(body);
 }
@@ -222,9 +227,31 @@ function generateUniqueNumber(prefix) {
   return `${cleanPrefix}${Date.now().toString().slice(-5)}`.slice(0, 8);
 }
 
+function normalizeSessionNumbers(session) {
+  if (!session || typeof session !== "object") return [];
+  const set = new Set();
+  if (Array.isArray(session.numbers)) {
+    for (const n of session.numbers) {
+      const c = cleanNumber(n);
+      if (c) set.add(c);
+    }
+  }
+  const active = cleanNumber(session.number);
+  if (active) set.add(active);
+  session.numbers = Array.from(set);
+  if (!session.number && session.numbers.length) {
+    session.number = session.numbers[0];
+  }
+  return session.numbers;
+}
+
 function isCloudVoucherValid(code, planId) {
   const normalized = String(code || "").trim().toUpperCase();
   if (!normalized) return ALLOW_DEV_VOUCHERS;
+  const issued = db.issuedVouchers[normalized];
+  if (issued) {
+    return !issued.used && issued.itemType === "cloud" && (!issued.itemId || issued.itemId === planId);
+  }
   if (ALLOW_DEV_VOUCHERS) return true;
   if (normalized.startsWith("SND-CLD")) return true;
   if (planId === "CLOUD_5G" && normalized.includes("5")) return true;
@@ -293,7 +320,7 @@ function serveStaticFile(relPath, res, isHead = false) {
 /* خرائط الاتصال والحضور والنشاط اللحظي */
 const peersSocketMap = new Map();
 const lastSeenMap = new Map();
-const activityMap = new Map(); // key: `${fromNum}:${toNum}` -> { activity, mediaId, updatedAt }
+const activityMap = new Map();
 const tabRegistry = new Map();
 
 function getPresenceMode(num) {
@@ -554,6 +581,12 @@ function parseWsFrames(buffer, onMessage, onPing) {
   return { close: false, rest: buffer.subarray(offset) };
 }
 
+function isAuthorizedAdmin(req) {
+  if (!ADMIN_KEY) return false;
+  const headerKey = String(req.headers["x-admin-key"] || "").trim();
+  return headerKey.length > 0 && headerKey === ADMIN_KEY;
+}
+
 const server = http.createServer(async (req, res) => {
   const urlObj = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const pathname = decodeURIComponent(urlObj.pathname);
@@ -563,7 +596,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(204, {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET,HEAD,POST,OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name"
+      "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name,X-Admin-Key"
     });
     return res.end();
   }
@@ -574,9 +607,11 @@ const server = http.createServer(async (req, res) => {
       ok: true,
       service: "sanad-core-backend",
       devVouchers: ALLOW_DEV_VOUCHERS,
+      adminConfigured: Boolean(ADMIN_KEY),
       onlinePeers: peersSocketMap.size,
       turnConfigured: rtc.turnConfigured,
-      roomsCount: db.rooms.length
+      roomsCount: db.rooms.length,
+      ordersCount: db.orders.length
     });
   }
 
@@ -588,11 +623,13 @@ const server = http.createServer(async (req, res) => {
     const token = getBearerToken(req);
     const session = db.sessions[token];
     if (!session) return sendJson(res, 401, { ok: false, error: "جلسة غير صالحة" });
+    const numbers = normalizeSessionNumbers(session);
     const pref = getPresenceMode(session.number);
     const pendingInbox = (db.offlineInbox[session.number] || []).length;
     return sendJson(res, 200, {
       ok: true,
       number: session.number,
+      numbers,
       tierId: session.tierId,
       cloudPlan: session.cloudPlan || "",
       cloudExpiry: session.cloudExpiry || "",
@@ -603,6 +640,25 @@ const server = http.createServer(async (req, res) => {
       lastSeen: pref.mode === "online" ? (lastSeenMap.get(session.number) || null) : null,
       pendingInbox
     });
+  }
+
+  if (req.method === "POST" && pathname === "/session/switch-number") {
+    try {
+      const token = getBearerToken(req);
+      const session = db.sessions[token];
+      if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+      const body = parseJsonBody(await readBody(req, 64 * 1024));
+      const target = cleanNumber(body.number);
+      const numbers = normalizeSessionNumbers(session);
+      if (!target || !numbers.includes(target)) {
+        return sendJson(res, 400, { error: "الرقم غير مرتبط بهذه الجلسة" });
+      }
+      session.number = target;
+      persistDB();
+      return sendJson(res, 200, { ok: true, number: session.number, numbers });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "تعذر تبديل الرقم" });
+    }
   }
 
   if (req.method === "POST" && pathname === "/presence/mode") {
@@ -788,6 +844,111 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  /* دورة الطلبات والدفع الداخلي (بدون كشف الحساب البنكي الخام) */
+  if (req.method === "POST" && pathname === "/orders/create") {
+    try {
+      const body = parseJsonBody(await readBody(req, 64 * 1024));
+      const itemType = body.itemType === "cloud" ? "cloud" : "number";
+      const itemId = String(body.itemId || (itemType === "cloud" ? "CLOUD_5G" : "T1")).trim().toUpperCase();
+      const priceUsd =
+        itemType === "number"
+          ? (TIERS[itemId] ? TIERS[itemId].priceUsd : 1)
+          : (CLOUD_PLANS[itemId] ? CLOUD_PLANS[itemId].priceUsd : 5);
+
+      const orderId = `ORD-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+      const order = {
+        orderId,
+        itemType,
+        itemId,
+        priceUsd,
+        buyerName: String(body.buyerName || "").trim().slice(0, 80),
+        country: String(body.country || "").trim().slice(0, 40),
+        contactEmail: String(body.contactEmail || "").trim().slice(0, 120),
+        status: "pending_payment",
+        proofRef: "",
+        voucherCode: "",
+        createdAt: new Date().toISOString()
+      };
+      db.orders.unshift(order);
+      db.orders = db.orders.slice(-2000);
+      persistDB();
+      return sendJson(res, 200, { ok: true, order });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "تعذر إنشاء الطلب" });
+    }
+  }
+
+  if (req.method === "POST" && pathname === "/orders/submit-proof") {
+    try {
+      const body = parseJsonBody(await readBody(req, 64 * 1024));
+      const orderId = String(body.orderId || "").trim().toUpperCase();
+      const proofRef = String(body.proofRef || "").trim().slice(0, 120);
+      if (!orderId || !proofRef) {
+        return sendJson(res, 400, { error: "رقم الطلب ورقم المرجع/الحوالة مطلوبان" });
+      }
+      const order = db.orders.find((o) => o.orderId === orderId);
+      if (!order) return sendJson(res, 404, { error: "الطلب غير موجود" });
+      if (order.status !== "paid") {
+        order.proofRef = proofRef;
+        order.status = "pending_verification";
+        order.proofSubmittedAt = new Date().toISOString();
+        persistDB();
+      }
+      return sendJson(res, 200, { ok: true, order });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "تعذر إرسال الإشعار" });
+    }
+  }
+
+  if (req.method === "GET" && pathname.startsWith("/orders/status/")) {
+    const orderId = decodeURIComponent(pathname.slice("/orders/status/".length)).trim().toUpperCase();
+    const order = db.orders.find((o) => o.orderId === orderId);
+    if (!order) return sendJson(res, 404, { error: "الطلب غير موجود" });
+    return sendJson(res, 200, {
+      ok: true,
+      orderId: order.orderId,
+      status: order.status,
+      itemType: order.itemType,
+      itemId: order.itemId,
+      priceUsd: order.priceUsd,
+      voucherCode: order.status === "paid" ? order.voucherCode : ""
+    });
+  }
+
+  if (req.method === "GET" && pathname === "/admin/orders") {
+    if (!isAuthorizedAdmin(req)) return sendJson(res, 403, { error: "غير مصرح" });
+    return sendJson(res, 200, { ok: true, orders: db.orders.slice(0, 200) });
+  }
+
+  if (req.method === "POST" && pathname === "/admin/orders/approve") {
+    try {
+      if (!isAuthorizedAdmin(req)) return sendJson(res, 403, { error: "غير مصرح" });
+      const body = parseJsonBody(await readBody(req, 64 * 1024));
+      const orderId = String(body.orderId || "").trim().toUpperCase();
+      const order = db.orders.find((o) => o.orderId === orderId);
+      if (!order) return sendJson(res, 404, { error: "الطلب غير موجود" });
+
+      if (order.status !== "paid") {
+        const prefix = order.itemType === "cloud" ? "SND-CLD" : "SND-NUM";
+        const code = `${prefix}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+        order.status = "paid";
+        order.voucherCode = code;
+        order.approvedAt = new Date().toISOString();
+        db.issuedVouchers[code] = {
+          orderId: order.orderId,
+          itemType: order.itemType,
+          itemId: order.itemId,
+          used: false,
+          createdAt: order.approvedAt
+        };
+        persistDB();
+      }
+      return sendJson(res, 200, { ok: true, order });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "تعذر اعتماد الطلب" });
+    }
+  }
+
   if ((req.method === "GET" || isHead) && pathname.startsWith("/uploads/")) {
     const safeName = path.basename(pathname);
     const fullPath = path.join(UPLOADS_DIR, safeName);
@@ -820,33 +981,57 @@ const server = http.createServer(async (req, res) => {
       const body = parseJsonBody(raw);
       const rawCode = String(body.code || "").trim().toUpperCase();
       const code = rawCode || (ALLOW_DEV_VOUCHERS ? `AUTO-${crypto.randomBytes(3).toString("hex").toUpperCase()}` : "");
-      const tier = TIERS[body.tierId] || TIERS.T1;
+      const issuedMeta = code ? db.issuedVouchers[code] : null;
+      const tierId = issuedMeta && TIERS[issuedMeta.itemId] ? issuedMeta.itemId : body.tierId;
+      const tier = TIERS[tierId] || TIERS.T1;
 
-      if (!ALLOW_DEV_VOUCHERS && (!code || code.length < 4 || code.length > 64)) {
+      if (!ALLOW_DEV_VOUCHERS && !issuedMeta && (!code || code.length < 4 || code.length > 64)) {
         return sendJson(res, 400, { error: "أدخل رمز قسيمة صحيح" });
       }
-      if (!ALLOW_DEV_VOUCHERS && db.usedVouchers.includes(code)) {
+      if (issuedMeta && issuedMeta.used) {
+        return sendJson(res, 409, { error: "تم استخدام هذه القسيمة مسبقاً" });
+      }
+      if (!ALLOW_DEV_VOUCHERS && !issuedMeta && db.usedVouchers.includes(code)) {
         return sendJson(res, 409, { error: "تم استخدام هذه القسيمة مسبقاً" });
       }
 
       const customPrefix = ALLOW_DEV_VOUCHERS && /^\d{2,4}$/.test(code) ? code : tier.prefix;
       const number = generateUniqueNumber(customPrefix);
-      const token = crypto.randomBytes(24).toString("hex");
+      const existingToken = getBearerToken(req);
+      const existingSession = existingToken ? db.sessions[existingToken] : null;
+      const token = existingSession ? existingToken : crypto.randomBytes(24).toString("hex");
 
-      const usageKey = ALLOW_DEV_VOUCHERS ? `${code || "DEV"}_${Date.now()}` : code;
-      db.usedVouchers.push(usageKey);
-      db.sessions[token] = {
-        number,
-        tierId: tier.id,
-        cloudPlan: "",
-        cloudExpiry: "",
-        cloudUsedMb: 0,
-        createdAt: new Date().toISOString()
-      };
+      const usageKey = ALLOW_DEV_VOUCHERS && !issuedMeta ? `${code || "DEV"}_${Date.now()}` : code;
+      if (usageKey && !db.usedVouchers.includes(usageKey)) db.usedVouchers.push(usageKey);
+      if (issuedMeta) issuedMeta.used = true;
+
+      if (existingSession) {
+        const nums = normalizeSessionNumbers(existingSession);
+        if (!nums.includes(number)) nums.push(number);
+        existingSession.number = number;
+        existingSession.tierId = tier.id;
+      } else {
+        db.sessions[token] = {
+          number,
+          numbers: [number],
+          tierId: tier.id,
+          cloudPlan: "",
+          cloudExpiry: "",
+          cloudUsedMb: 0,
+          createdAt: new Date().toISOString()
+        };
+      }
       db.numbers[number] = { token, tierId: tier.id };
       persistDB();
 
-      return sendJson(res, 200, { ok: true, number, token, tierId: tier.id, priceUsd: tier.priceUsd });
+      return sendJson(res, 200, {
+        ok: true,
+        number,
+        numbers: db.sessions[token].numbers,
+        token,
+        tierId: tier.id,
+        priceUsd: tier.priceUsd
+      });
     } catch (err) {
       return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
     }
@@ -860,11 +1045,15 @@ const server = http.createServer(async (req, res) => {
 
       const raw = await readBody(req, 1024 * 1024);
       const body = parseJsonBody(raw);
-      const planId = String(body.planId || "CLOUD_5G");
+      const planId = String(body.planId || "CLOUD_5G").trim().toUpperCase();
       const voucherCode = String(body.voucherCode || "").trim().toUpperCase();
 
       if (!CLOUD_PLANS[planId]) return sendJson(res, 400, { error: "باقة سحابة غير معروفة" });
-      if (!ALLOW_DEV_VOUCHERS && voucherCode && db.usedVouchers.includes(voucherCode)) {
+      const issuedMeta = voucherCode ? db.issuedVouchers[voucherCode] : null;
+      if (issuedMeta && issuedMeta.used) {
+        return sendJson(res, 409, { error: "تم استخدام رمز القسيمة مسبقاً" });
+      }
+      if (!ALLOW_DEV_VOUCHERS && !issuedMeta && voucherCode && db.usedVouchers.includes(voucherCode)) {
         return sendJson(res, 409, { error: "تم استخدام رمز القسيمة مسبقاً" });
       }
       if (!isCloudVoucherValid(voucherCode, planId)) {
@@ -874,8 +1063,9 @@ const server = http.createServer(async (req, res) => {
       const expiry = new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString();
       session.cloudPlan = planId;
       session.cloudExpiry = expiry;
+      if (issuedMeta) issuedMeta.used = true;
       if (voucherCode) {
-        db.usedVouchers.push(ALLOW_DEV_VOUCHERS ? `${voucherCode}_${Date.now()}` : voucherCode);
+        db.usedVouchers.push(ALLOW_DEV_VOUCHERS && !issuedMeta ? `${voucherCode}_${Date.now()}` : voucherCode);
       }
       persistDB();
 
@@ -935,7 +1125,8 @@ server.on("upgrade", (req, socket) => {
   const key = String(req.headers["sec-websocket-key"] || "");
 
   const session = db.sessions[token];
-  if (!key || !num || !session || session.number !== num) {
+  const sessionNumbers = session ? normalizeSessionNumbers(session) : [];
+  if (!key || !num || !session || !sessionNumbers.includes(num)) {
     socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
     socket.destroy();
     return;

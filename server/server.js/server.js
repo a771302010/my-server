@@ -1,302 +1,277 @@
-"use strict";
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { WebSocketServer } from "ws";
 
-const http = require("http");
-const fs = require("fs");
-const path = require("path");
-const express = require("express");
-const cors = require("cors");
-const { WebSocketServer } = require("ws");
+const PORT = Number(process.env.PORT || 8787);
+const DATA_DIR = path.resolve("./sanad_data");
+const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
+const DB_FILE = path.join(DATA_DIR, "db.json");
 
-const PORT = Number(process.env.PORT || 3000);
-const DB_FILE = path.join(__dirname, "sanad_db.json");
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-// الفئات الرسمية المعتمدة (8 أرقام ثابتة لكل رقم)
-const TIERS = {
-  T1:  { id: "T1",  prefix: "881",  priceUsd: 1 },
-  T2:  { id: "T2",  prefix: "882",  priceUsd: 2 },
-  T3:  { id: "T3",  prefix: "883",  priceUsd: 3 },
-  T5:  { id: "T5",  prefix: "8885", priceUsd: 5 },
-  T10: { id: "T10", prefix: "8888", priceUsd: 10 }
+const TIER_PREFIX = {
+  T1: { prefix: "881", priceUsd: 1 },
+  T2: { prefix: "882", priceUsd: 2 },
+  T3: { prefix: "883", priceUsd: 3 },
+  T5: { prefix: "8885", priceUsd: 5 },
+  T10: { prefix: "8888", priceUsd: 10 }
 };
 
-// قاعدة بيانات محلية محفوظة على القرص
-let DB = {
-  numbers: {
-    "88885059": { ownerName: "دعم سَنَد المباشر", tier: "T10", verified: true, createdAt: new Date().toISOString() }
-  },
-  messages: [],
-  ledger: [],
-  vouchers: {
-    "SANAD-10": { tier: "T10", amountUsd: 10, used: false },
-    "SANAD-5":  { tier: "T5",  amountUsd: 5,  used: false }
-  },
-  syncSnapshots: {}
+const CLOUD_PLANS = {
+  CLOUD_5G: { quotaMb: 5 * 1024, priceUsd: 2.99 },
+  CLOUD_25G: { quotaMb: 25 * 1024, priceUsd: 7.99 },
+  CLOUD_100G: { quotaMb: 100 * 1024, priceUsd: 19.99 }
 };
 
-function loadDB() {
+// قاعدة بيانات ملفية محلية على الخادم (قابلة للاستبدال بـ PostgreSQL/Redis)
+const db = (() => {
+  const initial = {
+    vouchers: {
+      "SND-TEST1": { used: false, tierId: "T1" },
+      "SND-EASY2": { used: false, tierId: "T2" },
+      "SND-VIP10": { used: false, tierId: "T10" },
+      "SND-CLD5": { used: false, planId: "CLOUD_5G" },
+      "SND-CLD25": { used: false, planId: "CLOUD_25G" },
+      "SND-CLD100": { used: false, planId: "CLOUD_100G" }
+    },
+    users: {}, // num -> { num, tierId, token, cloudPlan, cloudExpiry, cloudUsedMb, createdAt }
+    offlineQueue: {} // num -> [msg]
+  };
   try {
     if (fs.existsSync(DB_FILE)) {
-      const raw = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
-      DB = { ...DB, ...raw };
+      return { ...initial, ...JSON.parse(fs.readFileSync(DB_FILE, "utf8")) };
     }
-  } catch (err) {
-    console.error("DB load error:", err.message);
-  }
+  } catch (_) {}
+  return initial;
+})();
+
+function saveDb() {
+  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), "utf8");
 }
 
-function saveDB() {
-  try {
-    fs.writeFileSync(DB_FILE, JSON.stringify(DB, null, 2), "utf8");
-  } catch (err) {
-    console.error("DB save error:", err.message);
-  }
-}
-
-function isValidSanadNumber(num, tierId) {
-  const code = String(num || "").trim();
-  if (!/^\d{8}$/.test(code)) return false;
-  if (tierId && TIERS[tierId]) {
-    return code.startsWith(TIERS[tierId].prefix);
-  }
-  return Object.values(TIERS).some(t => code.startsWith(t.prefix));
-}
-
-loadDB();
-
-const app = express();
-app.use(cors());
-app.use(express.json({ limit: "10mb" }));
-
-// تقديم ملفات الواجهة إن وُجدت في نفس المجلد أو مجلد public
-app.use(express.static(path.join(__dirname, "public")));
-app.use(express.static(__dirname));
-
-// 1) فحص صحة السيرفر
-app.get("/api/health", (req, res) => {
-  res.json({
-    ok: true,
-    service: "SANAD Global Server",
-    time: new Date().toISOString(),
-    onlineClients: clients.size,
-    registeredNumbers: Object.keys(DB.numbers).length,
-    totalMessages: DB.messages.length
+function jsonRes(res, status, data) {
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, X-File-Name",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
   });
-});
-
-// 2) التحقق من توفر رقم (8 أرقام)
-app.get("/api/numbers/check/:code", (req, res) => {
-  const code = String(req.params.code || "").trim();
-  if (!isValidSanadNumber(code)) {
-    return res.status(400).json({ ok: false, error: "الرقم يجب أن يتكون من 8 أرقام ويبدأ ببادئة فئة معتمدة." });
-  }
-  const taken = Boolean(DB.numbers[code]);
-  res.json({ ok: true, code, available: !taken, record: taken ? { tier: DB.numbers[code].tier, verified: DB.numbers[code].verified } : null });
-});
-
-// 3) التفعيل الرسمي والتوريد المالي (حجز الرقم رسمياً ومنع التكرار)
-app.post("/api/treasury/settle", (req, res) => {
-  const { sanadId, tier, amountUsd, bank, ref } = req.body || {};
-  const code = String(sanadId || "").trim();
-
-  if (!tier || !TIERS[tier]) {
-    return res.status(400).json({ ok: false, error: "فئة غير معتمدة." });
-  }
-  if (!isValidSanadNumber(code, tier)) {
-    return res.status(400).json({ ok: false, error: `الرقم يجب أن يكون 8 أرقام ويبدأ بـ ${TIERS[tier].prefix}` });
-  }
-  if (!ref || String(ref).trim().length < 4) {
-    return res.status(400).json({ ok: false, error: "مرجع التحويل أو البطاقة البنكية مطلوب." });
-  }
-
-  // منع تكرار الرقم لشخص آخر
-  if (DB.numbers[code] && DB.numbers[code].bankRef && DB.numbers[code].bankRef !== String(ref).trim()) {
-    return res.status(409).json({ ok: false, error: "هذا الرقم محجوز ومفعّل لمستخدم آخر. اختر رقماً غيره." });
-  }
-
-  const entry = {
-    id: "TX-" + Date.now(),
-    sanadId: code,
-    tier,
-    amountUsd: Number(amountUsd || TIERS[tier].priceUsd),
-    bank: String(bank || "البنك المعتمد").trim(),
-    ref: String(ref).trim(),
-    verifiedAt: new Date().toISOString()
-  };
-
-  DB.numbers[code] = {
-    tier,
-    verified: true,
-    bank: entry.bank,
-    bankRef: entry.ref,
-    updatedAt: entry.verifiedAt
-  };
-  DB.ledger.unshift(entry);
-  saveDB();
-
-  res.json({ ok: true, status: "verified", entry, sanadId: code });
-});
-
-// 4) تفعيل قسيمة
-app.post("/api/vouchers/redeem", (req, res) => {
-  const code = String(req.body?.code || "").trim().toUpperCase();
-  const sanadId = String(req.headers["x-sanad-id"] || req.body?.sanadId || "").trim();
-  const voucher = DB.vouchers[code];
-
-  if (!voucher) {
-    return res.status(404).json({ ok: false, error: "رمز القسيمة غير صحيح." });
-  }
-  if (voucher.used) {
-    return res.status(409).json({ ok: false, error: "هذه القسيمة مستخدمة مسبقاً." });
-  }
-
-  voucher.used = true;
-  voucher.usedBy = sanadId;
-  voucher.usedAt = new Date().toISOString();
-  DB.ledger.unshift({
-    id: "VC-" + Date.now(),
-    sanadId,
-    tier: voucher.tier,
-    amountUsd: voucher.amountUsd,
-    bank: "قسيمة سَنَد",
-    ref: code,
-    verifiedAt: voucher.usedAt
-  });
-  saveDB();
-
-  res.json({ ok: true, voucher });
-});
-
-// 5) إرسال وحفظ الرسائل عبر HTTP (للمزامنة من outbox)
-app.post("/api/messages", (req, res) => {
-  const msg = req.body?.message;
-  if (!msg || !msg.id) {
-    return res.status(400).json({ ok: false, error: "بيانات الرسالة غير مكتملة." });
-  }
-
-  const exists = DB.messages.some(m => m.id === msg.id);
-  if (!exists) {
-    const savedMsg = { ...msg, status: "مرسلة", serverTime: new Date().toISOString() };
-    DB.messages.push(savedMsg);
-    if (DB.messages.length > 5000) DB.messages = DB.messages.slice(-5000);
-    saveDB();
-    deliverRealtimeMessage(savedMsg);
-  }
-
-  res.json({ ok: true, msgId: msg.id });
-});
-
-// 6) المزامنة العامة
-app.post("/api/sync", (req, res) => {
-  const sanadId = String(req.headers["x-sanad-id"] || req.body?.sanadId || "unknown").trim();
-  DB.syncSnapshots[sanadId] = {
-    payload: req.body,
-    updatedAt: new Date().toISOString()
-  };
-  saveDB();
-  res.json({ ok: true, syncedAt: DB.syncSnapshots[sanadId].updatedAt });
-});
-
-// 7) مساعد سَنَد الذكي
-app.post("/api/ai/chat", (req, res) => {
-  const prompt = String(req.body?.prompt || "").trim();
-  const sanadId = String(req.body?.sanadId || req.headers["x-sanad-id"] || "").trim();
-  if (!prompt) return res.json({ ok: true, reply: "اكتب سؤالك وسأساعدك فوراً." });
-
-  let reply = `تم استلام رسالتك بنجاح على الرقم (${sanadId || "غير محدد"}).`;
-  if (/سعر|فئة|باقة|رقم/.test(prompt)) {
-    reply = "فئات أرقام سَنَد (8 أرقام): 1$ (بادئة 881)، 2$ (882)، 3$ (883)، 5$ (8885)، و10$ ملكي VIP (8888).";
-  } else if (/تفعيل|بنك|بطاقة/.test(prompt)) {
-    reply = "لتفعيل الحساب والرقم رسمياً: افتح تبويب (الأعمال)، اختر الرقم، وأدخل اسم البنك ورقم المرجع أو البطاقة ثم اضغط (تفعيل الحساب والرقم رسمياً).";
-  }
-  res.json({ ok: true, reply });
-});
-
-// 8) بث الراديو المباشر
-app.get("/api/radio/stream/:station", (req, res) => {
-  const station = req.params.station;
-  if (station === "quran" || station === "sanad") {
-    return res.redirect("https://stream.radiojar.com/8s5u5tpdtwzuv");
-  }
-  res.status(404).json({ ok: false, error: "المحطة غير متوفرة" });
-});
-
-// تشغيل HTTP + WebSocket على نفس المنفذ
-const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: "/ws" });
-
-/** @type {Map<string, Set<import('ws').WebSocket>>} */
-const clients = new Map();
-
-function registerClient(num, ws) {
-  if (!num) return;
-  if (!clients.has(num)) clients.set(num, new Set());
-  clients.get(num).add(ws);
-  ws._sanadId = num;
+  res.end(JSON.stringify(data));
 }
 
-function unregisterClient(ws) {
-  const num = ws._sanadId;
-  if (!num || !clients.has(num)) return;
-  clients.get(num).delete(ws);
-  if (clients.get(num).size === 0) clients.delete(num);
+function generateNum(tierId) {
+  const t = TIER_PREFIX[tierId] || TIER_PREFIX.T1;
+  for (let i = 0; i < 50; i++) {
+    const candidate = tierId === "T10"
+      ? "8888" + String(crypto.randomInt(1000, 9999))
+      : tierId === "T5"
+      ? "8885" + String(crypto.randomInt(1000, 9999))
+      : t.prefix + String(crypto.randomInt(10000, 99999));
+    if (!db.users[candidate]) return candidate;
+  }
+  return t.prefix + String(Date.now()).slice(-5);
 }
 
-function sendJson(ws, obj) {
+function getUserByToken(req) {
+  const auth = String(req.headers.authorization || "");
+  const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  if (!token) return null;
+  return Object.values(db.users).find((u) => u.token === token) || null;
+}
+
+const clients = new Map(); // num -> ws
+
+function deliverOrQueue(to, payload) {
+  const ws = clients.get(to);
   if (ws && ws.readyState === 1) {
-    ws.send(JSON.stringify(obj));
+    ws.send(JSON.stringify(payload));
+    return true;
   }
+  if (payload.type === "msg" && payload.msg) {
+    db.offlineQueue[to] = db.offlineQueue[to] || [];
+    db.offlineQueue[to].push(payload.msg);
+    saveDb();
+  }
+  return false;
 }
 
-function deliverRealtimeMessage(msg) {
-  const target = String(msg.to || "");
-  if (target.startsWith("chn-")) {
-    // بث القناة للجميع
-    for (const set of clients.values()) {
-      for (const ws of set) sendJson(ws, { type: "channel_update", message: msg });
-    }
-    return;
+const server = http.createServer(async (req, res) => {
+  if (req.method === "OPTIONS") return jsonRes(res, 204, {});
+  const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+
+  // خدمة الملفات المرفوعة سحابياً
+  if (req.method === "GET" && url.pathname.startsWith("/uploads/")) {
+    const safeName = path.basename(url.pathname);
+    const filePath = path.join(UPLOAD_DIR, safeName);
+    if (!fs.existsSync(filePath)) return jsonRes(res, 404, { error: "الملف غير موجود" });
+    res.writeHead(200, { "Content-Type": "application/octet-stream", "Access-Control-Allow-Origin": "*" });
+    return fs.createReadStream(filePath).pipe(res);
   }
-  // رسالة مباشرة للمستلم والمرسل
-  const targets = new Set([msg.to, msg.from]);
-  for (const num of targets) {
-    const set = clients.get(num);
-    if (set) {
-      for (const ws of set) sendJson(ws, { type: "message", message: msg });
-    }
+
+  // حالة الخادم والقسائم التجريبية للتحقق
+  if (req.method === "GET" && url.pathname === "/health") {
+    return jsonRes(res, 200, { ok: true, service: "SANAD-GATEWAY", time: new Date().toISOString() });
   }
-}
+
+  // تفعيل قسيمة رقم
+  if (req.method === "POST" && url.pathname === "/vouchers/redeem") {
+    let raw = "";
+    for await (const ch of req) raw += ch;
+    let body = {};
+    try { body = JSON.parse(raw || "{}"); } catch (_) { return jsonRes(res, 400, { error: "JSON غير صالح" }); }
+
+    const code = String(body.code || "").trim().toUpperCase();
+    const tierId = TIER_PREFIX[body.tierId] ? body.tierId : "T1";
+    const voucher = db.vouchers[code];
+
+    if (!voucher) return jsonRes(res, 400, { error: "رمز القسيمة غير موجود" });
+    if (voucher.used) return jsonRes(res, 409, { error: "القسيمة مستخدمة مسبقاً" });
+
+    voucher.used = true;
+    voucher.usedAt = new Date().toISOString();
+
+    const num = generateNum(tierId);
+    const token = crypto.randomBytes(24).toString("hex");
+    db.users[num] = {
+      num,
+      tierId,
+      token,
+      cloudPlan: "",
+      cloudExpiry: "",
+      cloudUsedMb: 0,
+      createdAt: new Date().toISOString()
+    };
+    saveDb();
+
+    return jsonRes(res, 200, {
+      ok: true,
+      number: num,
+      tierId,
+      token,
+      priceUsd: TIER_PREFIX[tierId].priceUsd
+    });
+  }
+
+  // تفعيل اشتراك سحابي سنوي بقسيمة
+  if (req.method === "POST" && url.pathname === "/subscriptions/cloud") {
+    const user = getUserByToken(req);
+    if (!user) return jsonRes(res, 401, { error: "غير مصرح" });
+
+    let raw = "";
+    for await (const ch of req) raw += ch;
+    let body = {};
+    try { body = JSON.parse(raw || "{}"); } catch (_) { return jsonRes(res, 400, { error: "JSON غير صالح" }); }
+
+    const planId = String(body.planId || "");
+    const code = String(body.voucherCode || "").trim().toUpperCase();
+    const plan = CLOUD_PLANS[planId];
+    if (!plan) return jsonRes(res, 400, { error: "باقة سحابية غير صالحة" });
+
+    const voucher = db.vouchers[code];
+    if (!voucher || voucher.used || voucher.planId !== planId) {
+      return jsonRes(res, 400, { error: "قسيمة الاشتراك السحابي غير صالحة أو مستخدمة" });
+    }
+
+    voucher.used = true;
+    voucher.usedBy = user.num;
+    const expiry = new Date();
+    expiry.setFullYear(expiry.getFullYear() + 1);
+
+    user.cloudPlan = planId;
+    user.cloudExpiry = expiry.toISOString();
+    saveDb();
+
+    return jsonRes(res, 200, {
+      ok: true,
+      cloudPlan: user.cloudPlan,
+      cloudExpiry: user.cloudExpiry,
+      quotaMb: plan.quotaMb
+    });
+  }
+
+  // الرفع السحابي المدفوع (يتطلب اشتراكاً سنوياً نشطاً وسعة متاحة)
+  if (req.method === "POST" && url.pathname === "/cloud/upload") {
+    const user = getUserByToken(req);
+    if (!user) return jsonRes(res, 401, { error: "غير مصرح" });
+
+    const active = user.cloudPlan && user.cloudExpiry && new Date(user.cloudExpiry).getTime() > Date.now();
+    if (!active) return jsonRes(res, 402, { error: "يتطلب الرفع السحابي اشتراكاً سنوياً نشطاً" });
+
+    const plan = CLOUD_PLANS[user.cloudPlan];
+    const chunks = [];
+    let totalBytes = 0;
+    for await (const ch of req) {
+      totalBytes += ch.length;
+      if (totalBytes > 50 * 1024 * 1024) return jsonRes(res, 413, { error: "حجم الملف يتجاوز الحد المسموح (50MB)" });
+      chunks.push(ch);
+    }
+
+    const sizeMb = totalBytes / (1024 * 1024);
+    if ((user.cloudUsedMb || 0) + sizeMb > plan.quotaMb) {
+      return jsonRes(res, 402, { error: "تجاوزت السعة السحابية السنوية" });
+    }
+
+    const origName = decodeURIComponent(String(req.headers["x-file-name"] || "file.bin")).replace(/[^a-zA-Z0-9._-]/g, "_");
+    const storedName = `${Date.now()}_${crypto.randomBytes(4).toString("hex")}_${origName}`;
+    fs.writeFileSync(path.join(UPLOAD_DIR, storedName), Buffer.concat(chunks));
+
+    user.cloudUsedMb = Number(((user.cloudUsedMb || 0) + sizeMb).toFixed(2));
+    saveDb();
+
+    return jsonRes(res, 200, {
+      ok: true,
+      url: `${url.origin}/uploads/${storedName}`,
+      cloudUsedMb: user.cloudUsedMb
+    });
+  }
+
+  return jsonRes(res, 404, { error: "المسار غير موجود" });
+});
+
+const wss = new WebSocketServer({ server });
 
 wss.on("connection", (ws, req) => {
-  try {
-    const url = new URL(req.url, `http://${req.headers.host}`);
-    const initialNum = url.searchParams.get("num");
-    if (initialNum) registerClient(initialNum, ws);
-  } catch (_) {}
+  const u = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+  const num = u.searchParams.get("num") || "";
+  const token = u.searchParams.get("token") || "";
+  const user = db.users[num];
+
+  if (!user || user.token !== token) {
+    ws.close(4001, "unauthorized");
+    return;
+  }
+
+  clients.set(num, ws);
+
+  // تسليم الرسائل المؤجلة
+  const queued = db.offlineQueue[num] || [];
+  if (queued.length) {
+    for (const msg of queued) ws.send(JSON.stringify({ type: "msg", msg }));
+    db.offlineQueue[num] = [];
+    saveDb();
+  }
 
   ws.on("message", (raw) => {
-    try {
-      const pkt = JSON.parse(String(raw || "{}"));
-      if (pkt.type === "register_sanad" && pkt.sanadId) {
-        registerClient(String(pkt.sanadId), ws);
-        sendJson(ws, { type: "registered", sanadId: pkt.sanadId });
-        return;
-      }
-      if ((pkt.type === "message" || pkt.type === "channel_update") && pkt.message) {
-        const msg = { ...pkt.message, status: "مرسلة", serverTime: new Date().toISOString() };
-        if (!DB.messages.some(m => m.id === msg.id)) {
-          DB.messages.push(msg);
-          if (DB.messages.length > 5000) DB.messages = DB.messages.slice(-5000);
-          saveDB();
-        }
-        deliverRealtimeMessage(msg);
-      }
-    } catch (_) {}
+    let pkt = null;
+    try { pkt = JSON.parse(String(raw)); } catch (_) { return; }
+    if (!pkt || !pkt.to) return;
+
+    if (pkt.type === "msg" && pkt.msg) {
+      deliverOrQueue(pkt.to, { type: "msg", msg: { ...pkt.msg, from: num } });
+    } else if (pkt.type === "presence") {
+      deliverOrQueue(pkt.to, { type: "presence", from: num, state: pkt.state });
+    } else if (pkt.type === "webrtc") {
+      deliverOrQueue(pkt.to, { type: "webrtc", from: num, sdp: pkt.sdp, candidate: pkt.candidate, mode: pkt.mode });
+    }
   });
 
-  ws.on("close", () => unregisterClient(ws));
-  ws.on("error", () => unregisterClient(ws));
+  ws.on("close", () => {
+    if (clients.get(num) === ws) clients.delete(num);
+  });
 });
 
 server.listen(PORT, () => {
-  console.log(`SANAD Global Server running on port ${PORT}`);
+  console.log(`SANAD Gateway listening on http://localhost:${PORT}`);
 });

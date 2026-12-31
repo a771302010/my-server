@@ -140,6 +140,7 @@ function createFreshDB() {
       providerCostUsd: 0
     },
     rooms: [{ code: "ROOM-8801", title: "غرفة Sanad المغلقة", createdAt: new Date().toISOString() }],
+    callRooms: {},
     deletedMessageIds: []
   };
 }
@@ -171,6 +172,7 @@ function loadDB() {
         aiUsage: parsed.aiUsage && typeof parsed.aiUsage === "object" ? parsed.aiUsage : {},
         aiTelemetry: parsed.aiTelemetry && typeof parsed.aiTelemetry === "object" ? { ...fresh.aiTelemetry, ...parsed.aiTelemetry } : fresh.aiTelemetry,
         rooms: Array.isArray(parsed.rooms) && parsed.rooms.length ? parsed.rooms : fresh.rooms,
+        callRooms: parsed.callRooms && typeof parsed.callRooms === "object" ? parsed.callRooms : {},
         deletedMessageIds: Array.isArray(parsed.deletedMessageIds) ? parsed.deletedMessageIds.slice(-1000) : []
       };
     }
@@ -555,7 +557,15 @@ function markSeen(num, ts = Date.now()) {
 function getPeerPresenceSnapshot(targetNum, viewerNum = "") {
   const clean = cleanNumber(targetNum);
   if (isReservedAdminNumber(clean)) {
-    return { number: clean, state: "offline", mode: "offline", online: false, lastSeen: null, activity: null };
+    return {
+      number: clean,
+      state: "offline",
+      mode: "offline",
+      online: false,
+      callReady: false,
+      lastSeen: null,
+      activity: null
+    };
   }
   const pref = getPresenceMode(clean);
   const hasSocket = peersSocketMap.has(clean);
@@ -579,11 +589,16 @@ function getPeerPresenceSnapshot(targetNum, viewerNum = "") {
     }
   }
 
+  const callReady = !isForcedOffline && hasSocket;
+
   return {
     number: clean,
     state,
     mode: pref.mode,
     online: state === "online",
+    callReady,
+    supportsAudio: callReady,
+    supportsVideo: callReady,
     lastSeen: isStealth || isForcedOffline ? null : (lastSeenMap.get(clean) || null),
     activity: activeActivity
   };
@@ -839,6 +854,7 @@ const server = http.createServer(async (req, res) => {
       activeSockets: activeSockets.size,
       turnConfigured: rtc.turnConfigured,
       roomsCount: db.rooms.length,
+      callRoomsCount: Object.keys(db.callRooms || {}).length,
       ordersCount: db.orders.length
     }, isHead);
   }
@@ -949,6 +965,136 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  /* إدارة مجموعات المكالمات الجماعية */
+  if (req.method === "GET" && pathname === "/call-rooms") {
+    const token = getBearerToken(req);
+    const session = db.sessions[token];
+    if (!session || !session.number) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+    const list = Object.values(db.callRooms || {}).filter((r) => r && r.active !== false);
+    return sendJson(res, 200, { ok: true, rooms: list });
+  }
+
+  if (req.method === "POST" && pathname === "/call-rooms/create") {
+    try {
+      const token = getBearerToken(req);
+      const session = db.sessions[token];
+      if (!session || !session.number || isReservedAdminNumber(session.number)) {
+        return sendJson(res, 401, { error: "يلزم رقم عميل مفعّل" });
+      }
+      const body = parseJsonBody(await readBody(req, 64 * 1024));
+      const roomId = `CALL-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+      const room = {
+        roomId,
+        title: String(body.title || "مجموعة مكالمات سند").trim().slice(0, 80),
+        kind: body.kind === "video" ? "video" : "audio",
+        owner: session.number,
+        locked: false,
+        active: true,
+        participants: [session.number],
+        mutedNumbers: [],
+        createdAt: new Date().toISOString()
+      };
+      db.callRooms[roomId] = room;
+      persistDB();
+      return sendJson(res, 200, { ok: true, room });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "تعذر إنشاء غرفة المكالمة" });
+    }
+  }
+
+  if (req.method === "POST" && pathname === "/call-rooms/moderate") {
+    try {
+      const token = getBearerToken(req);
+      const session = db.sessions[token];
+      const adminOk = isAuthorizedAdmin(req);
+      if (!adminOk && (!session || !session.number)) {
+        return sendJson(res, 401, { error: "غير مصرح" });
+      }
+      const body = parseJsonBody(await readBody(req, 64 * 1024));
+      const roomId = String(body.roomId || "").trim().toUpperCase();
+      const room = db.callRooms[roomId];
+      if (!room) return sendJson(res, 404, { error: "الغرفة غير موجودة" });
+
+      const actor = session?.number || "ADMIN";
+      if (!adminOk && room.owner !== actor) {
+        return sendJson(res, 403, { error: "الإدارة متاحة لمضيف الغرفة أو المشرف فقط" });
+      }
+
+      const action = String(body.action || "");
+      const target = cleanNumber(body.target || "");
+
+      if (action === "lock") room.locked = true;
+      else if (action === "unlock") room.locked = false;
+      else if (action === "end") room.active = false;
+      else if (action === "invite" && target && !isReservedAdminNumber(target)) {
+        if (!room.participants.includes(target)) room.participants.push(target);
+      } else if (action === "kick" && target) {
+        room.participants = room.participants.filter((n) => n !== target);
+      } else if (action === "mute" && target) {
+        if (!room.mutedNumbers.includes(target)) room.mutedNumbers.push(target);
+      } else if (action === "unmute" && target) {
+        room.mutedNumbers = room.mutedNumbers.filter((n) => n !== target);
+      } else {
+        return sendJson(res, 400, { error: "إجراء إداري غير صالح" });
+      }
+
+      persistDB();
+      for (const member of room.participants || []) {
+        if (peersSocketMap.has(member)) {
+          for (const sock of peersSocketMap.get(member)) {
+            sendWsJson(sock, { type: "call_room_state", roomId, action, target, room });
+          }
+        }
+      }
+      return sendJson(res, 200, { ok: true, room });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "تعذر تنفيذ الإجراء الإداري" });
+    }
+  }
+
+  if (req.method === "POST" && pathname === "/call-rooms/signal") {
+    try {
+      const token = getBearerToken(req);
+      const session = db.sessions[token];
+      if (!session || !session.number || isReservedAdminNumber(session.number)) {
+        return sendJson(res, 401, { error: "يلزم رقم عميل مفعّل" });
+      }
+      const body = parseJsonBody(await readBody(req, 512 * 1024));
+      const roomId = String(body.roomId || "").trim().toUpperCase();
+      const room = db.callRooms[roomId];
+      if (!room || room.active === false) return sendJson(res, 404, { error: "الغرفة غير نشطة" });
+      if (room.locked && !room.participants.includes(session.number) && room.owner !== session.number) {
+        return sendJson(res, 403, { error: "الغرفة مغلقة إدارياً" });
+      }
+      if (!room.participants.includes(session.number)) {
+        room.participants.push(session.number);
+        persistDB();
+      }
+      const isMuted = (room.mutedNumbers || []).includes(session.number);
+      const payload = {
+        type: "call_room_signal",
+        roomId,
+        from: session.number,
+        muted: isMuted,
+        action: String(body.action || "signal"),
+        sdp: isMuted ? null : (body.sdp || null),
+        candidate: body.candidate || null,
+        ts: Date.now()
+      };
+      let deliveredCount = 0;
+      for (const member of room.participants) {
+        if (member === session.number || !peersSocketMap.has(member)) continue;
+        for (const sock of peersSocketMap.get(member)) {
+          sendWsJson(sock, payload);
+          deliveredCount += 1;
+        }
+      }
+      return sendJson(res, 200, { ok: true, deliveredCount, muted: isMuted });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "تعذر إرسال إشارة الغرفة" });
+    }
+  }
+
   /* تقرير الإيرادات (فصل إيرادات سند عن تكلفة المزود) */
   if (req.method === "GET" && pathname === "/admin/revenue") {
     if (!isAuthorizedAdmin(req)) return sendJson(res, 403, { error: "غير مصرح" });
@@ -1001,6 +1147,7 @@ const server = http.createServer(async (req, res) => {
       presenceMode: pref.mode,
       shareReceipts: pref.shareReceipts,
       online: peersSocketMap.has(session.number) && pref.mode === "online",
+      callReady: peersSocketMap.has(session.number) && pref.mode !== "offline",
       lastSeen: pref.mode === "online" ? (lastSeenMap.get(session.number) || null) : null,
       pendingInbox
     });

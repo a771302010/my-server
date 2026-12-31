@@ -2,8 +2,24 @@
   "use strict";
 
   const STORAGE_KEY = "sanad_global_unified_v136_pro";
-  const LEGACY_KEYS = ["sanad_v136_state", "sanad_settings_v1", "sanad_store"];
+  const EPOCH_KEY = "sanad_server_epoch_v136";
+  const LEGACY_KEYS = [
+    "sanad_v136_state",
+    "sanad_settings_v1",
+    "sanad_store",
+    "sanad_session_token",
+    "sanad_active_number",
+    "sanad_vouchers_log"
+  ];
   const IDLE_LOCK_MS = 15 * 60 * 1000;
+
+  const RESERVED_ADMIN_NUMBERS = new Set([
+    "88888888",
+    "88880001",
+    "88880007",
+    "88880008",
+    "88889999"
+  ]);
 
   const state = {
     lang: "ar",
@@ -16,18 +32,35 @@
     activeTab: "chats",
     locked: true,
     pinHash: "",
+    token: "",
+    serverEpoch: "",
     profile: {
       displayName: "",
       region: "",
-      number: ""
+      number: "",
+      numbers: [],
+      tierId: ""
     },
     lastActivity: Date.now()
   };
 
   let themeTimer = null;
   let idleTimer = null;
+  let wsSocket = null;
+  let wsReconnectTimer = null;
 
   const $ = (id) => document.getElementById(id);
+
+  function cleanNumber(raw) {
+    return String(raw || "")
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+      .replace(/[^\d]/g, "");
+  }
+
+  function isReservedAdminNumber(num) {
+    return RESERVED_ADMIN_NUMBERS.has(cleanNumber(num));
+  }
 
   function showToast(message, type = "info") {
     const container = $("toast-container");
@@ -59,6 +92,12 @@
     return (h >>> 0).toString(16);
   }
 
+  function getApiBase() {
+    const custom = (state.apiUrl || "").trim().replace(/\/+$/, "");
+    if (custom) return custom;
+    return window.location.origin;
+  }
+
   function readStorage() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -70,10 +109,29 @@
     }
   }
 
+  function sanitizeProfile(prof) {
+    const rawNums = Array.isArray(prof?.numbers) ? prof.numbers : [];
+    const numbers = Array.from(
+      new Set(rawNums.map(cleanNumber).filter((n) => n && !isReservedAdminNumber(n)))
+    );
+    const active = cleanNumber(prof?.number);
+    const safeNumber = active && !isReservedAdminNumber(active) ? active : (numbers[0] || "");
+    if (safeNumber && !numbers.includes(safeNumber)) numbers.unshift(safeNumber);
+    return {
+      displayName: String(prof?.displayName || "").slice(0, 80),
+      region: String(prof?.region || "").slice(0, 80),
+      number: safeNumber,
+      numbers,
+      tierId: String(prof?.tierId || "").slice(0, 16)
+    };
+  }
+
   function writeStorage(patch = {}) {
+    state.profile = sanitizeProfile(state.profile);
     const current = readStorage();
     const next = {
       ...current,
+      serverEpoch: state.serverEpoch,
       settings: {
         ...(current.settings || {}),
         language: state.lang,
@@ -86,17 +144,50 @@
       },
       security: {
         ...(current.security || {}),
-        pinHash: state.pinHash
+        pinHash: state.pinHash,
+        token: state.token
       },
-      profile: {
-        ...(current.profile || {}),
-        ...state.profile
-      },
+      profile: state.profile,
       ...patch
     };
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     } catch (_) {}
+  }
+
+  async function purgeClientData(keepPinAndTheme = false) {
+    const preservedPin = keepPinAndTheme ? state.pinHash : "";
+    const preservedTheme = keepPinAndTheme ? state.themeMode : "auto";
+    const preservedLang = keepPinAndTheme ? state.lang : "ar";
+
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(EPOCH_KEY);
+      for (const k of LEGACY_KEYS) localStorage.removeItem(k);
+      for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+        const key = localStorage.key(i);
+        if (key && /^sanad_/i.test(key)) localStorage.removeItem(key);
+      }
+      sessionStorage.clear();
+    } catch (_) {}
+
+    if (window.caches?.keys) {
+      try {
+        const names = await caches.keys();
+        await Promise.all(names.filter((n) => /sanad/i.test(n)).map((n) => caches.delete(n)));
+      } catch (_) {}
+    }
+
+    state.token = "";
+    state.pinHash = preservedPin;
+    state.themeMode = preservedTheme;
+    state.lang = preservedLang;
+    state.profile = { displayName: "", region: "", number: "", numbers: [], tierId: "" };
+    disconnectWs();
+    writeStorage();
+    hydrateFormInputs();
+    applyLang(state.lang);
+    applyTheme();
   }
 
   function migrateLegacyData() {
@@ -146,15 +237,16 @@
     document.documentElement.dir = rtl ? "rtl" : "ltr";
   }
 
-  function syncNetworkBadge() {
+  function syncNetworkBadge(wsConnected = false) {
     const badge = $("network-indicator");
     if (!badge) return;
     const online = navigator.onLine;
-    badge.classList.toggle("pill-online", online);
-    badge.classList.toggle("pill-offline", !online);
-    const key = online ? "online" : "offline";
+    const active = online && (wsConnected || Boolean(wsSocket && wsSocket.readyState === 1));
+    badge.classList.toggle("pill-online", active);
+    badge.classList.toggle("pill-offline", !active);
+    const key = active ? "online" : "offline";
     badge.dataset.i18n = key;
-    badge.textContent = window.SanadI18n?.t(state.lang, key) || (online ? "متصل" : "غير متصل");
+    badge.textContent = window.SanadI18n?.t(state.lang, key) || (active ? "متصل" : "غير متصل");
   }
 
   function setTab(tabName, { collapseAfter = true } = {}) {
@@ -203,6 +295,9 @@
     if (state.locked) {
       stopRadio();
       closeAllModals();
+      disconnectWs();
+    } else {
+      connectWs();
     }
   }
 
@@ -228,6 +323,8 @@
   }
 
   function hydrateFormInputs() {
+    state.profile = sanitizeProfile(state.profile);
+
     if ($("setting-api-url")) $("setting-api-url").value = state.apiUrl;
     if ($("setting-ws-url")) $("setting-ws-url").value = state.wsUrl;
     if ($("setting-theme-mode")) $("setting-theme-mode").value = state.themeMode;
@@ -235,17 +332,19 @@
     if ($("setting-auto-collapse")) $("setting-auto-collapse").checked = state.autoCollapseTabs;
     if ($("setting-relay-only")) $("setting-relay-only").checked = state.relayOnly;
     if ($("radio-stream-url")) $("radio-stream-url").value = state.radioUrl;
+    if ($("profile-display-name")) $("profile-display-name").value = state.profile.displayName;
+    if ($("profile-region")) $("profile-region").value = state.profile.region;
 
     const confirmWrap = $("pin-confirm-wrap");
-    if (confirmWrap) {
-      confirmWrap.classList.toggle("is-hidden", Boolean(state.pinHash));
-    }
+    if (confirmWrap) confirmWrap.classList.toggle("is-hidden", Boolean(state.pinHash));
 
-    if (state.profile.displayName && $("active-user-name")) {
-      $("active-user-name").textContent = state.profile.displayName;
+    if ($("active-user-name")) {
+      $("active-user-name").textContent =
+        state.profile.displayName || window.SanadI18n?.t(state.lang, "default_user") || "مستخدم Sanad";
     }
-    if (state.profile.number && $("active-user-number")) {
-      $("active-user-number").textContent = state.profile.number;
+    if ($("active-user-number")) {
+      $("active-user-number").textContent =
+        state.profile.number || window.SanadI18n?.t(state.lang, "not_activated") || "غير مفعل";
     }
   }
 
@@ -255,6 +354,106 @@
     if (!state.locked) {
       idleTimer = setTimeout(() => setLocked(true), IDLE_LOCK_MS);
     }
+  }
+
+  function disconnectWs() {
+    if (wsReconnectTimer) {
+      clearTimeout(wsReconnectTimer);
+      wsReconnectTimer = null;
+    }
+    if (wsSocket) {
+      try { wsSocket.close(); } catch (_) {}
+      wsSocket = null;
+    }
+    syncNetworkBadge(false);
+  }
+
+  function connectWs() {
+    disconnectWs();
+    const num = cleanNumber(state.profile.number);
+    if (!num || isReservedAdminNumber(num) || !state.token || state.locked) return;
+
+    const baseWs = (state.wsUrl || "").trim() || getApiBase().replace(/^http/i, "ws");
+    const sep = baseWs.includes("?") ? "&" : "?";
+    const url = `${baseWs}${sep}num=${encodeURIComponent(num)}&token=${encodeURIComponent(state.token)}`;
+
+    try {
+      const sock = new WebSocket(url);
+      wsSocket = sock;
+
+      sock.addEventListener("open", () => {
+        syncNetworkBadge(true);
+        try { sock.send(JSON.stringify({ type: "ping", ts: Date.now() })); } catch (_) {}
+      });
+
+      sock.addEventListener("message", (evt) => {
+        try {
+          const data = JSON.parse(String(evt.data || "{}"));
+          window.dispatchEvent(new CustomEvent("sanad:ws", { detail: data }));
+        } catch (_) {}
+      });
+
+      sock.addEventListener("close", () => {
+        syncNetworkBadge(false);
+        if (!state.locked && navigator.onLine) {
+          wsReconnectTimer = setTimeout(connectWs, 4000);
+        }
+      });
+
+      sock.addEventListener("error", () => syncNetworkBadge(false));
+    } catch (_) {
+      syncNetworkBadge(false);
+    }
+  }
+
+  async function checkServerEpochAndSync() {
+    try {
+      const res = await fetch(`${getApiBase()}/health`, { cache: "no-store" });
+      if (!res.ok) return;
+      const info = await res.json();
+      const remoteEpoch = String(info.epoch || "");
+      const localEpoch = localStorage.getItem(EPOCH_KEY) || state.serverEpoch || "";
+
+      if (remoteEpoch && localEpoch && remoteEpoch !== localEpoch) {
+        await purgeClientData(true);
+        state.serverEpoch = remoteEpoch;
+        localStorage.setItem(EPOCH_KEY, remoteEpoch);
+        writeStorage();
+        showToast("تم بدء عام جديد وتصفير بيانات العميل السابقة", "info");
+        return;
+      }
+
+      if (remoteEpoch) {
+        state.serverEpoch = remoteEpoch;
+        localStorage.setItem(EPOCH_KEY, remoteEpoch);
+        writeStorage();
+      }
+
+      if (state.token) {
+        const meRes = await fetch(`${getApiBase()}/session/me`, {
+          headers: { Authorization: `Bearer ${state.token}` }
+        });
+        if (meRes.status === 401 || meRes.status === 403) {
+          state.token = "";
+          state.profile.number = "";
+          writeStorage();
+          hydrateFormInputs();
+        } else if (meRes.ok) {
+          const me = await meRes.json();
+          const safeNum = cleanNumber(me.number);
+          if (safeNum && !isReservedAdminNumber(safeNum)) {
+            state.profile.number = safeNum;
+            state.profile.numbers = Array.isArray(me.numbers)
+              ? me.numbers.map(cleanNumber).filter((n) => n && !isReservedAdminNumber(n))
+              : [safeNum];
+            state.profile.tierId = me.tierId || state.profile.tierId;
+            writeStorage();
+            hydrateFormInputs();
+            if (!state.locked) connectWs();
+          }
+        }
+      }
+    } catch (_) {}
   }
 
   async function handlePinSubmit(e) {
@@ -280,6 +479,7 @@
       hydrateFormInputs();
       setLocked(false);
       resetIdleTimer();
+      await checkServerEpochAndSync();
       showToast("تم حفظ رمز القفل وفتح Sanad", "success");
       return;
     }
@@ -289,6 +489,7 @@
       if ($("pin-input")) $("pin-input").value = "";
       setLocked(false);
       resetIdleTimer();
+      await checkServerEpochAndSync();
     } else if (status) {
       status.textContent = "رمز المرور غير صحيح";
     }
@@ -308,7 +509,17 @@
     applyTheme();
     syncNetworkBadge();
     toggleSettings(false);
+    if (!state.locked) connectWs();
     showToast("تم حفظ إعدادات Sanad", "success");
+  }
+
+  function handleIdentitySubmit(e) {
+    e.preventDefault();
+    state.profile.displayName = ($("profile-display-name")?.value || "").trim();
+    state.profile.region = ($("profile-region")?.value || "").trim();
+    writeStorage();
+    hydrateFormInputs();
+    showToast("تم حفظ بيانات الهوية", "success");
   }
 
   function bindEvents() {
@@ -317,6 +528,7 @@
     $("btn-open-settings")?.addEventListener("click", () => toggleSettings(true, "general"));
     $("btn-close-settings")?.addEventListener("click", () => toggleSettings(false));
     $("settings-form")?.addEventListener("submit", handleSettingsSubmit);
+    $("number-issue-form")?.addEventListener("submit", handleIdentitySubmit);
     $("btn-run-migration")?.addEventListener("click", migrateLegacyData);
 
     document.querySelectorAll(".subtab-btn").forEach((btn) => {
@@ -348,8 +560,11 @@
       document.addEventListener(evt, resetIdleTimer, { passive: true });
     });
 
-    window.addEventListener("online", syncNetworkBadge);
-    window.addEventListener("offline", syncNetworkBadge);
+    window.addEventListener("online", () => {
+      syncNetworkBadge(false);
+      if (!state.locked) connectWs();
+    });
+    window.addEventListener("offline", () => syncNetworkBadge(false));
   }
 
   function init() {
@@ -366,28 +581,36 @@
       state.radioUrl = saved.settings.radioUrl || "";
     }
     if (saved.security?.pinHash) state.pinHash = saved.security.pinHash;
-    if (saved.profile) state.profile = { ...state.profile, ...saved.profile };
+    if (saved.security?.token) state.token = saved.security.token;
+    if (saved.serverEpoch) state.serverEpoch = saved.serverEpoch;
+    if (saved.profile) state.profile = sanitizeProfile(saved.profile);
 
     document.body.classList.remove("sanad-booting");
     hydrateFormInputs();
     applyLang(state.lang);
     applyTheme();
-    syncNetworkBadge();
+    syncNetworkBadge(false);
     setTab(state.activeTab, { collapseAfter: false });
     bindEvents();
+    checkServerEpochAndSync();
 
     if (themeTimer) clearInterval(themeTimer);
     themeTimer = setInterval(applyTheme, 60000);
 
     window.SanadCore = {
       state,
+      isReservedAdminNumber,
       setTab,
       toggleSettings,
       setLocked,
       applyLang,
       applyTheme,
       showToast,
-      migrateLegacyData
+      migrateLegacyData,
+      purgeClientData,
+      checkServerEpochAndSync,
+      connectWs,
+      disconnectWs
     };
   }
 

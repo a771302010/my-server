@@ -93,13 +93,13 @@
     .hdr-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .brand { display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0; }
     .mark {
-      width: 40px; height: 40px; border-radius: 12px;
+      width: 42px; height: 42px; border-radius: 12px;
       background: linear-gradient(135deg, var(--crimson-bright), var(--crimson));
       border: 1px solid var(--gold);
-      color: var(--gold); font-weight: 900; font-size: 13px; letter-spacing: 0.4px;
+      color: var(--gold); font-weight: 900; font-size: 11px; letter-spacing: 0.4px;
       display: grid; place-items: center; flex-shrink: 0;
     }
-    .brand-title { font-size: 16px; font-weight: 900; color: var(--gold); letter-spacing: 0.6px; white-space: nowrap; }
+    .brand-title { font-size: 16.5px; font-weight: 900; color: var(--gold); letter-spacing: 0.8px; white-space: nowrap; }
     .brand-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
     .dot.online { background: var(--ok); box-shadow: 0 0 8px rgba(56, 189, 248, 0.55); }
@@ -117,7 +117,6 @@
     .kpi-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; }
     .kpi-val { font-size: 16px; font-weight: 900; color: var(--gold); }
     .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    @media (max-width: 560px) { .grid2.stack-sm { grid-template-columns: 1fr; } }
 
     .row-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; padding: 12px 14px; border-bottom: 1px solid var(--border); cursor: pointer; }
     .row-item:last-child { border-bottom: none; }
@@ -128,22 +127,20 @@
     .pill { background: var(--accent-soft); color: var(--gold); border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 800; white-space: nowrap; }
     .pill.ok { background: rgba(56, 189, 248, 0.16); color: var(--ok); border-color: rgba(56, 189, 248, 0.35); }
     .pill.live { background: rgba(184, 38, 59, 0.25); color: #fda4af; border-color: rgba(184, 38, 59, 0.45); }
-    .badge-cnt { position: absolute; top: 4px; inset-inline-end: 12px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--crimson-bright); color: #fff; font-size: 9.5px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; }
-    .row-cnt { position: static; background: var(--gold); color: #070d1d; }
+    .cnt-pill { background: var(--gold); color: #070d1d; border-radius: 999px; padding: 1px 7px; font-size: 10.5px; font-weight: 900; }
 
-    .num-strip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-    .num-strip::-webkit-scrollbar { display: none; }
-    .num-chip { flex-shrink: 0; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 800; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; }
-    .num-chip.active { background: linear-gradient(135deg, var(--crimson-bright), var(--crimson)); color: var(--gold); border-color: var(--gold); }
+    .filter-strip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+    .filter-strip::-webkit-scrollbar { display: none; }
+    .filter-chip { flex-shrink: 0; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 800; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer; }
+    .filter-chip.active { background: linear-gradient(135deg, var(--crimson-bright), var(--crimson)); color: var(--gold); border-color: var(--gold); }
 
-    .plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+    .plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
     .plan-card { background: var(--surface-2); border: 1px solid var(--border); border-radius: 15px; padding: 11px 12px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
     .plan-card.selected { border-color: var(--gold); background: var(--accent-soft); }
 
     .inp, select.inp, textarea.inp { width: 100%; background: var(--surface-2); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; font-family: var(--font); font-size: 14px; outline: none; }
     .btn { border: none; border-radius: 11px; padding: 8px 12px; font-weight: 800; font-family: var(--font); font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; }
     .btn.pri { background: linear-gradient(135deg, var(--crimson-bright), var(--crimson)); color: #fff; border: 1px solid rgba(234, 179, 8, 0.35); }
-    .btn.med { background: linear-gradient(135deg, #1d4ed8, #0f172a); color: #fff; border: 1px solid rgba(56, 189, 248, 0.35); }
     .btn.gold { background: linear-gradient(135deg, #ca8a04, #eab308); color: #070d1d; }
     .btn.sec { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     .btn.danger { background: linear-gradient(145deg, #dc2626, #7f1d1d); color: #fff; }
@@ -272,8 +269,8 @@
     "use strict";
 
     const CONFIG = Object.freeze({
-      STORE_KEY: "sanad_v181_state",
-      DB_NAME: "sanad_vault_v4",
+      STORE_KEY: "sanad_v182_state",
+      DB_NAME: "sanad_vault_v5",
       DB_STORE: "state",
       ADMIN_PIN: "8888",
       MAX_USER_NUMBERS: 10,
@@ -318,7 +315,7 @@
       },
       medical: { blood: "", emergency: "", allergies: "", meds: "" },
       radio: { station: "quran", playing: false, status: "جاهز" },
-      comms: { contacts: [], groups: [], rooms: [], archivedByPeer: {}, pinnedMsgIds: {}, unreadByPeer: {}, messages: [] }
+      comms: { contacts: [], groups: [], channels: [], rooms: [], archivedByPeer: {}, pinnedMsgIds: {}, unreadByPeer: {}, callLogs: [], messages: [] }
     };
 
     let wsSocket = null, wsReconnectTimer = null, mediaRec = null, recChunks = [], recording = false;
@@ -327,7 +324,12 @@
     const fmtUsd = (n) => `$${Number(n || 0)}`;
     const nowTime = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const getTier = () => TIERS[S.identity.activeTier] || TIERS.T5;
-    const peerName = (id) => S.comms.contacts.find(c => c.code === id)?.name || S.comms.groups.find(g => g.id === id)?.name || S.comms.rooms.find(r => r.code === id)?.name || id;
+    const peerName = (id) =>
+      S.comms.contacts.find(c => c.code === id)?.name ||
+      S.comms.groups.find(g => g.id === id)?.name ||
+      S.comms.channels.find(ch => ch.id === id)?.name ||
+      S.comms.rooms.find(r => r.code === id)?.name ||
+      id;
 
     function toast(msg) {
       const el = document.getElementById("toast");
@@ -489,6 +491,7 @@
       const msg = { id: "m" + Date.now(), from: S.identity.activeNum, to: S.runtime.peerNum, text, time: nowTime(), status: "قيد المزامنة", replyTo: S.runtime.replyTo, ...extra };
       S.runtime.replyTo = null;
       S.comms.messages.push(msg);
+      S.comms.unreadByPeer[S.runtime.peerNum] = 0;
       if (wsSocket?.readyState === 1) wsSocket.send(JSON.stringify({ type: "message", message: msg }));
       Backend.enqueue("message", { msgId: msg.id, message: msg });
       await saveLocal(); render();
@@ -512,33 +515,64 @@
 
     function renderChats() {
       const q = S.runtime.searchQuery.trim().toLowerCase();
-      const peers = Array.from(new Set([
-        S.identity.activeNum,
-        ...S.comms.contacts.map(c => c.code),
-        ...S.comms.groups.map(g => g.id),
-        ...S.comms.rooms.map(r => r.code)
-      ])).filter(id => !q || peerName(id).toLowerCase().includes(q) || id.includes(q));
+      const filter = S.runtime.chatFilter;
+
+      const items = [
+        ...S.comms.contacts.map(c => ({ id: c.code, name: c.name, type: "direct", badge: "مباشر" })),
+        ...S.comms.groups.map(g => ({ id: g.id, name: g.name, type: "group", badge: "مجموعة" })),
+        ...S.comms.channels.map(ch => ({ id: ch.id, name: ch.name, type: "channel", badge: "قناة" })),
+        ...S.comms.rooms.map(r => ({ id: r.code, name: r.name, type: "room", badge: "غرفة مغلقة" }))
+      ];
+
+      if (!items.some(x => x.id === S.identity.activeNum)) {
+        items.unshift({ id: S.identity.activeNum, name: "رقمي النشط", type: "direct", badge: "حسابي" });
+      }
+
+      const filtered = items.filter(it => {
+        const unread = Number(S.comms.unreadByPeer[it.id] || 0);
+        if (filter === "unread" && unread <= 0) return false;
+        if (filter === "groups" && it.type !== "group") return false;
+        if (filter === "channels" && it.type !== "channel") return false;
+        if (filter === "rooms" && it.type !== "room") return false;
+        return !q || it.name.toLowerCase().includes(q) || it.id.toLowerCase().includes(q);
+      });
+
+      const filters = [
+        ["all", "الكل"],
+        ["unread", "غير مقروء"],
+        ["groups", "المجموعات"],
+        ["channels", "القنوات"],
+        ["rooms", "الغرف المغلقة"]
+      ];
 
       return `
         <div class="row">
-          <input id="chatSearchInp" class="inp" style="flex:1;" placeholder="ابحث في المحادثات أو الأرقام..." value="${esc(S.runtime.searchQuery)}" />
+          <input id="chatSearchInp" class="inp" style="flex:1;" placeholder="ابحث في الدردشات أو الأرقام..." value="${esc(S.runtime.searchQuery)}" />
           <button type="button" class="btn pri mini" data-action="new-contact">+ جهة</button>
+          <button type="button" class="btn gold mini" data-action="new-channel">+ قناة</button>
           <button type="button" class="btn sec mini" data-action="new-room">+ غرفة</button>
         </div>
+        <div class="filter-strip">
+          ${filters.map(([k, lbl]) => `<button type="button" class="filter-chip ${filter===k?"active":""}" data-filter="${k}">${lbl}</button>`).join("")}
+        </div>
         <div class="card">
-          ${peers.map(id => {
-            const last = S.comms.messages.filter(m => m.to === id || m.from === id).slice(-1)[0];
-            return `<div class="row-item" data-open-peer="${esc(id)}">
+          ${filtered.length ? filtered.map(it => {
+            const last = S.comms.messages.filter(m => m.to === it.id || m.from === it.id).slice(-1)[0];
+            const unread = Number(S.comms.unreadByPeer[it.id] || 0);
+            return `<div class="row-item" data-open-peer="${esc(it.id)}">
               <div class="row" style="flex:1;flex-wrap:nowrap;">
-                <div class="avatar">${esc((peerName(id) || "S")[0])}</div>
+                <div class="avatar">${esc((it.name || "S")[0])}</div>
                 <div style="min-width:0;flex:1;">
-                  <strong>${esc(peerName(id))}</strong>
-                  <div class="muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(last?.text || id)}</div>
+                  <div class="row"><strong>${esc(it.name)}</strong><span class="pill">${esc(it.badge)}</span></div>
+                  <div class="muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(last?.text || it.id)}</div>
                 </div>
               </div>
-              <span class="muted">${esc(last?.time || "")}</span>
+              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+                <span class="muted">${esc(last?.time || "")}</span>
+                ${unread > 0 ? `<span class="cnt-pill">${unread}</span>` : ""}
+              </div>
             </div>`;
-          }).join("")}
+          }).join("") : `<div class="pad"><span class="muted">لا توجد عناصر في هذا الفلتر. أضف جهة أو قناة أو غرفة للبدء.</span></div>`}
         </div>`;
     }
 
@@ -558,15 +592,31 @@
       `).join("")}</div>`;
     }
 
+    function renderCalls() {
+      return `
+        <div class="card"><div class="pad">
+          <strong>المكالمات والاتصال المباشر</strong>
+          <div class="row">
+            <input id="dialInp" class="inp num-code" style="flex:1;" placeholder="أدخل الرقم أو المعرف" value="${esc(S.runtime.peerNum)}" />
+            <button type="button" class="btn pri" data-action="dial-call">اتصال</button>
+            <button type="button" class="btn sec" data-action="dial-open">دردشة</button>
+          </div>
+        </div></div>
+        <div class="card"><div class="pad">
+          <strong>سجل المكالمات</strong>
+          ${S.comms.callLogs.length ? S.comms.callLogs.map(c => `<div class="row-item" data-open-peer="${esc(c.target)}"><div><strong>${esc(c.target)}</strong><div class="muted">${esc(c.time)}</div></div><span class="pill ok">${esc(c.status)}</span></div>`).join("") : `<div class="muted">لا توجد مكالمات مسجلة بعد.</div>`}
+        </div></div>`;
+    }
+
     function renderBusiness() {
       const total = S.finance.ledger.reduce((s, x) => s + Number(x.amountUsd || 0), 0);
       return `
         <div class="card"><div class="pad">
-          <strong>مركز الأعمال والتوريد المالي</strong>
+          <strong>الأعمال والتوريد المالي</strong>
           <div class="kpi-grid">
             <div class="kpi-box"><div class="muted">إجمالي التوريد</div><div class="kpi-val num-code">${fmtUsd(total)}</div></div>
             <div class="kpi-box"><div class="muted">طابور المزامنة</div><div class="kpi-val num-code">${S.gateway.outbox.length}</div></div>
-            <div class="kpi-box"><div class="muted">الغرف</div><div class="kpi-val num-code">${S.comms.rooms.length}</div></div>
+            <div class="kpi-box"><div class="muted">القنوات / الغرف</div><div class="kpi-val num-code">${S.comms.channels.length} / ${S.comms.rooms.length}</div></div>
           </div>
           <div class="row">
             <input id="voucherInp" class="inp num-code" placeholder="رمز القسيمة" style="flex:1;" />
@@ -582,7 +632,7 @@
     function renderRadio() {
       return `
         <div class="card"><div class="pad">
-          <div class="row" style="justify-content:space-between;"><strong>البث الإذاعي</strong><span class="pill ${S.radio.playing ? "live" : "ok"}">${esc(S.radio.status)}</span></div>
+          <div class="row" style="justify-content:space-between;"><strong>الراديو المباشر</strong><span class="pill ${S.radio.playing ? "live" : "ok"}">${esc(S.radio.status)}</span></div>
           <div class="grid2">
             <button type="button" class="btn ${S.radio.station === "quran" ? "pri" : "sec"}" data-station="quran">القرآن الكريم</button>
             <button type="button" class="btn ${S.radio.station === "sanad" ? "pri" : "sec"}" data-station="sanad">إذاعة SANAD</button>
@@ -658,12 +708,12 @@
 
       const v = document.getElementById("view");
       if (S.runtime.tab === "chats") v.innerHTML = inThread ? renderThread() : renderChats();
-      else if (S.runtime.tab === "calls") v.innerHTML = `<div class="card"><div class="pad"><input id="dialInp" class="inp num-code" placeholder="أدخل الرقم للاتصال" value="${esc(S.runtime.peerNum)}" /><button type="button" class="btn pri" data-action="dial-open">فتح محادثة / اتصال</button></div></div>`;
+      else if (S.runtime.tab === "calls") v.innerHTML = renderCalls();
       else if (S.runtime.tab === "business") v.innerHTML = renderBusiness();
       else if (S.runtime.tab === "radio") v.innerHTML = renderRadio();
       else v.innerHTML = renderSettings();
 
-      const tabs = [["chats","💬","المحادثات"],["calls","📞","الاتصال"],["business","💼","الأعمال"],["radio","📻","الراديو"],["settings","⚙","الإعدادات"]];
+      const tabs = [["chats","💬","الدردشات"],["calls","📞","المكالمات"],["business","💼","الأعمال"],["radio","📻","الراديو"],["settings","⚙","الإعدادات"]];
       document.getElementById("dock").innerHTML = tabs.map(([id, ic, lbl]) => `<button type="button" class="tab-btn ${S.runtime.tab===id?"active":""}" data-tab="${id}"><span>${ic}</span><span>${lbl}</span></button>`).join("");
     }
 
@@ -689,10 +739,11 @@
     });
 
     document.addEventListener("click", async (e) => {
-      const el = e.target.closest("[data-tab],[data-open-peer],[data-tier],[data-station],[data-action],[data-msg-id]");
+      const el = e.target.closest("[data-tab],[data-filter],[data-open-peer],[data-tier],[data-station],[data-action],[data-msg-id]");
       if (!el) return;
       if (el.dataset.tab) { S.runtime.tab = el.dataset.tab; S.runtime.chatView = "list"; render(); return; }
-      if (el.dataset.openPeer) { S.runtime.peerNum = el.dataset.openPeer; S.runtime.tab = "chats"; S.runtime.chatView = "thread"; render(); return; }
+      if (el.dataset.filter) { S.runtime.chatFilter = el.dataset.filter; render(); return; }
+      if (el.dataset.openPeer) { S.runtime.peerNum = el.dataset.openPeer; S.comms.unreadByPeer[el.dataset.openPeer] = 0; S.runtime.tab = "chats"; S.runtime.chatView = "thread"; await saveLocal(); render(); return; }
       if (el.dataset.tier) { S.runtime.selectedTierId = el.dataset.tier; render(); return; }
       if (el.dataset.station) { S.radio.station = el.dataset.station; if (S.radio.playing) startRadio(); else render(); return; }
       if (el.dataset.msgId) { S.runtime.selectedMsgId = el.dataset.msgId; toggleSheet(true); return; }
@@ -701,11 +752,13 @@
       if (act === "back") { S.runtime.chatView = "list"; render(); }
       else if (act === "go-business") { S.runtime.tab = "business"; S.runtime.chatView = "list"; render(); }
       else if (act === "new-contact") { const code = (prompt("الرقم:") || "").trim(), name = (prompt("الاسم:") || "").trim(); if (!code || !name) return; S.comms.contacts.unshift({ code, name }); await saveLocal(); render(); }
-      else if (act === "new-room") { const name = (prompt("اسم الغرفة:") || "").trim(); if (!name) return; const code = "ROOM-" + Math.floor(1000 + Math.random() * 9000); S.comms.rooms.unshift({ code, name }); await saveLocal(); render(); }
+      else if (act === "new-channel") { const name = (prompt("اسم القناة:") || "").trim(); if (!name) return; const id = "CHN-" + Math.floor(1000 + Math.random() * 9000); S.comms.channels.unshift({ id, name }); await saveLocal(); render(); toast("تم إنشاء القناة"); }
+      else if (act === "new-room") { const name = (prompt("اسم الغرفة المغلقة:") || "").trim(); if (!name) return; const code = "ROOM-" + Math.floor(1000 + Math.random() * 9000); S.comms.rooms.unshift({ code, name }); await saveLocal(); render(); }
       else if (act === "pick-media") document.getElementById("mediaFileInp").click();
       else if (act === "composer-primary") { const inp = document.getElementById("msgInp"), txt = inp.value.trim(); if (!txt) return toggleVoice(); inp.value = ""; await sendMsg(txt); }
       else if (act === "clear-reply") { S.runtime.replyTo = null; render(); }
       else if (act === "dial-open") { const num = (document.getElementById("dialInp")?.value || "").trim(); if (!num) return; S.runtime.peerNum = num; S.runtime.tab = "chats"; S.runtime.chatView = "thread"; render(); }
+      else if (act === "dial-call") { const num = (document.getElementById("dialInp")?.value || "").trim(); if (!num) return; S.comms.callLogs.unshift({ target: num, time: nowTime(), status: "صادر" }); await saveLocal(); render(); toast(`جاري الاتصال بـ ${num}`); }
       else if (act === "radio-play") startRadio();
       else if (act === "radio-stop") stopRadio();
       else if (act === "save-med") { S.medical = { blood: document.getElementById("medBlood").value, emergency: document.getElementById("medEmerg").value, allergies: document.getElementById("medAllergy").value, meds: document.getElementById("medMeds").value }; await saveLocal(); toast("تم الحفظ"); }

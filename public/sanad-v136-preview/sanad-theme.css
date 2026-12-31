@@ -1,1 +1,100 @@
+/* إضاءة فرنسية هادئة + وضع ليلي/نهاري تلقائي + تبويبات عصرية لـ Sanad */
+:root {
+  --bg-page: #0c1220;
+  --bg-surface: #131c31;
+  --bg-elevated: #19243d;
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+  --border-subtle: rgba(148, 163, 184, 0.22);
+  --accent-primary: #d9a441;
+  --accent-soft: rgba(244, 211, 138, 0.18);
+  --lamp-glow: radial-gradient(circle at 50% 0%, rgba(255, 224, 163, 0.28), rgba(19, 28, 49, 0.92) 72%);
+}
 
+body[data-theme="light"] {
+  --bg-page: #f6f7fb;
+  --bg-surface: #ffffff;
+  --bg-elevated: #eef2f8;
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --border-subtle: rgba(15, 23, 42, 0.14);
+  --accent-primary: #b47b1e;
+  --accent-soft: rgba(180, 123, 30, 0.14);
+  --lamp-glow: radial-gradient(circle at 50% 0%, rgba(255, 214, 130, 0.35), rgba(255, 255, 255, 0.96) 72%);
+}
+
+body {
+  background: var(--bg-page);
+  color: var(--text-main);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+.dock-nav {
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-subtle);
+  backdrop-filter: blur(14px);
+}
+
+.dock-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 8px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  transition: all 0.2s ease;
+}
+
+.dock-btn.is-active {
+  color: var(--text-main);
+  background: var(--accent-soft);
+  border-color: var(--accent-primary);
+}
+
+.settings-subtabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.subtab-btn {
+  flex: 1;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+}
+
+.subtab-btn.is-active {
+  color: var(--text-main);
+  border-color: var(--accent-primary);
+  background: var(--accent-soft);
+}
+
+.radio-french-lamp {
+  position: relative;
+  overflow: hidden;
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px solid var(--border-subtle);
+  background: var(--lamp-glow);
+}
+
+.lamp-halo {
+  position: absolute;
+  inset-inline: 20%;
+  top: -28px;
+  height: 70px;
+  border-radius: 999px;
+  background: rgba(255, 226, 170, 0.35);
+  filter: blur(24px);
+  pointer-events: none;
+}

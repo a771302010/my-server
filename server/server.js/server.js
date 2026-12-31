@@ -48,8 +48,11 @@ const UPLOADS_DIR = process.env.SANAD_CORE_UPLOADS_DIR
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
 const SIGNAL_TTL_MS = 180 * 1000;
+const ACTIVITY_TTL_MS = 12 * 1000;
 const MAX_OFFLINE_PER_PEER = 200;
 const MAX_CALL_SIGNALS_PER_PEER = 100;
+const VALID_MODES = new Set(["online", "stealth", "offline"]);
+const VALID_ACTIVITIES = new Set(["idle", "typing", "recording", "playing"]);
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -91,6 +94,7 @@ const DEFAULT_DB = {
   numbers: {},
   offlineInbox: {},
   callSignals: {},
+  presencePrefs: {},
   rooms: [{ code: "ROOM-8801", title: "غرفة سند المغلقة", createdAt: new Date().toISOString() }],
   deletedMessageIds: []
 };
@@ -105,6 +109,7 @@ function loadDB() {
         numbers: parsed.numbers && typeof parsed.numbers === "object" ? parsed.numbers : {},
         offlineInbox: parsed.offlineInbox && typeof parsed.offlineInbox === "object" ? parsed.offlineInbox : {},
         callSignals: parsed.callSignals && typeof parsed.callSignals === "object" ? parsed.callSignals : {},
+        presencePrefs: parsed.presencePrefs && typeof parsed.presencePrefs === "object" ? parsed.presencePrefs : {},
         rooms: Array.isArray(parsed.rooms) && parsed.rooms.length ? parsed.rooms : DEFAULT_DB.rooms,
         deletedMessageIds: Array.isArray(parsed.deletedMessageIds) ? parsed.deletedMessageIds.slice(-1000) : []
       };
@@ -285,14 +290,68 @@ function serveStaticFile(relPath, res, isHead = false) {
   return false;
 }
 
-/* خريطة اتصالات WebSocket وآخر ظهور */
+/* خرائط الاتصال والحضور والنشاط اللحظي */
 const peersSocketMap = new Map();
 const lastSeenMap = new Map();
+const activityMap = new Map(); // key: `${fromNum}:${toNum}` -> { activity, mediaId, updatedAt }
 const tabRegistry = new Map();
+
+function getPresenceMode(num) {
+  const key = cleanNumber(num);
+  const pref = db.presencePrefs[key];
+  const mode = pref && VALID_MODES.has(pref.mode) ? pref.mode : "online";
+  const shareReceipts = pref && typeof pref.shareReceipts === "boolean" ? pref.shareReceipts : true;
+  return { mode, shareReceipts };
+}
+
+function setPresenceMode(num, mode, shareReceipts) {
+  const key = cleanNumber(num);
+  if (!key) return null;
+  const current = getPresenceMode(key);
+  const nextMode = VALID_MODES.has(mode) ? mode : current.mode;
+  const nextReceipts = typeof shareReceipts === "boolean" ? shareReceipts : current.shareReceipts;
+  db.presencePrefs[key] = { mode: nextMode, shareReceipts: nextReceipts, updatedAt: Date.now() };
+  persistDB();
+  return { mode: nextMode, shareReceipts: nextReceipts };
+}
 
 function markSeen(num, ts = Date.now()) {
   const clean = cleanNumber(num);
   if (clean) lastSeenMap.set(clean, ts);
+}
+
+function getPeerPresenceSnapshot(targetNum, viewerNum = "") {
+  const clean = cleanNumber(targetNum);
+  const pref = getPresenceMode(clean);
+  const hasSocket = peersSocketMap.has(clean);
+  const isStealth = pref.mode === "stealth";
+  const isForcedOffline = pref.mode === "offline";
+
+  let state = "offline";
+  if (!isForcedOffline && hasSocket) {
+    state = isStealth ? "stealth" : "online";
+  }
+
+  let activeActivity = null;
+  if (viewerNum && !isStealth && !isForcedOffline) {
+    const entry = activityMap.get(`${clean}:${cleanNumber(viewerNum)}`);
+    if (entry && Date.now() - entry.updatedAt <= ACTIVITY_TTL_MS && entry.activity !== "idle") {
+      activeActivity = {
+        activity: entry.activity,
+        mediaId: entry.mediaId || "",
+        updatedAt: entry.updatedAt
+      };
+    }
+  }
+
+  return {
+    number: clean,
+    state,
+    mode: pref.mode,
+    online: state === "online",
+    lastSeen: isStealth || isForcedOffline ? null : (lastSeenMap.get(clean) || null),
+    activity: activeActivity
+  };
 }
 
 function registerSocket(num, socket) {
@@ -372,10 +431,55 @@ function flushOfflineInboxToSocket(num, socket) {
   persistDB();
 }
 
-function routeWsPacket(fromNum, fromSocket, pkt) {
-  if (!pkt || typeof pkt !== "object") return;
+function handleActivityPacket(fromNum, fromSocket, pkt) {
   const targetNum = cleanNumber(pkt.to);
   if (!targetNum) return;
+  const activity = VALID_ACTIVITIES.has(pkt.activity) ? pkt.activity : "idle";
+  const pref = getPresenceMode(fromNum);
+  const key = `${fromNum}:${targetNum}`;
+
+  if (pref.mode !== "online" || activity === "idle") {
+    activityMap.delete(key);
+  } else {
+    activityMap.set(key, {
+      activity,
+      mediaId: String(pkt.mediaId || "").slice(0, 120),
+      updatedAt: Date.now()
+    });
+  }
+
+  const targets = peersSocketMap.get(targetNum);
+  if (!targets || targets.size === 0) return;
+
+  const payload = {
+    type: "activity",
+    from: fromNum,
+    to: targetNum,
+    activity: pref.mode === "online" ? activity : "idle",
+    mediaId: String(pkt.mediaId || "").slice(0, 120),
+    ts: Date.now()
+  };
+  for (const sock of targets) {
+    sendWsJson(sock, payload);
+  }
+  if (fromSocket && pref.mode !== "online") {
+    sendWsJson(fromSocket, { type: "presence_mode", mode: pref.mode, note: "activities_suppressed_in_stealth" });
+  }
+}
+
+function routeWsPacket(fromNum, fromSocket, pkt) {
+  if (!pkt || typeof pkt !== "object") return;
+  if (pkt.type === "activity") {
+    return handleActivityPacket(fromNum, fromSocket, pkt);
+  }
+
+  const targetNum = cleanNumber(pkt.to);
+  if (!targetNum) return;
+
+  if (pkt.type === "read_receipt") {
+    const pref = getPresenceMode(fromNum);
+    if (!pref.shareReceipts) return;
+  }
 
   const outgoing = { ...pkt, from: fromNum, ts: Date.now() };
   if (outgoing.msg && typeof outgoing.msg === "object") {
@@ -484,6 +588,7 @@ const server = http.createServer(async (req, res) => {
     const token = getBearerToken(req);
     const session = db.sessions[token];
     if (!session) return sendJson(res, 401, { ok: false, error: "جلسة غير صالحة" });
+    const pref = getPresenceMode(session.number);
     const pendingInbox = (db.offlineInbox[session.number] || []).length;
     return sendJson(res, 200, {
       ok: true,
@@ -492,10 +597,38 @@ const server = http.createServer(async (req, res) => {
       cloudPlan: session.cloudPlan || "",
       cloudExpiry: session.cloudExpiry || "",
       cloudUsedMb: session.cloudUsedMb || 0,
-      online: peersSocketMap.has(session.number),
-      lastSeen: lastSeenMap.get(session.number) || null,
+      presenceMode: pref.mode,
+      shareReceipts: pref.shareReceipts,
+      online: peersSocketMap.has(session.number) && pref.mode === "online",
+      lastSeen: pref.mode === "online" ? (lastSeenMap.get(session.number) || null) : null,
       pendingInbox
     });
+  }
+
+  if (req.method === "POST" && pathname === "/presence/mode") {
+    try {
+      const token = getBearerToken(req);
+      const session = db.sessions[token];
+      if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+      const body = parseJsonBody(await readBody(req, 64 * 1024));
+      const mode = String(body.mode || "online");
+      if (!VALID_MODES.has(mode)) {
+        return sendJson(res, 400, { error: "وضع الحضور غير صالح" });
+      }
+      const pref = setPresenceMode(session.number, mode, body.shareReceipts);
+      return sendJson(res, 200, { ok: true, number: session.number, ...pref });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
+    }
+  }
+
+  if (req.method === "GET" && pathname.startsWith("/presence/")) {
+    const token = getBearerToken(req);
+    const session = db.sessions[token];
+    if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+    const targetNum = cleanNumber(pathname.slice("/presence/".length));
+    if (!targetNum) return sendJson(res, 400, { error: "رقم غير صالح" });
+    return sendJson(res, 200, { ok: true, ...getPeerPresenceSnapshot(targetNum, session.number) });
   }
 
   if (req.method === "GET" && pathname === "/messages/inbox") {
@@ -527,6 +660,8 @@ const server = http.createServer(async (req, res) => {
       const token = getBearerToken(req);
       const session = db.sessions[token];
       if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+      const pref = getPresenceMode(session.number);
+      if (!pref.shareReceipts) return sendJson(res, 200, { ok: true, suppressed: true });
       const body = parseJsonBody(await readBody(req, 1024 * 1024));
       const to = cleanNumber(body.to);
       const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
@@ -850,8 +985,14 @@ server.on("upgrade", (req, socket) => {
             sendWsJson(socket, { type: "pong", ts: Date.now() });
             return;
           }
+          if (pkt.type === "presence_mode" && VALID_MODES.has(pkt.mode)) {
+            const pref = setPresenceMode(num, pkt.mode, pkt.shareReceipts);
+            sendWsJson(socket, { type: "presence_mode", ...pref });
+            return;
+          }
           if (
             pkt.type === "msg" ||
+            pkt.type === "activity" ||
             pkt.type === "presence" ||
             pkt.type === "webrtc" ||
             pkt.type === "call_signal" ||

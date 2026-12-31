@@ -13,6 +13,12 @@ const ADMIN_KEY = String(process.env.SANAD_ADMIN_KEY || "").trim();
 const MAX_BODY_BYTES = Number(process.env.SANAD_MAX_BODY_BYTES || 25 * 1024 * 1024);
 const MAX_UPLOAD_BYTES = Number(process.env.SANAD_MAX_UPLOAD_BYTES || 20 * 1024 * 1024);
 
+/* إعدادات سند AI (المساعد الذكي الصناعي) */
+const AI_API_URL = String(process.env.SANAD_AI_API_URL || "").trim().replace(/\/+$/, "");
+const AI_API_KEY = String(process.env.SANAD_AI_API_KEY || "").trim();
+const AI_MODEL = String(process.env.SANAD_AI_MODEL || "gemini-2.5-flash").trim();
+const AI_COST_PER_1K_TOKENS_USD = Number(process.env.SANAD_AI_COST_PER_1K_USD || 0.0005);
+
 const SERVER_DIR = __dirname;
 
 function resolveAppRoot() {
@@ -25,12 +31,13 @@ function resolveAppRoot() {
   for (const dir of candidates) {
     if (
       fs.existsSync(path.join(dir, "public")) ||
-      fs.existsSync(path.join(dir, "package.json"))
+      fs.existsSync(path.join(dir, "package.json")) ||
+      fs.existsSync(path.join(dir, "index.html"))
     ) {
       return dir;
     }
   }
-  return path.resolve(SERVER_DIR, "..");
+  return SERVER_DIR;
 }
 
 const APP_ROOT = resolveAppRoot();
@@ -93,17 +100,23 @@ const MIME_TYPES = {
 };
 
 const TIERS = {
-  T1:  { id: "T1",  prefix: "881",  priceUsd: 1 },
-  T2:  { id: "T2",  prefix: "882",  priceUsd: 2 },
-  T3:  { id: "T3",  prefix: "883",  priceUsd: 3 },
-  T5:  { id: "T5",  prefix: "8885", priceUsd: 5 },
-  T10: { id: "T10", prefix: "8888", priceUsd: 10 }
+  T1:  { id: "T1",  prefix: "881",  priceUsd: 1,  aiDailyLimit: 15 },
+  T2:  { id: "T2",  prefix: "882",  priceUsd: 2,  aiDailyLimit: 35 },
+  T3:  { id: "T3",  prefix: "883",  priceUsd: 3,  aiDailyLimit: 60 },
+  T5:  { id: "T5",  prefix: "8885", priceUsd: 5,  aiDailyLimit: 120 },
+  T10: { id: "T10", prefix: "8888", priceUsd: 10, aiDailyLimit: 300 }
 };
 
 const CLOUD_PLANS = {
   CLOUD_5G:   { id: "CLOUD_5G",   quotaMb: 5 * 1024,   priceUsd: 5 },
   CLOUD_25G:  { id: "CLOUD_25G",  quotaMb: 25 * 1024,  priceUsd: 10 },
   CLOUD_100G: { id: "CLOUD_100G", quotaMb: 100 * 1024, priceUsd: 20 }
+};
+
+const AI_PACKS = {
+  AI_BOOST_100:  { id: "AI_BOOST_100",  bonusRequests: 100,  priceUsd: 2 },
+  AI_BOOST_500:  { id: "AI_BOOST_500",  bonusRequests: 500,  priceUsd: 7 },
+  AI_BOOST_1500: { id: "AI_BOOST_1500", bonusRequests: 1500, priceUsd: 15 }
 };
 
 function createFreshDB() {
@@ -120,6 +133,12 @@ function createFreshDB() {
     offlineInbox: {},
     callSignals: {},
     presencePrefs: {},
+    aiUsage: {},
+    aiTelemetry: {
+      requests: 0,
+      tokensEstimated: 0,
+      providerCostUsd: 0
+    },
     rooms: [{ code: "ROOM-8801", title: "غرفة Sanad المغلقة", createdAt: new Date().toISOString() }],
     deletedMessageIds: []
   };
@@ -138,8 +157,9 @@ function loadDB() {
   try {
     if (fs.existsSync(DATA_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+      const fresh = createFreshDB();
       return {
-        meta: parsed.meta && typeof parsed.meta === "object" ? parsed.meta : { epoch: new Date().toISOString(), resetCount: 0 },
+        meta: parsed.meta && typeof parsed.meta === "object" ? parsed.meta : fresh.meta,
         usedVouchers: Array.isArray(parsed.usedVouchers) ? parsed.usedVouchers : [],
         issuedVouchers: parsed.issuedVouchers && typeof parsed.issuedVouchers === "object" ? parsed.issuedVouchers : {},
         orders: Array.isArray(parsed.orders) ? parsed.orders : [],
@@ -148,7 +168,9 @@ function loadDB() {
         offlineInbox: parsed.offlineInbox && typeof parsed.offlineInbox === "object" ? parsed.offlineInbox : {},
         callSignals: parsed.callSignals && typeof parsed.callSignals === "object" ? parsed.callSignals : {},
         presencePrefs: parsed.presencePrefs && typeof parsed.presencePrefs === "object" ? parsed.presencePrefs : {},
-        rooms: Array.isArray(parsed.rooms) && parsed.rooms.length ? parsed.rooms : createFreshDB().rooms,
+        aiUsage: parsed.aiUsage && typeof parsed.aiUsage === "object" ? parsed.aiUsage : {},
+        aiTelemetry: parsed.aiTelemetry && typeof parsed.aiTelemetry === "object" ? { ...fresh.aiTelemetry, ...parsed.aiTelemetry } : fresh.aiTelemetry,
+        rooms: Array.isArray(parsed.rooms) && parsed.rooms.length ? parsed.rooms : fresh.rooms,
         deletedMessageIds: Array.isArray(parsed.deletedMessageIds) ? parsed.deletedMessageIds.slice(-1000) : []
       };
     }
@@ -190,7 +212,7 @@ function isRateLimited(ip, bucket = "api", limit = 120, windowMs = 60000) {
   return entry.count > limit;
 }
 
-function sendJson(res, status, payload) {
+function sendJson(res, status, payload, isHead = false) {
   const body = JSON.stringify(payload);
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
@@ -201,6 +223,7 @@ function sendJson(res, status, payload) {
     "Access-Control-Allow-Methods": "GET,HEAD,POST,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name,X-Admin-Key"
   });
+  if (isHead) return res.end();
   res.end(body);
 }
 
@@ -318,6 +341,92 @@ function normalizeSessionNumbers(session) {
   return session.numbers;
 }
 
+function getTodayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function getAiQuotaForSession(session) {
+  const num = cleanNumber(session?.number);
+  const tier = TIERS[session?.tierId] || TIERS.T1;
+  const day = getTodayKey();
+  const usage = db.aiUsage[num] || { day, count: 0, bonusRequests: 0 };
+  const countToday = usage.day === day ? Number(usage.count || 0) : 0;
+  const bonusRequests = Math.max(0, Number(usage.bonusRequests || 0));
+  const dailyLimit = Number(tier.aiDailyLimit || 15) + bonusRequests;
+  const remaining = Math.max(0, dailyLimit - countToday);
+  return {
+    number: num,
+    tierId: tier.id,
+    day,
+    usedToday: countToday,
+    bonusRequests,
+    dailyLimit,
+    remaining
+  };
+}
+
+function consumeAiQuota(session) {
+  const num = cleanNumber(session?.number);
+  const quota = getAiQuotaForSession(session);
+  if (quota.remaining <= 0) return { ok: false, quota };
+  db.aiUsage[num] = {
+    day: quota.day,
+    count: quota.usedToday + 1,
+    bonusRequests: quota.bonusRequests
+  };
+  persistDB();
+  return { ok: true, quota: getAiQuotaForSession(session) };
+}
+
+async function generateSanadAiReply(prompt, history = []) {
+  const safeMessages = Array.isArray(history)
+    ? history.slice(-6).map((m) => ({
+        role: m?.role === "assistant" ? "assistant" : "user",
+        content: String(m?.content || "").slice(0, 1500)
+      }))
+    : [];
+
+  if (AI_API_URL && AI_API_KEY) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 18000);
+    try {
+      const resp = await fetch(`${AI_API_URL}/chat/completions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${AI_API_KEY}`
+        },
+        body: JSON.stringify({
+          model: AI_MODEL,
+          temperature: 0.4,
+          messages: [
+            { role: "system", content: "أنت مساعد سند الذكي (Sanad AI). أجب باختصار ودقة وباللغة العربية." },
+            ...safeMessages,
+            { role: "user", content: prompt }
+          ]
+        }),
+        signal: controller.signal
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        const reply = String(data?.choices?.[0]?.message?.content || "").trim();
+        if (reply) {
+          const estTokens = Math.max(20, Math.ceil((prompt.length + reply.length) / 3));
+          return { reply, provider: "external", model: AI_MODEL, estTokens };
+        }
+      }
+    } catch (_) {
+      // سقوط آمن إلى الرد المحلي عند تعذر المزود الخارجي
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const reply = `سند AI: تم استلام طلبك (${prompt.slice(0, 180)}). لربط النموذج السحابي الفعلي اضبط SANAD_AI_API_URL و SANAD_AI_API_KEY في متغيرات البيئة.`;
+  const estTokens = Math.max(20, Math.ceil((prompt.length + reply.length) / 3));
+  return { reply, provider: "sanad-local-fallback", model: AI_MODEL, estTokens };
+}
+
 function isCloudVoucherValid(code, planId) {
   const normalized = String(code || "").trim().toUpperCase();
   if (!normalized) return ALLOW_DEV_VOUCHERS;
@@ -331,6 +440,17 @@ function isCloudVoucherValid(code, planId) {
   if (planId === "CLOUD_25G" && normalized.includes("25")) return true;
   if (planId === "CLOUD_100G" && normalized.includes("100")) return true;
   return false;
+}
+
+function isAiVoucherValid(code, packId) {
+  const normalized = String(code || "").trim().toUpperCase();
+  if (!normalized) return ALLOW_DEV_VOUCHERS;
+  const issued = db.issuedVouchers[normalized];
+  if (issued) {
+    return !issued.used && issued.itemType === "ai" && (!issued.itemId || issued.itemId === packId);
+  }
+  if (ALLOW_DEV_VOUCHERS) return true;
+  return normalized.startsWith("SND-AI");
 }
 
 function buildIceServers() {
@@ -361,7 +481,7 @@ function serveFromDir(baseDir, relPath, res, isHead = false) {
   const resolved = path.resolve(baseDir, relPath);
   const rootResolved = path.resolve(baseDir);
   if (!resolved.startsWith(rootResolved + path.sep) && resolved !== rootResolved) {
-    sendJson(res, 403, { error: "وصول غير مسموح" });
+    sendJson(res, 403, { error: "وصول غير مسموح" }, isHead);
     return true;
   }
   if (!fs.existsSync(resolved) || fs.statSync(resolved).isDirectory()) {
@@ -388,6 +508,7 @@ function serveStaticFile(relPath, res, isHead = false) {
   if (!cleanRel) return false;
   if (serveFromDir(PREVIEW_DIR, cleanRel, res, isHead)) return true;
   if (serveFromDir(PUBLIC_DIR, cleanRel, res, isHead)) return true;
+  if (serveFromDir(APP_ROOT, cleanRel, res, isHead)) return true;
   return false;
 }
 
@@ -699,7 +820,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "POST" && isRateLimited(clientIp, "post", 90, 60000)) {
-    return sendJson(res, 429, { error: "تم تجاوز حد الطلبات المؤقت" });
+    return sendJson(res, 429, { error: "تم تجاوز حد الطلبات المؤقت" }, isHead);
   }
 
   if ((req.method === "GET" || isHead) && pathname === "/health") {
@@ -713,16 +834,17 @@ const server = http.createServer(async (req, res) => {
       previewDirExists: fs.existsSync(PREVIEW_DIR),
       devVouchers: ALLOW_DEV_VOUCHERS,
       adminConfigured: Boolean(ADMIN_KEY),
+      aiConfigured: Boolean(AI_API_URL && AI_API_KEY),
       onlinePeers: peersSocketMap.size,
       activeSockets: activeSockets.size,
       turnConfigured: rtc.turnConfigured,
       roomsCount: db.rooms.length,
       ordersCount: db.orders.length
-    });
+    }, isHead);
   }
 
   if (req.method === "GET" && pathname === "/rtc/config") {
-    return sendJson(res, 200, { ok: true, ...buildIceServers() });
+    return sendJson(res, 200, { ok: true, ...buildIceServers() }, isHead);
   }
 
   if (req.method === "GET" && pathname === "/radio/meta") {
@@ -731,6 +853,118 @@ const server = http.createServer(async (req, res) => {
       brand: "Sanad",
       lighting: "french-soft",
       supportsExternalStream: true
+    }, isHead);
+  }
+
+  /* مسارات سند AI (المساعد الذكي الصناعي) */
+  if (req.method === "GET" && pathname === "/ai/quota") {
+    const token = getBearerToken(req);
+    const session = db.sessions[token];
+    if (!session || !session.number || isReservedAdminNumber(session.number)) {
+      return sendJson(res, 401, { ok: false, error: "يلزم رقم عميل مفعّل" });
+    }
+    return sendJson(res, 200, { ok: true, quota: getAiQuotaForSession(session), model: AI_MODEL });
+  }
+
+  if (req.method === "POST" && pathname === "/ai/chat") {
+    try {
+      const token = getBearerToken(req);
+      const session = db.sessions[token];
+      if (!session || !session.number || isReservedAdminNumber(session.number)) {
+        return sendJson(res, 401, { ok: false, error: "يلزم رقم عميل مفعّل لاستخدام سند AI" });
+      }
+      const body = parseJsonBody(await readBody(req, 128 * 1024));
+      const prompt = String(body.prompt || body.message || "").trim();
+      if (!prompt || prompt.length > 4000) {
+        return sendJson(res, 400, { ok: false, error: "أدخل نصاً صالحاً للمساعد الذكي" });
+      }
+
+      const quotaCheck = consumeAiQuota(session);
+      if (!quotaCheck.ok) {
+        return sendJson(res, 429, {
+          ok: false,
+          error: "تم استنفاد الحصة اليومية لسند AI لهذا الرقم",
+          quota: quotaCheck.quota
+        });
+      }
+
+      const aiResult = await generateSanadAiReply(prompt, body.history);
+      const costUsd = Number(((aiResult.estTokens / 1000) * AI_COST_PER_1K_TOKENS_USD).toFixed(6));
+      db.aiTelemetry.requests = Number(db.aiTelemetry.requests || 0) + 1;
+      db.aiTelemetry.tokensEstimated = Number(db.aiTelemetry.tokensEstimated || 0) + aiResult.estTokens;
+      db.aiTelemetry.providerCostUsd = Number((Number(db.aiTelemetry.providerCostUsd || 0) + costUsd).toFixed(6));
+      persistDB();
+
+      return sendJson(res, 200, {
+        ok: true,
+        reply: aiResult.reply,
+        provider: aiResult.provider,
+        model: aiResult.model,
+        quota: quotaCheck.quota
+      });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message || "تعذر معالجة طلب الذكاء الاصطناعي" });
+    }
+  }
+
+  if (req.method === "POST" && pathname === "/ai/topup") {
+    try {
+      const token = getBearerToken(req);
+      const session = db.sessions[token];
+      if (!session || !session.number || isReservedAdminNumber(session.number)) {
+        return sendJson(res, 401, { error: "يلزم رقم عميل مفعّل" });
+      }
+      const body = parseJsonBody(await readBody(req, 64 * 1024));
+      const packId = String(body.packId || "AI_BOOST_100").trim().toUpperCase();
+      const voucherCode = String(body.voucherCode || "").trim().toUpperCase();
+      const pack = AI_PACKS[packId];
+      if (!pack) return sendJson(res, 400, { error: "باقة AI غير معروفة" });
+
+      const issuedMeta = voucherCode ? db.issuedVouchers[voucherCode] : null;
+      if (issuedMeta && issuedMeta.used) return sendJson(res, 409, { error: "تم استخدام هذه القسيمة مسبقاً" });
+      if (!ALLOW_DEV_VOUCHERS && !issuedMeta && voucherCode && db.usedVouchers.includes(voucherCode)) {
+        return sendJson(res, 409, { error: "تم استخدام هذه القسيمة مسبقاً" });
+      }
+      if (!isAiVoucherValid(voucherCode, packId)) {
+        return sendJson(res, 400, { error: "رمز قسيمة AI غير مطابق" });
+      }
+
+      const num = cleanNumber(session.number);
+      const day = getTodayKey();
+      const prev = db.aiUsage[num] || { day, count: 0, bonusRequests: 0 };
+      db.aiUsage[num] = {
+        day,
+        count: prev.day === day ? Number(prev.count || 0) : 0,
+        bonusRequests: Number(prev.bonusRequests || 0) + pack.bonusRequests
+      };
+      if (issuedMeta) issuedMeta.used = true;
+      if (voucherCode) {
+        db.usedVouchers.push(ALLOW_DEV_VOUCHERS && !issuedMeta ? `${voucherCode}_${Date.now()}` : voucherCode);
+      }
+      persistDB();
+
+      return sendJson(res, 200, { ok: true, packId, quota: getAiQuotaForSession(session) });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "تعذر ترقية حصة AI" });
+    }
+  }
+
+  /* تقرير الإيرادات (فصل إيرادات سند عن تكلفة المزود) */
+  if (req.method === "GET" && pathname === "/admin/revenue") {
+    if (!isAuthorizedAdmin(req)) return sendJson(res, 403, { error: "غير مصرح" });
+    const paidOrders = db.orders.filter((o) => o.status === "paid");
+    const sanadRevenueUsd = Number(paidOrders.reduce((sum, o) => sum + Number(o.priceUsd || 0), 0).toFixed(2));
+    const providerCostUsd = Number(db.aiTelemetry?.providerCostUsd || 0);
+    const netMarginUsd = Number((sanadRevenueUsd - providerCostUsd).toFixed(2));
+    return sendJson(res, 200, {
+      ok: true,
+      currency: "USD",
+      paidOrdersCount: paidOrders.length,
+      sanadRevenueUsd,
+      aiRequests: Number(db.aiTelemetry?.requests || 0),
+      aiEstimatedTokens: Number(db.aiTelemetry?.tokensEstimated || 0),
+      providerCostUsd,
+      netMarginUsd
     });
   }
 
@@ -763,6 +997,7 @@ const server = http.createServer(async (req, res) => {
       cloudPlan: session.cloudPlan || "",
       cloudExpiry: session.cloudExpiry || "",
       cloudUsedMb: session.cloudUsedMb || 0,
+      aiQuota: getAiQuotaForSession(session),
       presenceMode: pref.mode,
       shareReceipts: pref.shareReceipts,
       online: peersSocketMap.has(session.number) && pref.mode === "online",
@@ -806,6 +1041,18 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
     }
+  }
+
+  if (req.method === "GET" && pathname === "/presence") {
+    const token = getBearerToken(req);
+    const session = db.sessions[token];
+    if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+    const targetNum = cleanNumber(urlObj.searchParams.get("number") || "");
+    if (!targetNum) return sendJson(res, 400, { error: "رقم غير صالح" });
+    if (isReservedAdminNumber(targetNum)) {
+      return sendJson(res, 404, { error: "الرقم غير متاح للعرض العام" });
+    }
+    return sendJson(res, 200, { ok: true, ...getPeerPresenceSnapshot(targetNum, session.number) });
   }
 
   if (req.method === "GET" && pathname.startsWith("/presence/")) {
@@ -873,7 +1120,7 @@ const server = http.createServer(async (req, res) => {
       const body = parseJsonBody(await readBody(req, 1024 * 1024));
       const msgId = String(body.msgId || body.id || "").trim();
       const to = cleanNumber(body.to);
-      const scope = String(body.scope || "me");
+      const scope = body.scope === "both" ? "both" : "me";
       if (!msgId) return sendJson(res, 400, { error: "معرف الرسالة مطلوب" });
       if (!db.deletedMessageIds.includes(msgId)) {
         db.deletedMessageIds.push(msgId);
@@ -940,7 +1187,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "GET" && pathname === "/rooms") {
-    return sendJson(res, 200, { ok: true, rooms: db.rooms });
+    return sendJson(res, 200, { ok: true, rooms: db.rooms }, isHead);
   }
 
   if (req.method === "POST" && pathname === "/rooms") {
@@ -949,8 +1196,9 @@ const server = http.createServer(async (req, res) => {
       const session = db.sessions[token];
       if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
       const body = parseJsonBody(await readBody(req, 1024 * 1024));
-      const code = String(body.code || `ROOM-${crypto.randomInt(1000, 9999)}`).trim().toUpperCase();
-      const title = String(body.title || "غرفة Sanad").trim();
+      const rawCode = String(body.code || `ROOM-${crypto.randomInt(1000, 9999)}`).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+      const code = rawCode || `ROOM-${crypto.randomInt(1000, 9999)}`;
+      const title = String(body.title || "غرفة Sanad").trim().slice(0, 80);
       if (!db.rooms.some((r) => r.code === code)) {
         db.rooms.unshift({ code, title, owner: session.number, createdAt: new Date().toISOString() });
         db.rooms = db.rooms.slice(-200);
@@ -971,7 +1219,7 @@ const server = http.createServer(async (req, res) => {
       const tabId = String(body.tabId || "main").slice(0, 64);
       tabRegistry.set(`${session.number}:${tabId}`, {
         tabId,
-        route: String(body.route || "/"),
+        route: String(body.route || "/").slice(0, 120),
         updatedAt: Date.now()
       });
       return sendJson(res, 200, { ok: true, tabId });
@@ -983,12 +1231,17 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && pathname === "/orders/create") {
     try {
       const body = parseJsonBody(await readBody(req, 64 * 1024));
-      const itemType = body.itemType === "cloud" ? "cloud" : "number";
-      const itemId = String(body.itemId || (itemType === "cloud" ? "CLOUD_5G" : "T1")).trim().toUpperCase();
+      const rawType = String(body.itemType || "number").toLowerCase();
+      const itemType = rawType === "cloud" ? "cloud" : rawType === "ai" ? "ai" : "number";
+      const itemId = String(
+        body.itemId || (itemType === "cloud" ? "CLOUD_5G" : itemType === "ai" ? "AI_BOOST_100" : "T1")
+      ).trim().toUpperCase();
       const priceUsd =
         itemType === "number"
           ? (TIERS[itemId] ? TIERS[itemId].priceUsd : 1)
-          : (CLOUD_PLANS[itemId] ? CLOUD_PLANS[itemId].priceUsd : 5);
+          : itemType === "ai"
+            ? (AI_PACKS[itemId] ? AI_PACKS[itemId].priceUsd : 2)
+            : (CLOUD_PLANS[itemId] ? CLOUD_PLANS[itemId].priceUsd : 5);
 
       const orderId = `ORD-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
       const order = {
@@ -1062,7 +1315,7 @@ const server = http.createServer(async (req, res) => {
       if (!order) return sendJson(res, 404, { error: "الطلب غير موجود" });
 
       if (order.status !== "paid") {
-        const prefix = order.itemType === "cloud" ? "SND-CLD" : "SND-NUM";
+        const prefix = order.itemType === "cloud" ? "SND-CLD" : order.itemType === "ai" ? "SND-AI" : "SND-NUM";
         const code = `${prefix}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
         order.status = "paid";
         order.voucherCode = code;
@@ -1085,7 +1338,7 @@ const server = http.createServer(async (req, res) => {
   if ((req.method === "GET" || isHead) && pathname.startsWith("/uploads/")) {
     const safeName = path.basename(pathname);
     const fullPath = path.join(UPLOADS_DIR, safeName);
-    if (!fs.existsSync(fullPath)) return sendJson(res, 404, { error: "الملف غير موجود" });
+    if (!fs.existsSync(fullPath)) return sendJson(res, 404, { error: "الملف غير موجود" }, isHead);
     const ext = path.extname(safeName).toLowerCase();
     const stat = fs.statSync(fullPath);
     res.writeHead(200, {
@@ -1163,7 +1416,8 @@ const server = http.createServer(async (req, res) => {
         numbers: db.sessions[token].numbers,
         token,
         tierId: tier.id,
-        priceUsd: tier.priceUsd
+        priceUsd: tier.priceUsd,
+        aiQuota: getAiQuotaForSession(db.sessions[token])
       });
     } catch (err) {
       return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
@@ -1246,7 +1500,7 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  return sendJson(res, 404, { error: "المسار غير موجود" });
+  return sendJson(res, 404, { error: "المسار غير موجود" }, isHead);
 });
 
 server.on("upgrade", (req, socket) => {

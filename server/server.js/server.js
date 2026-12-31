@@ -10,21 +10,53 @@ const HOST = process.env.HOST || "0.0.0.0";
 const ALLOW_DEV_VOUCHERS = process.env.ALLOW_DEV_VOUCHERS === "1";
 
 const SERVER_DIR = __dirname;
-const APP_ROOT = fs.existsSync(path.join(SERVER_DIR, "public"))
-  ? SERVER_DIR
-  : path.resolve(SERVER_DIR, "..");
+
+function resolveAppRoot() {
+  const candidates = [
+    SERVER_DIR,
+    path.resolve(SERVER_DIR, ".."),
+    path.resolve(SERVER_DIR, "../.."),
+    path.resolve(SERVER_DIR, "../../..")
+  ];
+  for (const dir of candidates) {
+    if (
+      fs.existsSync(path.join(dir, "public")) ||
+      fs.existsSync(path.join(dir, "package.json"))
+    ) {
+      return dir;
+    }
+  }
+  return path.resolve(SERVER_DIR, "..");
+}
+
+const APP_ROOT = resolveAppRoot();
 const PUBLIC_DIR = path.join(APP_ROOT, "public");
 const PREVIEW_DIR = path.join(PUBLIC_DIR, "sanad-v136-preview");
-const DATA_FILE = path.join(APP_ROOT, "sanad-server-data.json");
-const UPLOADS_DIR = path.join(APP_ROOT, "uploads");
+
+const DATA_FILE = process.env.SANAD_CORE_DATA_FILE
+  ? path.isAbsolute(process.env.SANAD_CORE_DATA_FILE)
+    ? process.env.SANAD_CORE_DATA_FILE
+    : path.join(APP_ROOT, process.env.SANAD_CORE_DATA_FILE)
+  : path.join(APP_ROOT, "sanad-server-data.json");
+
+const UPLOADS_DIR = process.env.SANAD_CORE_UPLOADS_DIR
+  ? path.isAbsolute(process.env.SANAD_CORE_UPLOADS_DIR)
+    ? process.env.SANAD_CORE_UPLOADS_DIR
+    : path.join(APP_ROOT, process.env.SANAD_CORE_UPLOADS_DIR)
+  : path.join(APP_ROOT, "uploads");
 
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+
+const SIGNAL_TTL_MS = 180 * 1000;
+const MAX_OFFLINE_PER_PEER = 200;
+const MAX_CALL_SIGNALS_PER_PEER = 100;
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
@@ -56,7 +88,11 @@ const CLOUD_PLANS = {
 const DEFAULT_DB = {
   usedVouchers: [],
   sessions: {},
-  numbers: {}
+  numbers: {},
+  offlineInbox: {},
+  callSignals: {},
+  rooms: [{ code: "ROOM-8801", title: "غرفة سند المغلقة", createdAt: new Date().toISOString() }],
+  deletedMessageIds: []
 };
 
 function loadDB() {
@@ -66,7 +102,11 @@ function loadDB() {
       return {
         usedVouchers: Array.isArray(parsed.usedVouchers) ? parsed.usedVouchers : [],
         sessions: parsed.sessions && typeof parsed.sessions === "object" ? parsed.sessions : {},
-        numbers: parsed.numbers && typeof parsed.numbers === "object" ? parsed.numbers : {}
+        numbers: parsed.numbers && typeof parsed.numbers === "object" ? parsed.numbers : {},
+        offlineInbox: parsed.offlineInbox && typeof parsed.offlineInbox === "object" ? parsed.offlineInbox : {},
+        callSignals: parsed.callSignals && typeof parsed.callSignals === "object" ? parsed.callSignals : {},
+        rooms: Array.isArray(parsed.rooms) && parsed.rooms.length ? parsed.rooms : DEFAULT_DB.rooms,
+        deletedMessageIds: Array.isArray(parsed.deletedMessageIds) ? parsed.deletedMessageIds.slice(-1000) : []
       };
     }
   } catch (_) {}
@@ -80,6 +120,7 @@ function flushDBNow() {
   clearTimeout(saveTimer);
   saveTimer = null;
   try {
+    fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
     const tmpFile = `${DATA_FILE}.tmp`;
     fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), "utf8");
     fs.renameSync(tmpFile, DATA_FILE);
@@ -99,8 +140,9 @@ function sendJson(res, status, payload) {
     "Content-Type": "application/json; charset=utf-8",
     "Content-Length": Buffer.byteLength(body),
     "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-store",
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+    "Access-Control-Allow-Methods": "GET,HEAD,POST,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name"
   });
   res.end(body);
@@ -110,18 +152,38 @@ function readBody(req, maxBytes = 25 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
+    let settled = false;
+
     req.on("data", (chunk) => {
+      if (settled) return;
       total += chunk.length;
       if (total > maxBytes) {
+        settled = true;
         reject(new Error("حجم الملف يتجاوز الحد المسموح"));
         req.destroy();
         return;
       }
       chunks.push(chunk);
     });
-    req.on("end", () => resolve(Buffer.concat(chunks)));
-    req.on("error", reject);
+    req.on("end", () => {
+      if (!settled) {
+        settled = true;
+        resolve(Buffer.concat(chunks));
+      }
+    });
+    req.on("error", (err) => {
+      if (!settled) {
+        settled = true;
+        reject(err);
+      }
+    });
   });
+}
+
+function parseJsonBody(rawBuf) {
+  const text = rawBuf.toString("utf8").trim();
+  if (!text) return {};
+  return JSON.parse(text);
 }
 
 function getBearerToken(req) {
@@ -138,9 +200,16 @@ function getSafeOrigin(req) {
   return `${proto}://${hostHeader || `localhost:${PORT}`}`;
 }
 
+function cleanNumber(raw) {
+  return String(raw || "")
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+    .replace(/[^\d]/g, "");
+}
+
 function generateUniqueNumber(prefix) {
   const cleanPrefix = String(prefix || "881").replace(/\D/g, "") || "881";
-  for (let i = 0; i < 80; i++) {
+  for (let i = 0; i < 120; i++) {
     const suffix = String(crypto.randomInt(100000, 999999));
     const candidate = `${cleanPrefix}${suffix}`.slice(0, 8);
     if (!db.numbers[candidate]) return candidate;
@@ -159,7 +228,31 @@ function isCloudVoucherValid(code, planId) {
   return false;
 }
 
-function serveFromDir(baseDir, relPath, res) {
+function buildIceServers() {
+  const servers = [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" }
+  ];
+  const rawUrls = String(process.env.SANAD_TURN_URLS || "").trim();
+  const username = String(process.env.SANAD_TURN_USERNAME || "").trim();
+  const credential = String(process.env.SANAD_TURN_CREDENTIAL || "").trim();
+  if (rawUrls) {
+    const urls = rawUrls.split(",").map((u) => u.trim()).filter(Boolean);
+    if (urls.length) {
+      const entry = { urls: urls.length === 1 ? urls[0] : urls };
+      if (username) entry.username = username;
+      if (credential) entry.credential = credential;
+      servers.push(entry);
+    }
+  }
+  const hasTurn = servers.some((s) =>
+    String(Array.isArray(s.urls) ? s.urls.join(",") : s.urls || "").toLowerCase().includes("turn:")
+  );
+  return { iceServers: servers, turnConfigured: hasTurn };
+}
+
+function serveFromDir(baseDir, relPath, res, isHead = false) {
+  if (!fs.existsSync(baseDir)) return false;
   const resolved = path.resolve(baseDir, relPath);
   const rootResolved = path.resolve(baseDir);
   if (!resolved.startsWith(rootResolved + path.sep) && resolved !== rootResolved) {
@@ -170,33 +263,49 @@ function serveFromDir(baseDir, relPath, res) {
     return false;
   }
   const ext = path.extname(resolved).toLowerCase();
+  const stat = fs.statSync(resolved);
   res.writeHead(200, {
     "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
+    "Content-Length": stat.size,
     "X-Content-Type-Options": "nosniff"
   });
+  if (isHead) {
+    res.end();
+    return true;
+  }
   fs.createReadStream(resolved).pipe(res);
   return true;
 }
 
-function serveStaticFile(relPath, res) {
-  const cleanRel = relPath.replace(/^\/+/, "");
-  if (serveFromDir(PUBLIC_DIR, cleanRel, res)) return true;
-  if (fs.existsSync(PREVIEW_DIR) && serveFromDir(PREVIEW_DIR, cleanRel, res)) return true;
+function serveStaticFile(relPath, res, isHead = false) {
+  const cleanRel = String(relPath || "").replace(/^\/+/, "");
+  if (!cleanRel) return false;
+  if (serveFromDir(PUBLIC_DIR, cleanRel, res, isHead)) return true;
+  if (serveFromDir(PREVIEW_DIR, cleanRel, res, isHead)) return true;
   return false;
 }
 
-/* خريطة اتصالات WebSocket: number -> Set<socket> */
+/* خريطة اتصالات WebSocket وآخر ظهور */
 const peersSocketMap = new Map();
+const lastSeenMap = new Map();
+const tabRegistry = new Map();
+
+function markSeen(num, ts = Date.now()) {
+  const clean = cleanNumber(num);
+  if (clean) lastSeenMap.set(clean, ts);
+}
 
 function registerSocket(num, socket) {
   if (!peersSocketMap.has(num)) peersSocketMap.set(num, new Set());
   peersSocketMap.get(num).add(socket);
+  markSeen(num);
 }
 
 function unregisterSocket(num, socket) {
   const set = peersSocketMap.get(num);
   if (!set) return;
   set.delete(socket);
+  markSeen(num);
   if (set.size === 0) peersSocketMap.delete(num);
 }
 
@@ -227,22 +336,71 @@ function sendWsJson(socket, obj) {
   } catch (_) {}
 }
 
+function enqueueOfflineMessage(targetNum, packet) {
+  const key = cleanNumber(targetNum);
+  if (!key) return;
+  if (!Array.isArray(db.offlineInbox[key])) db.offlineInbox[key] = [];
+  db.offlineInbox[key].push({
+    id: packet.msg?.id || `m-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`,
+    packet,
+    ts: Date.now()
+  });
+  db.offlineInbox[key] = db.offlineInbox[key].slice(-MAX_OFFLINE_PER_PEER);
+  persistDB();
+}
+
+function enqueueCallSignal(targetNum, signal) {
+  const key = cleanNumber(targetNum);
+  if (!key) return;
+  const now = Date.now();
+  const current = Array.isArray(db.callSignals[key])
+    ? db.callSignals[key].filter((s) => s && now - Number(s.ts || 0) <= SIGNAL_TTL_MS)
+    : [];
+  current.push({ ...signal, ts: now });
+  db.callSignals[key] = current.slice(-MAX_CALL_SIGNALS_PER_PEER);
+  persistDB();
+}
+
+function flushOfflineInboxToSocket(num, socket) {
+  const key = cleanNumber(num);
+  const queue = Array.isArray(db.offlineInbox[key]) ? db.offlineInbox[key] : [];
+  if (!queue.length) return;
+  for (const item of queue) {
+    sendWsJson(socket, { ...item.packet, queuedDelivery: true });
+  }
+  db.offlineInbox[key] = [];
+  persistDB();
+}
+
 function routeWsPacket(fromNum, fromSocket, pkt) {
   if (!pkt || typeof pkt !== "object") return;
-  const targetNum = String(pkt.to || "").trim();
+  const targetNum = cleanNumber(pkt.to);
   if (!targetNum) return;
-  const targets = peersSocketMap.get(targetNum);
-  if (!targets || targets.size === 0) {
-    sendWsJson(fromSocket, { type: "offline_peer", to: targetNum, id: pkt.msg && pkt.msg.id });
-    return;
-  }
 
-  const outgoing = { ...pkt, from: fromNum };
+  const outgoing = { ...pkt, from: fromNum, ts: Date.now() };
   if (outgoing.msg && typeof outgoing.msg === "object") {
     outgoing.msg = { ...outgoing.msg, from: fromNum, to: targetNum, status: "delivered" };
   }
+
+  const targets = peersSocketMap.get(targetNum);
+  if (!targets || targets.size === 0) {
+    if (pkt.type === "msg") {
+      enqueueOfflineMessage(targetNum, outgoing);
+      sendWsJson(fromSocket, { type: "queued_peer", to: targetNum, id: pkt.msg?.id });
+    } else if (pkt.type === "webrtc" || pkt.type === "call_signal") {
+      enqueueCallSignal(targetNum, outgoing);
+      sendWsJson(fromSocket, { type: "offline_peer", to: targetNum, id: pkt.callId || "" });
+    } else {
+      sendWsJson(fromSocket, { type: "offline_peer", to: targetNum });
+    }
+    return;
+  }
+
   for (const sock of targets) {
     sendWsJson(sock, outgoing);
+  }
+  if (pkt.type === "msg") {
+    sendWsJson(fromSocket, { type: "delivery_receipt", to: targetNum, id: pkt.msg?.id, status: "delivered" });
   }
 }
 
@@ -264,6 +422,10 @@ function parseWsFrames(buffer, onMessage, onPing) {
       if (offset + 10 > buffer.length) break;
       payloadLen = Number(buffer.readBigUInt64BE(offset + 2));
       headerLen = 10;
+    }
+
+    if (!Number.isFinite(payloadLen) || payloadLen < 0 || payloadLen > 4 * 1024 * 1024) {
+      return { close: true, rest: Buffer.alloc(0) };
     }
 
     const maskLen = masked ? 4 : 0;
@@ -291,52 +453,236 @@ function parseWsFrames(buffer, onMessage, onPing) {
 const server = http.createServer(async (req, res) => {
   const urlObj = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const pathname = decodeURIComponent(urlObj.pathname);
+  const isHead = req.method === "HEAD";
 
   if (req.method === "OPTIONS") {
     res.writeHead(204, {
       "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+      "Access-Control-Allow-Methods": "GET,HEAD,POST,OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name"
     });
     return res.end();
   }
 
-  if (req.method === "GET" && pathname === "/health") {
+  if ((req.method === "GET" || isHead) && pathname === "/health") {
+    const rtc = buildIceServers();
     return sendJson(res, 200, {
       ok: true,
-      service: "sanad-backend",
+      service: "sanad-core-backend",
       devVouchers: ALLOW_DEV_VOUCHERS,
-      onlinePeers: peersSocketMap.size
+      onlinePeers: peersSocketMap.size,
+      turnConfigured: rtc.turnConfigured,
+      roomsCount: db.rooms.length
     });
   }
 
-  if (req.method === "GET" && pathname.startsWith("/uploads/")) {
+  if (req.method === "GET" && pathname === "/rtc/config") {
+    return sendJson(res, 200, { ok: true, ...buildIceServers() });
+  }
+
+  if (req.method === "GET" && pathname === "/session/me") {
+    const token = getBearerToken(req);
+    const session = db.sessions[token];
+    if (!session) return sendJson(res, 401, { ok: false, error: "جلسة غير صالحة" });
+    const pendingInbox = (db.offlineInbox[session.number] || []).length;
+    return sendJson(res, 200, {
+      ok: true,
+      number: session.number,
+      tierId: session.tierId,
+      cloudPlan: session.cloudPlan || "",
+      cloudExpiry: session.cloudExpiry || "",
+      cloudUsedMb: session.cloudUsedMb || 0,
+      online: peersSocketMap.has(session.number),
+      lastSeen: lastSeenMap.get(session.number) || null,
+      pendingInbox
+    });
+  }
+
+  if (req.method === "GET" && pathname === "/messages/inbox") {
+    const token = getBearerToken(req);
+    const session = db.sessions[token];
+    if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+    const items = Array.isArray(db.offlineInbox[session.number]) ? db.offlineInbox[session.number] : [];
+    return sendJson(res, 200, { ok: true, items });
+  }
+
+  if (req.method === "POST" && pathname === "/messages/ack") {
+    try {
+      const token = getBearerToken(req);
+      const session = db.sessions[token];
+      if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+      const body = parseJsonBody(await readBody(req, 1024 * 1024));
+      const ids = Array.isArray(body.ids) ? new Set(body.ids.map(String)) : null;
+      const current = Array.isArray(db.offlineInbox[session.number]) ? db.offlineInbox[session.number] : [];
+      db.offlineInbox[session.number] = ids ? current.filter((x) => !ids.has(String(x.id))) : [];
+      persistDB();
+      return sendJson(res, 200, { ok: true, remaining: db.offlineInbox[session.number].length });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
+    }
+  }
+
+  if (req.method === "POST" && pathname === "/messages/read") {
+    try {
+      const token = getBearerToken(req);
+      const session = db.sessions[token];
+      if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+      const body = parseJsonBody(await readBody(req, 1024 * 1024));
+      const to = cleanNumber(body.to);
+      const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+      if (to && peersSocketMap.has(to)) {
+        for (const sock of peersSocketMap.get(to)) {
+          sendWsJson(sock, { type: "read_receipt", from: session.number, to, ids, ts: Date.now() });
+        }
+      }
+      return sendJson(res, 200, { ok: true });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
+    }
+  }
+
+  if (req.method === "POST" && pathname === "/messages/delete") {
+    try {
+      const token = getBearerToken(req);
+      const session = db.sessions[token];
+      if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+      const body = parseJsonBody(await readBody(req, 1024 * 1024));
+      const msgId = String(body.msgId || body.id || "").trim();
+      const to = cleanNumber(body.to);
+      const scope = String(body.scope || "me");
+      if (!msgId) return sendJson(res, 400, { error: "معرف الرسالة مطلوب" });
+      if (!db.deletedMessageIds.includes(msgId)) {
+        db.deletedMessageIds.push(msgId);
+        db.deletedMessageIds = db.deletedMessageIds.slice(-1000);
+        persistDB();
+      }
+      if (scope === "both" && to && peersSocketMap.has(to)) {
+        for (const sock of peersSocketMap.get(to)) {
+          sendWsJson(sock, { type: "delete_msg", from: session.number, to, msgId, scope, ts: Date.now() });
+        }
+      }
+      return sendJson(res, 200, { ok: true, msgId, scope });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
+    }
+  }
+
+  if (req.method === "POST" && pathname === "/calls/signal") {
+    try {
+      const token = getBearerToken(req);
+      const session = db.sessions[token];
+      if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+      const body = parseJsonBody(await readBody(req, 1024 * 1024));
+      const to = cleanNumber(body.to);
+      const signal = {
+        action: String(body.action || "start"),
+        callKind: body.callKind === "video" ? "video" : "audio",
+        callId: String(body.callId || ""),
+        from: session.number,
+        to,
+        sdp: body.sdp || null,
+        candidate: body.candidate || null,
+        ts: Date.now()
+      };
+      let delivered = false;
+      if (to && peersSocketMap.has(to)) {
+        for (const sock of peersSocketMap.get(to)) {
+          sendWsJson(sock, { type: "call_signal", signal });
+          delivered = true;
+        }
+      } else if (to) {
+        enqueueCallSignal(to, signal);
+      }
+      return sendJson(res, 200, { ok: true, delivered, queued: !delivered, signal });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
+    }
+  }
+
+  if (req.method === "GET" && pathname === "/calls/signals") {
+    const token = getBearerToken(req);
+    const session = db.sessions[token];
+    if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+    const now = Date.now();
+    const list = Array.isArray(db.callSignals[session.number])
+      ? db.callSignals[session.number].filter((s) => s && now - Number(s.ts || 0) <= SIGNAL_TTL_MS)
+      : [];
+    db.callSignals[session.number] = [];
+    persistDB();
+    return sendJson(res, 200, { ok: true, signals: list });
+  }
+
+  if (req.method === "GET" && pathname === "/rooms") {
+    return sendJson(res, 200, { ok: true, rooms: db.rooms });
+  }
+
+  if (req.method === "POST" && pathname === "/rooms") {
+    try {
+      const token = getBearerToken(req);
+      const session = db.sessions[token];
+      if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+      const body = parseJsonBody(await readBody(req, 1024 * 1024));
+      const code = String(body.code || `ROOM-${crypto.randomInt(1000, 9999)}`).trim().toUpperCase();
+      const title = String(body.title || "غرفة سند").trim();
+      if (!db.rooms.some((r) => r.code === code)) {
+        db.rooms.unshift({ code, title, owner: session.number, createdAt: new Date().toISOString() });
+        db.rooms = db.rooms.slice(-200);
+        persistDB();
+      }
+      return sendJson(res, 200, { ok: true, rooms: db.rooms });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
+    }
+  }
+
+  if (req.method === "POST" && pathname === "/tabs/sync") {
+    try {
+      const token = getBearerToken(req);
+      const session = db.sessions[token];
+      if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+      const body = parseJsonBody(await readBody(req, 1024 * 1024));
+      const tabId = String(body.tabId || "main").slice(0, 64);
+      tabRegistry.set(`${session.number}:${tabId}`, {
+        tabId,
+        route: String(body.route || "/"),
+        updatedAt: Date.now()
+      });
+      return sendJson(res, 200, { ok: true, tabId });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
+    }
+  }
+
+  if ((req.method === "GET" || isHead) && pathname.startsWith("/uploads/")) {
     const safeName = path.basename(pathname);
     const fullPath = path.join(UPLOADS_DIR, safeName);
     if (!fs.existsSync(fullPath)) return sendJson(res, 404, { error: "الملف غير موجود" });
     const ext = path.extname(safeName).toLowerCase();
+    const stat = fs.statSync(fullPath);
     res.writeHead(200, {
       "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
+      "Content-Length": stat.size,
       "X-Content-Type-Options": "nosniff",
       "Content-Disposition": `inline; filename="${encodeURIComponent(safeName)}"`
     });
+    if (isHead) return res.end();
     return fs.createReadStream(fullPath).pipe(res);
   }
 
-  if (req.method === "GET") {
+  if (req.method === "GET" || isHead) {
     if (pathname === "/" || pathname === "/index.html") {
-      if (serveStaticFile("index.html", res)) return;
+      if (serveStaticFile("index.html", res, isHead)) return;
     }
     if (pathname.endsWith("/")) {
-      if (serveStaticFile(path.join(pathname, "index.html"), res)) return;
+      if (serveStaticFile(path.join(pathname, "index.html"), res, isHead)) return;
     }
-    if (serveStaticFile(pathname, res)) return;
+    if (serveStaticFile(pathname, res, isHead)) return;
   }
 
   if (req.method === "POST" && pathname === "/vouchers/redeem") {
     try {
       const raw = await readBody(req, 1024 * 1024);
-      const body = JSON.parse(raw.toString("utf8") || "{}");
+      const body = parseJsonBody(raw);
       const rawCode = String(body.code || "").trim().toUpperCase();
       const code = rawCode || (ALLOW_DEV_VOUCHERS ? `AUTO-${crypto.randomBytes(3).toString("hex").toUpperCase()}` : "");
       const tier = TIERS[body.tierId] || TIERS.T1;
@@ -378,7 +724,7 @@ const server = http.createServer(async (req, res) => {
       if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة، فعّل رقمك أولاً" });
 
       const raw = await readBody(req, 1024 * 1024);
-      const body = JSON.parse(raw.toString("utf8") || "{}");
+      const body = parseJsonBody(raw);
       const planId = String(body.planId || "CLOUD_5G");
       const voucherCode = String(body.voucherCode || "").trim().toUpperCase();
 
@@ -449,7 +795,7 @@ const server = http.createServer(async (req, res) => {
 
 server.on("upgrade", (req, socket) => {
   const urlObj = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
-  const num = String(urlObj.searchParams.get("num") || "").trim();
+  const num = cleanNumber(urlObj.searchParams.get("num") || "");
   const token = String(urlObj.searchParams.get("token") || "").trim();
   const key = String(req.headers["sec-websocket-key"] || "");
 
@@ -476,6 +822,20 @@ server.on("upgrade", (req, socket) => {
   );
 
   registerSocket(num, socket);
+  flushOfflineInboxToSocket(num, socket);
+
+  const now = Date.now();
+  const pendingCalls = Array.isArray(db.callSignals[num])
+    ? db.callSignals[num].filter((s) => s && now - Number(s.ts || 0) <= SIGNAL_TTL_MS)
+    : [];
+  if (pendingCalls.length) {
+    for (const sig of pendingCalls) {
+      sendWsJson(socket, { type: "call_signal", signal: sig, queuedDelivery: true });
+    }
+    db.callSignals[num] = [];
+    persistDB();
+  }
+
   let rxBuf = Buffer.alloc(0);
 
   socket.on("data", (chunk) => {
@@ -485,7 +845,19 @@ server.on("upgrade", (req, socket) => {
       (text) => {
         try {
           const pkt = JSON.parse(text);
-          if (pkt.type === "msg" || pkt.type === "presence" || pkt.type === "webrtc") {
+          if (pkt.type === "ping") {
+            markSeen(num);
+            sendWsJson(socket, { type: "pong", ts: Date.now() });
+            return;
+          }
+          if (
+            pkt.type === "msg" ||
+            pkt.type === "presence" ||
+            pkt.type === "webrtc" ||
+            pkt.type === "call_signal" ||
+            pkt.type === "read_receipt" ||
+            pkt.type === "delete_msg"
+          ) {
             routeWsPacket(num, socket, pkt);
           }
         } catch (_) {}
@@ -513,6 +885,17 @@ for (const sig of ["SIGINT", "SIGTERM"]) {
   });
 }
 
+process.on("uncaughtException", (err) => {
+  console.error("خطأ غير متوقع في سيرفر الجذر:", err.message);
+  flushDBNow();
+});
+
+process.on("unhandledRejection", (reason) => {
+  console.error("وعد مرفوض غير معالج في سيرفر الجذر:", reason);
+});
+
 server.listen(PORT, HOST, () => {
-  console.log(`سيرفر سند يعمل على http://${HOST}:${PORT}`);
+  console.log(`سيرفر الجذر (سند) يعمل على http://${HOST}:${PORT}`);
+  console.log(`جذر التطبيق: ${APP_ROOT}`);
+  console.log(`ملف البيانات: ${DATA_FILE}`);
 });

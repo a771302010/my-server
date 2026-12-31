@@ -1,5 +1,5 @@
 /* Service Worker — SANAD / سَنَد (public/sw.js) */
-const CACHE_VERSION = 'sanad-sw-v15';
+const CACHE_VERSION = 'sanad-sw-v16';
 const CORE_CACHE_NAME = `${CACHE_VERSION}-core`;
 const RUNTIME_CACHE_NAME = `${CACHE_VERSION}-runtime`;
 const ACTIVE_CACHES = new Set([CORE_CACHE_NAME, RUNTIME_CACHE_NAME]);
@@ -12,21 +12,25 @@ const CORE_ASSETS = [
   '/sanad-client-shell.html',
   '/client.html',
   '/admin.html',
+  '/onboarding.html',
   '/manifest.webmanifest',
-  '/icon.svg',
-  '/icon-192.png',
-  '/icon-512.png',
-  '/apple-touch-icon.png',
   '/manifest-client.json',
   '/manifest-owner.json',
-  '/sanad-chat-audio-fix.js',
-  '/sanad-rtc-fix.js',
+  '/global-services-ui.js',
   '/sanad-audio-engine.js',
+  '/sanad-calm-hub.js',
+  '/sanad-chat-audio-fix.js',
+  '/sanad-hotfix.js',
+  '/sanad-hub-clean.js',
+  '/sanad-privacy-copy.js',
+  '/sanad-rtc-fix.js',
   '/sanad-runtime-fix.js',
   '/sanad-server-bridge.js',
+  '/sanad-single-page-tabs.js',
   '/sanad-sync-api.js',
-  '/sanad-hotfix.js',
-  '/sanad-tabs.css'
+  '/sanad-tabs.css',
+  '/sanad-tabs.js',
+  '/sanad-ui-fixes.js'
 ];
 
 const NETWORK_FIRST_PATHS = new Set([
@@ -34,19 +38,24 @@ const NETWORK_FIRST_PATHS = new Set([
   '/index.html',
   '/sanad-client-shell.html',
   '/client.html',
+  '/onboarding.html',
   '/sw.js',
   '/sanad-hotfix.js',
   '/sanad-runtime-fix.js',
   '/sanad-rtc-fix.js',
   '/sanad-audio-engine.js',
   '/sanad-server-bridge.js',
-  '/sanad-sync-api.js'
+  '/sanad-sync-api.js',
+  '/sanad-ui-fixes.js'
 ]);
 
 const BYPASS_PREFIXES = [
   '/api/',
   '/auth/',
   '/session/',
+  '/vouchers/',
+  '/subscriptions/',
+  '/cloud/',
   '/health',
   '/uploads/',
   '/socket.io/',
@@ -65,7 +74,7 @@ const SECURITY_STATE = {
   isLocked: false,
   lockMethod: 'pin', // 'pin' | 'face' | 'biometric'
   hasFaceEnrollment: false,
-  faceAvatarUrl: '/icon-192.png',
+  faceAvatarUrl: '/sanad-icon.png',
   lastUnlockAt: 0,
   migrationStatus: 'idle' // 'idle' | 'exporting' | 'importing' | 'completed'
 };
@@ -148,7 +157,7 @@ async function broadcastToClients(message) {
   const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   await Promise.all(
     clients.map((client) => {
-      if (client.url.startsWith(self.location.origin) && 'postMessage' in client) {
+      if (client.url && client.url.startsWith(self.location.origin) && 'postMessage' in client) {
         try {
           client.postMessage(message);
         } catch (_) {}
@@ -298,7 +307,6 @@ self.addEventListener('message', (event) => {
     return;
   }
 
-  // تسجيل ومزامنة بيانات التبويبات
   if (data.type === 'SANAD_TAB_REGISTER' || data.type === 'SANAD_TAB_SYNC') {
     const tabId = String(data.tabId || (event.source && event.source.id) || 'default-tab');
     TAB_REGISTRY.set(tabId, {
@@ -319,7 +327,6 @@ self.addEventListener('message', (event) => {
     return;
   }
 
-  // تنسيق القفل بالرمز السري أو بصورة الوجه / البيومترية
   if (data.type === 'SANAD_AUTH_STATE_SYNC') {
     SECURITY_STATE.isLocked = Boolean(data.isLocked);
     if (data.lockMethod === 'pin' || data.lockMethod === 'face' || data.lockMethod === 'biometric') {
@@ -358,7 +365,6 @@ self.addEventListener('message', (event) => {
     return;
   }
 
-  // تنسيق النقل من الجوال القديم إلى الجديد (حزمة مزامنة/ترحيل)
   if (data.type === 'SANAD_MIGRATION_STATUS') {
     const allowed = new Set(['idle', 'exporting', 'importing', 'completed']);
     if (allowed.has(data.status)) {
@@ -404,7 +410,6 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (shouldBypassRequest(url, request)) return;
 
-  // التنقل والصفحات: شبكة مع مهلة زمنية ثم الرجوع للكاش
   if (request.mode === 'navigate') {
     event.respondWith(
       fetchWithTimeout(request, NAV_TIMEOUT_MS)
@@ -436,7 +441,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // ملفات التشغيل الحساسة: شبكة أولاً لضمان عدم بقاء إصدار قديم يربك المكالمات
   if (NETWORK_FIRST_PATHS.has(url.pathname)) {
     event.respondWith(
       fetchWithTimeout(request, NAV_TIMEOUT_MS)
@@ -451,7 +455,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // الملفات الثابتة داخل public: كاش أولاً مع تحديث خلفي آمن
   event.respondWith(
     matchAnyCache(request).then((cached) => {
       const networkFetch = fetch(request, { cache: 'no-store' })
@@ -496,8 +499,8 @@ self.addEventListener('push', (event) => {
     body: hideDetailsWhenLocked
       ? 'التطبيق مقفل — افتح سَنَد بالرمز السري أو صورة الوجه لعرض الرسالة'
       : payload.body || (isCall ? 'مكالمة واردة عبر تطبيق سَنَد — اضغط للرد' : 'لديك إشعار جديد'),
-    icon: payload.icon || SECURITY_STATE.faceAvatarUrl || '/icon-192.png',
-    badge: payload.badge || '/icon-192.png',
+    icon: payload.icon || SECURITY_STATE.faceAvatarUrl || '/sanad-icon.png',
+    badge: payload.badge || '/sanad-icon.png',
     tag:
       payload.tag ||
       (isCall
@@ -576,7 +579,7 @@ self.addEventListener('notificationclick', (event) => {
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clients) => {
-      const sameOriginClients = clients.filter((c) => c.url.startsWith(self.location.origin));
+      const sameOriginClients = clients.filter((c) => c.url && c.url.startsWith(self.location.origin));
 
       if (sameOriginClients.length > 0) {
         const primary =

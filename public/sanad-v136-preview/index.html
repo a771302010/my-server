@@ -56,8 +56,6 @@
   </noscript>
 
   <div id="sanad-app" class="app-shell" aria-live="polite">
-
-    <!-- شاشة قفل الرمز والتحقق المحلي -->
     <section id="lock-screen" class="screen lock-screen is-active" data-i18n-aria="lock_screen_aria">
       <div class="lock-card">
         <div class="brand-mark">
@@ -74,31 +72,10 @@
 
         <form id="pin-form" class="pin-form" autocomplete="off">
           <label for="pin-input" class="field-label" data-i18n="pin_label">رمز المرور الشخصي</label>
-          <input
-            id="pin-input"
-            name="pin"
-            type="password"
-            inputmode="numeric"
-            pattern="[0-9]*"
-            maxlength="12"
-            class="text-input pin-input"
-            data-i18n-placeholder="pin_placeholder"
-            placeholder="أدخل رمز القفل"
-            required
-          >
+          <input id="pin-input" name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" class="text-input pin-input" data-i18n-placeholder="pin_placeholder" placeholder="أدخل رمز القفل" required>
           <div id="pin-confirm-wrap" class="field-group is-hidden">
             <label for="pin-confirm-input" class="field-label" data-i18n="pin_confirm_label">تأكيد رمز المرور</label>
-            <input
-              id="pin-confirm-input"
-              name="pinConfirm"
-              type="password"
-              inputmode="numeric"
-              pattern="[0-9]*"
-              maxlength="12"
-              class="text-input pin-input"
-              data-i18n-placeholder="pin_confirm_placeholder"
-              placeholder="أعد إدخال رمز القفل"
-            >
+            <input id="pin-confirm-input" name="pinConfirm" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" class="text-input pin-input" data-i18n-placeholder="pin_confirm_placeholder" placeholder="أعد إدخال رمز القفل">
           </div>
           <div class="action-row">
             <button id="pin-submit-btn" type="submit" class="btn btn-primary" data-i18n="unlock_btn">دخول</button>
@@ -124,7 +101,6 @@
       </div>
     </section>
 
-    <!-- الواجهة الرئيسية للنظام -->
     <section id="main-shell" class="screen main-shell is-hidden" data-i18n-aria="main_shell_aria">
       <header class="topbar">
         <div class="topbar-identity">
@@ -150,7 +126,6 @@
         </nav>
       </header>
 
-      <!-- شريط الحالات اليومية -->
       <section id="stories-strip" class="stories-strip" aria-label="الحالات اليومية">
         <button id="btn-add-story" type="button" class="story-chip story-add">
           <span class="story-avatar">+</span>
@@ -175,7 +150,6 @@
         </aside>
 
         <main class="content-area">
-          <!-- تبويب المحادثات -->
           <section id="tab-chats" class="tab-panel is-active" data-i18n-aria="tab_chats">
             <div class="thread-header">
               <div class="thread-peer">
@@ -211,7 +185,6 @@
               </div>
             </div>
 
-            <!-- شريط المساعد الذكي الخفي داخل المحادثة -->
             <div id="stealth-ai-copilot" class="stealth-ai-bar is-hidden" role="region" aria-label="المساعد الذكي الخفي">
               <span class="badge">مساعد خفي</span>
               <button type="button" class="btn btn-ghost btn-sm" data-copilot-action="smart-reply">رد مقترح</button>
@@ -220,17 +193,14 @@
               <button type="button" class="btn btn-ghost btn-sm" data-copilot-action="ephemeral">رسالة مؤقتة</button>
             </div>
 
-            <!-- قائمة الرسائل -->
             <div id="messages-list" class="messages-list chat-bubbles" role="log" aria-live="polite"></div>
 
-            <!-- معاينة المرفقات (حتى 15 ملفاً) -->
             <div id="attachments-preview-bar" class="attachments-bar is-hidden" aria-live="polite">
               <span id="attachments-count-label" class="mono-number muted">0 / 15</span>
               <div id="attachments-thumbs" class="attachments-thumbs"></div>
               <button id="btn-clear-attachments" type="button" class="icon-btn btn-sm" aria-label="إزالة المرفقات">✕</button>
             </div>
 
-            <!-- شريط الرد على رسالة محددة -->
             <div id="reply-preview-bar" class="reply-bar is-hidden" aria-live="polite">
               <div class="reply-bar-content">
                 <span id="reply-author-label" class="reply-author"></span>
@@ -239,7 +209,6 @@
               <button id="btn-cancel-reply" type="button" class="icon-btn btn-sm" aria-label="إلغاء الرد">✕</button>
             </div>
 
-            <!-- شريط التسجيل الصوتي الفوري -->
             <div id="voice-recorder-bar" class="voice-bar is-hidden">
               <span class="rec-dot" aria-hidden="true"></span>
               <span id="voice-timer" class="mono-number">00:00</span>
@@ -257,7 +226,6 @@
             </form>
           </section>
 
-          <!-- تبويب الغرف والقنوات والمجموعات المغلقة -->
           <section id="tab-channels" class="tab-panel is-hidden" data-i18n-aria="tab_channels">
             <div class="panel-header">
               <h2 data-i18n="channels_title">الغرف الخاصة والقنوات والمجموعات</h2>
@@ -270,7 +238,6 @@
             <div id="channels-grid" class="cards-grid"></div>
           </section>
 
-          <!-- تبويب جهات الاتصال -->
           <section id="tab-contacts" class="tab-panel is-hidden" data-i18n-aria="tab_contacts">
             <div class="panel-header">
               <h2 data-i18n="contacts_title">جهات الاتصال</h2>
@@ -285,7 +252,6 @@
             <div id="contacts-list" class="cards-grid" role="list"></div>
           </section>
 
-          <!-- تبويب الأعمال -->
           <section id="tab-numbers" class="tab-panel is-hidden" data-i18n-aria="tab_numbers">
             <div class="market-ticker" role="marquee" aria-label="شريط الأسواق العالمي">
               <div id="market-ticker-track" class="market-ticker-track">
@@ -366,7 +332,6 @@
             </div>
           </section>
 
-          <!-- تبويب مساعد سند والمزامنة والتشفير -->
           <section id="tab-sync" class="tab-panel is-hidden" data-i18n-aria="tab_sync">
             <div class="panel-header">
               <h2 data-i18n="sync_title">مساعد سند والمزامنة المشفرة</h2>
@@ -418,7 +383,6 @@
         </main>
       </div>
 
-      <!-- شريط التبويبات السفلي -->
       <nav class="dock-nav" role="tablist" data-i18n-aria="bottom_tabs">
         <button class="dock-btn is-active" type="button" role="tab" data-tab="chats" aria-selected="true">
           <span class="dock-dot"></span>
@@ -443,7 +407,6 @@
       </nav>
     </section>
 
-    <!-- نافذة المكالمة الصوتية والمرئية والجماعية -->
     <div id="call-modal" class="modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="call-peer-label">
       <div class="modal-card call-card">
         <div class="call-header">
@@ -476,7 +439,6 @@
       </div>
     </div>
 
-    <!-- نافذة الإعدادات واللغة وراديو سند والتفعيل لمرة واحدة -->
     <div id="settings-modal" class="modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="settings-heading">
       <div class="modal-card settings-drawer">
         <div class="modal-head">

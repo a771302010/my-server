@@ -1,6 +1,7 @@
 (() => {
   "use strict";
 
+  const STORAGE_KEY = "sanad_lang_v1";
   const RTL_LANGS = new Set(["ar", "fa", "ur", "ku"]);
 
   const BASE_AR = {
@@ -90,7 +91,12 @@
     auto_collapse_tabs: "إغلاق التبويبات واللوحات تلقائياً بعد الاستخدام",
     relay_only: "تفضيل المسار المرحل للمكالمات في الشبكات المقيدة",
     save_settings: "حفظ الاعدادات",
-    run_migration: "ترحيل بيانات النسخ السابقة"
+    run_migration: "ترحيل بيانات النسخ السابقة",
+    ai_assistant: "مساعد سند الذكي",
+    ai_quota: "الحصة اليومية للذكاء الاصطناعي",
+    call_rooms: "مجموعات المكالمات",
+    create_call_room: "إنشاء غرفة مكالمة",
+    join_call_room: "انضمام للغرفة"
   };
 
   const EN = {
@@ -180,7 +186,12 @@
     auto_collapse_tabs: "Auto-collapse tabs and drawers after use",
     relay_only: "Prefer TURN relay on restricted networks",
     save_settings: "Save Settings",
-    run_migration: "Migrate Legacy Data"
+    run_migration: "Migrate Legacy Data",
+    ai_assistant: "Sanad AI Assistant",
+    ai_quota: "Daily AI Quota",
+    call_rooms: "Call Rooms",
+    create_call_room: "Create Call Room",
+    join_call_room: "Join Room"
   };
 
   const FR = {
@@ -207,7 +218,12 @@
     theme_auto: "Automatique (Jour / Nuit)",
     theme_light: "Jour",
     theme_dark: "Nuit",
-    save_settings: "Enregistrer"
+    save_settings: "Enregistrer",
+    ai_assistant: "Assistant Sanad AI",
+    ai_quota: "Quota IA quotidien",
+    call_rooms: "Salons d'appel",
+    create_call_room: "Créer un salon",
+    join_call_room: "Rejoindre"
   };
 
   const DICTIONARY = {
@@ -231,30 +247,77 @@
     am: { ...EN, settings_title: "የSanad ቅንብሮች", send: "ላክ", close: "ዝጋ" }
   };
 
+  let currentLang = "ar";
+
+  function normalizeLang(lang) {
+    const raw = String(lang || "").trim().toLowerCase();
+    if (DICTIONARY[raw]) return raw;
+    const base = raw.split("-")[0];
+    return DICTIONARY[base] ? base : "ar";
+  }
+
   function translate(lang, key) {
-    const pack = DICTIONARY[lang] || EN;
+    const code = normalizeLang(lang);
+    const pack = DICTIONARY[code] || EN;
     return pack[key] ?? EN[key] ?? BASE_AR[key] ?? key;
   }
 
   function applyLanguage(lang) {
-    const code = DICTIONARY[lang] ? lang : "ar";
+    if (typeof document === "undefined") return "ar";
+    const code = normalizeLang(lang);
+    currentLang = code;
+
+    try {
+      localStorage.setItem(STORAGE_KEY, code);
+    } catch (_) {}
+
     document.documentElement.lang = code;
     document.documentElement.dir = RTL_LANGS.has(code) ? "rtl" : "ltr";
 
-    document.querySelectorAll("[data-i18n]").forEach((el) => {
-      el.textContent = translate(code, el.dataset.i18n);
+    document.querySelectorAll("[data-i18n]").forEach((node) => {
+      if (node && node.dataset && node.dataset.i18n) {
+        node.textContent = translate(code, node.dataset.i18n);
+      }
     });
-    document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
-      el.placeholder = translate(code, el.dataset.i18nPlaceholder);
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((node) => {
+      if (node && node.dataset && node.dataset.i18nPlaceholder) {
+        node.placeholder = translate(code, node.dataset.i18nPlaceholder);
+      }
     });
-    document.querySelectorAll("[data-i18n-aria]").forEach((el) => {
-      el.setAttribute("aria-label", translate(code, el.dataset.i18nAria));
+    document.querySelectorAll("[data-i18n-aria]").forEach((node) => {
+      if (node && node.dataset && node.dataset.i18nAria) {
+        node.setAttribute("aria-label", translate(code, node.dataset.i18nAria));
+      }
     });
+    document.querySelectorAll("[data-i18n-title]").forEach((node) => {
+      if (node && node.dataset && node.dataset.i18nTitle) {
+        node.setAttribute("title", translate(code, node.dataset.i18nTitle));
+      }
+    });
+
+    try {
+      window.dispatchEvent(new CustomEvent("sanad:lang-changed", {
+        detail: { lang: code, dir: RTL_LANGS.has(code) ? "rtl" : "ltr" }
+      }));
+    } catch (_) {}
+
+    return code;
+  }
+
+  function getCurrentLang() {
+    return currentLang;
   }
 
   window.SanadI18n = {
     dictionary: DICTIONARY,
     t: translate,
-    applyLanguage
+    applyLanguage,
+    getCurrentLang,
+    normalizeLang
   };
+
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) currentLang = normalizeLang(saved);
+  } catch (_) {}
 })();

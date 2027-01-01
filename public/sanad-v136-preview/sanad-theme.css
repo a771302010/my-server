@@ -7,17 +7,21 @@
   --text-muted: #94a3b8;
   --border-subtle: rgba(148, 163, 184, 0.22);
   --accent-primary: #d9a441;
+  --accent-bright: #f4d38a;
   --accent-soft: rgba(244, 211, 138, 0.18);
   --accent-royal: #9b1c31;
-  --accent-royal-soft: rgba(155, 28, 49, 0.18);
-  --accent-turquoise: #2dd4bf;
-  --lamp-glow: radial-gradient(circle at 50% 0%, rgba(255, 224, 163, 0.28), rgba(19, 28, 49, 0.92) 72%);
-  --turquoise-glow: radial-gradient(circle at 50% 0%, rgba(45, 212, 191, 0.28), rgba(15, 23, 42, 0.94) 74%);
-  --bubble-out: linear-gradient(135deg, rgba(155, 28, 49, 0.28), rgba(25, 36, 61, 0.96));
+  --accent-royal-soft: rgba(155, 28, 49, 0.2);
+  --accent-turquoise: #d9a441;
+  --lamp-glow: radial-gradient(circle at 50% 0%, rgba(255, 224, 163, 0.28), rgba(19, 28, 49, 0.94) 72%);
+  --turquoise-glow: radial-gradient(circle at 50% 0%, rgba(217, 164, 65, 0.24), rgba(15, 23, 42, 0.95) 74%);
+  --bubble-out: linear-gradient(135deg, rgba(155, 28, 49, 0.34), rgba(25, 36, 61, 0.96));
   --bubble-in: rgba(25, 36, 61, 0.94);
   --danger-color: #dc2626;
-  --glass-bg: rgba(19, 28, 49, 0.78);
+  --glass-bg: rgba(19, 28, 49, 0.84);
   --shadow-soft: 0 10px 30px rgba(2, 6, 23, 0.28);
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
 }
 
 body[data-theme="light"],
@@ -29,15 +33,16 @@ html[data-theme="light"] body {
   --text-muted: #475569;
   --border-subtle: rgba(15, 23, 42, 0.14);
   --accent-primary: #b47b1e;
+  --accent-bright: #d9a441;
   --accent-soft: rgba(180, 123, 30, 0.14);
   --accent-royal: #8f182c;
   --accent-royal-soft: rgba(143, 24, 44, 0.12);
-  --accent-turquoise: #0d9488;
+  --accent-turquoise: #b47b1e;
   --lamp-glow: radial-gradient(circle at 50% 0%, rgba(255, 214, 130, 0.35), rgba(255, 255, 255, 0.96) 72%);
-  --turquoise-glow: radial-gradient(circle at 50% 0%, rgba(20, 184, 166, 0.22), rgba(255, 255, 255, 0.96) 74%);
-  --bubble-out: rgba(143, 24, 44, 0.11);
+  --turquoise-glow: radial-gradient(circle at 50% 0%, rgba(180, 123, 30, 0.18), rgba(255, 255, 255, 0.96) 74%);
+  --bubble-out: rgba(143, 24, 44, 0.12);
   --bubble-in: #eef2f8;
-  --glass-bg: rgba(255, 255, 255, 0.84);
+  --glass-bg: rgba(255, 255, 255, 0.88);
   --shadow-soft: 0 10px 26px rgba(15, 23, 42, 0.08);
 }
 
@@ -51,15 +56,16 @@ html[data-theme="light"] body {
     --text-muted: #475569;
     --border-subtle: rgba(15, 23, 42, 0.14);
     --accent-primary: #b47b1e;
+    --accent-bright: #d9a441;
     --accent-soft: rgba(180, 123, 30, 0.14);
     --accent-royal: #8f182c;
     --accent-royal-soft: rgba(143, 24, 44, 0.12);
-    --accent-turquoise: #0d9488;
+    --accent-turquoise: #b47b1e;
     --lamp-glow: radial-gradient(circle at 50% 0%, rgba(255, 214, 130, 0.35), rgba(255, 255, 255, 0.96) 72%);
-    --turquoise-glow: radial-gradient(circle at 50% 0%, rgba(20, 184, 166, 0.22), rgba(255, 255, 255, 0.96) 74%);
-    --bubble-out: rgba(143, 24, 44, 0.11);
+    --turquoise-glow: radial-gradient(circle at 50% 0%, rgba(180, 123, 30, 0.18), rgba(255, 255, 255, 0.96) 74%);
+    --bubble-out: rgba(143, 24, 44, 0.12);
     --bubble-in: #eef2f8;
-    --glass-bg: rgba(255, 255, 255, 0.84);
+    --glass-bg: rgba(255, 255, 255, 0.88);
     --shadow-soft: 0 10px 26px rgba(15, 23, 42, 0.08);
   }
 }
@@ -79,6 +85,11 @@ body {
   color: var(--text-main);
   transition: background-color 0.3s ease, color 0.3s ease;
   -webkit-tap-highlight-color: transparent;
+  scrollbar-gutter: stable;
+}
+
+.is-hidden {
+  display: none !important;
 }
 
 :focus-visible {
@@ -94,7 +105,7 @@ body.sanad-booting .app-shell {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px));
 }
 
 /* شريط الحالات اليومية (Stories) بنمط 2027 */
@@ -144,8 +155,8 @@ body.sanad-booting .app-shell {
 
 .story-add .story-avatar {
   border-style: dashed;
-  border-color: var(--accent-turquoise);
-  color: var(--accent-turquoise);
+  border-color: var(--accent-royal);
+  color: var(--accent-bright);
   font-size: 1.25rem;
 }
 
@@ -190,14 +201,15 @@ body.sanad-booting .app-shell {
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  background: linear-gradient(90deg, rgba(45, 212, 191, 0.12), var(--bg-elevated));
-  border-top: 1px solid rgba(45, 212, 191, 0.28);
+  background: linear-gradient(90deg, var(--accent-royal-soft), var(--bg-elevated));
+  border-top: 1px solid var(--border-subtle);
   border-bottom: 1px solid var(--border-subtle);
 }
 
 /* شريط التبويبات السفلي العصري */
 .dock-nav {
-  position: sticky;
+  position: fixed;
+  inset-inline: 0;
   bottom: 0;
   z-index: 30;
   display: flex;
@@ -216,7 +228,7 @@ body.sanad-booting .app-shell {
   justify-content: center;
   gap: 6px;
   padding: 10px 8px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
@@ -253,7 +265,7 @@ body.sanad-booting .app-shell {
   flex: 1 1 auto;
   min-height: 38px;
   padding: 8px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   color: var(--text-muted);
@@ -272,23 +284,51 @@ body.sanad-booting .app-shell {
 .settings-panel.is-hidden,
 .business-panel.is-hidden,
 .stealth-ai-bar.is-hidden {
-  display: none;
+  display: none !important;
 }
 
-/* راديو سند: إضاءة فرنسية وإضاءة فيروزية */
+/* البطاقات والشارات */
+.card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  box-shadow: var(--shadow-soft);
+}
+
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  border: 1px solid var(--border-subtle);
+}
+
+/* راديو سند: إضاءة فرنسية وإضاءة ملكية */
 .radio-french-lamp,
 .radio-turquoise-lamp {
   position: relative;
   overflow: hidden;
   padding: 18px;
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-subtle);
   background: var(--lamp-glow);
 }
 
 .radio-turquoise-lamp {
   background: var(--turquoise-glow);
-  border-color: rgba(45, 212, 191, 0.35);
+  border-color: rgba(217, 164, 65, 0.35);
 }
 
 .lamp-halo {
@@ -303,8 +343,8 @@ body.sanad-booting .app-shell {
 }
 
 .radio-turquoise-lamp .lamp-halo.turquoise {
-  background: rgba(45, 212, 191, 0.36);
-  box-shadow: 0 0 28px rgba(20, 184, 166, 0.45);
+  background: rgba(217, 164, 65, 0.34);
+  box-shadow: 0 0 28px rgba(155, 28, 49, 0.35);
 }
 
 /* شريط البورصة العالمي في تبويب الأعمال */
@@ -385,7 +425,7 @@ html[dir="rtl"] .market-ticker-track {
 .msg-bubble {
   max-width: min(76%, 460px);
   padding: 8px 12px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   background: var(--bubble-in);
   font-size: 0.92rem;
@@ -484,6 +524,38 @@ html[dir="rtl"] .market-ticker-track {
   50% { opacity: 0.4; transform: scale(0.85); }
 }
 
+/* إشعارات Toast */
+#toast-container {
+  position: fixed;
+  inset-inline: 12px;
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  max-width: 420px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  color: var(--text-main);
+  border: 1px solid var(--accent-primary);
+  box-shadow: var(--shadow-soft);
+  font-size: 0.85rem;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 /* لوحة سند AI */
 .ai-panel {
   margin-bottom: 12px;
@@ -498,6 +570,14 @@ html[dir="rtl"] .market-ticker-track {
   padding: 10px 0;
 }
 
+.ai-msg {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.86rem;
+}
+
 /* نافذة المكالمات الصوتية والمرئية والجماعية */
 .call-identity {
   display: flex;
@@ -510,7 +590,7 @@ html[dir="rtl"] .market-ticker-track {
   display: grid;
   place-items: center;
   min-height: 220px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);

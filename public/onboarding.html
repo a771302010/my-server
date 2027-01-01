@@ -219,11 +219,11 @@
   <main class="wrap">
     <div class="session-banner hidden" id="existingSessionBanner">
       <div>
-        <span>توجد بطاقة مفعّلة في هذا الجهاز:</span>
+        <span id="existingSessionPrefixEl">توجد بطاقة مفعّلة في هذا الجهاز:</span>
         <strong class="ltr" id="existingCardCode" style="color:var(--ok);"></strong>
       </div>
       <div class="row" style="margin-top:0;">
-        <a class="top-link vip-pill-btn" href="/client.html">دخول البوابة فوراً</a>
+        <a class="top-link vip-pill-btn" href="/client.html" id="existingEnterBtnEl">دخول البوابة فوراً</a>
         <button type="button" class="sec" id="dismissSessionBtn" style="padding:5px 10px;font-size:11.5px;">إصدار بطاقة أخرى</button>
       </div>
     </div>
@@ -277,7 +277,7 @@
           </select>
         </div>
         <div>
-          <label for="redeemVoucherInp">تفعيل عبر نقطة بيع / قسيمة جاهزة</label>
+          <label for="redeemVoucherInp" id="voucherLblEl">تفعيل عبر نقطة بيع / قسيمة جاهزة</label>
           <div class="otp-row" style="margin-top:6px;">
             <input id="redeemVoucherInp" class="ltr" type="text" placeholder="SND-XXXX-2026" style="flex:1;margin-top:0;" />
             <button type="button" class="sec" id="redeemVoucherBtn">تفعيل القسيمة</button>
@@ -306,7 +306,7 @@
 
       <div id="voucherBox" class="voucher-card hidden">
         <div>
-          <div style="font-size:12px;color:var(--muted);">قسيمة التفعيل الصادرة</div>
+          <div id="voucherBoxTitleEl" style="font-size:12px;color:var(--muted);">قسيمة التفعيل الصادرة</div>
           <strong class="ltr" id="voucherCodeText" style="font-size:16px;color:var(--accent);"></strong>
         </div>
         <div class="row" style="margin-top:0;">
@@ -347,14 +347,19 @@
           brandName: 'سند — بوابة الاشتراك والبطاقة الرقمية',
           brandSub: 'اختيار الفئة ← إرسال رمز التحقق ← تأكيد الرمز وإصدار البطاقة',
           homeLink: 'الرئيسية', clientLink: 'بوابة العملاء', readyPill: 'جاهز للتفعيل',
+          existingSessionPrefix: 'توجد بطاقة مفعّلة في هذا الجهاز:',
+          existingEnterBtn: 'دخول البوابة فوراً',
+          dismissSessionBtn: 'إصدار بطاقة أخرى',
           heroTitle: 'بروتوكول اختيار الفئة وتفعيل البطاقة الرقمية',
           heroDesc: '1) اختر الفئة المناسبة. 2) أدخل بريدك أو رقم جوالك وحدد قناة الرمز (OTP). 3) أكّد الرمز لإصدار بطاقة سند الرقمية (88...) وحفظها في حسابك الموحّد.',
-          supportNote: 'خط الدعم المباشر المعتمد في منظومة سند: 88885059',
+          supportNotePrefix: 'خط الدعم المباشر المعتمد في منظومة سند:',
           sec1Title: '1. اختر فئة الاشتراك', sec1Sub: 'اضغط على أي فئة لتحديدها ثم أكمل البيانات لإرسال رمز التحقق.',
           sec2Title: '2. بيانات المشترك وقناة التحقق', nameLbl: 'الاسم الكامل', namePh: 'الاسم الكامل',
           countryLbl: 'الدولة', emailLbl: 'البريد الإلكتروني', phoneLbl: 'رقم الجوال', channelLbl: 'قناة إرسال الرمز',
+          voucherLbl: 'تفعيل عبر نقطة بيع / قسيمة جاهزة', redeemVoucherBtn: 'تفعيل القسيمة',
           summaryTierPrefix: 'الفئة المختارة:', summaryFeePrefix: 'الرسوم:', activateBtn: 'طلب رمز التحقق (OTP)',
           otpLbl: 'أدخل رمز التحقق (4 إلى 6 أرقام):', confirmOtpBtn: '✓ تأكيد وإصدار البطاقة', resendOtpBtn: 'إعادة إرسال الرمز',
+          voucherBoxTitle: 'قسيمة التفعيل الصادرة', copyVoucherBtn: 'نسخ الكود', openAppBtn: 'دخول التطبيق',
           initialStatus: 'اختر الفئة ثم أدخل البريد أو الجوال واضغط "طلب رمز التحقق (OTP)".',
           missingContactErr: 'أدخل البريد الإلكتروني أو رقم الجوال أولاً.', invalidEmailErr: 'صيغة البريد الإلكتروني غير صحيحة.',
           sendingOtpPill: 'جاري إرسال الرمز...', waitingOtpPill: 'بانتظار رمز التحقق',
@@ -367,14 +372,19 @@
           brandName: 'SANAD — Subscription & Digital Card Portal',
           brandSub: 'Select Tier ← Send OTP ← Verify Code & Issue Card',
           homeLink: 'Home', clientLink: 'Client Portal', readyPill: 'Ready to Activate',
+          existingSessionPrefix: 'An active card is stored on this device:',
+          existingEnterBtn: 'Enter Portal Now',
+          dismissSessionBtn: 'Issue Another Card',
           heroTitle: 'Tier Selection & Digital Card Activation Protocol',
           heroDesc: '1) Pick a tier. 2) Enter your email or phone and choose an OTP channel. 3) Verify to issue your SANAD card (88...) and sync your session.',
-          supportNote: 'Verified SANAD Direct Support Line: 88885059',
+          supportNotePrefix: 'Verified SANAD Direct Support Line:',
           sec1Title: '1. Select Subscription Tier', sec1Sub: 'Tap any tier to select it, then complete your details to request an OTP.',
           sec2Title: '2. Subscriber Details & Verification Channel', nameLbl: 'Full Name', namePh: 'Full Name',
           countryLbl: 'Country', emailLbl: 'Email Address', phoneLbl: 'Mobile Number', channelLbl: 'OTP Delivery Channel',
+          voucherLbl: 'Redeem POS / Pre-Issued Voucher', redeemVoucherBtn: 'Redeem Voucher',
           summaryTierPrefix: 'Selected Tier:', summaryFeePrefix: 'Fee:', activateBtn: 'Request OTP Code',
           otpLbl: 'Enter Verification Code (4 to 6 digits):', confirmOtpBtn: '✓ Verify & Issue Card', resendOtpBtn: 'Resend Code',
+          voucherBoxTitle: 'Issued Activation Voucher', copyVoucherBtn: 'Copy Code', openAppBtn: 'Open App',
           initialStatus: 'Select a tier, enter your email or phone, and click "Request OTP Code".',
           missingContactErr: 'Please enter an email address or mobile number first.', invalidEmailErr: 'Please enter a valid email address.',
           sendingOtpPill: 'Sending OTP...', waitingOtpPill: 'Awaiting OTP Code',
@@ -432,12 +442,34 @@
         return readSet(USED_NUMBERS_KEY).has(clean);
       }
 
+      function registerUsedVoucher(code) {
+        const clean = String(code || '').trim().toUpperCase();
+        if (!clean) return;
+        const s = readSet(USED_VOUCHERS_KEY);
+        s.add(clean);
+        writeSet(USED_VOUCHERS_KEY, s);
+      }
+
+      async function fetchWithTimeout(url, opts = {}, timeoutMs = 8000) {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+        try {
+          const merged = Object.assign({}, opts, ctrl ? { signal: ctrl.signal } : {});
+          if (window.SanadServerBridge && typeof window.SanadServerBridge.fetch === 'function') {
+            return await window.SanadServerBridge.fetch(url, merged);
+          }
+          return await fetch(url, merged);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }
+
       async function hydrateUsedNumbersFromServer() {
         for (const base of API_BASES) {
           const cleanBase = base.replace(/\/+$/, '');
           for (const path of ['/api/contacts', '/api/contacts/directory']) {
             try {
-              const res = await fetch(`${cleanBase}${path}`, { cache: 'no-store' });
+              const res = await fetchWithTimeout(`${cleanBase}${path}`, { cache: 'no-store' }, 6000);
               if (!res.ok) continue;
               const data = await res.json().catch(() => ({}));
               const list = Array.isArray(data.contacts) ? data.contacts : [];
@@ -461,17 +493,17 @@
         } catch (_) {}
       }
 
-      async function postJsonWithFallback(paths, payload) {
+      async function postJsonWithFallback(paths, payload, extraHeaders = {}) {
         let lastErr = null;
         for (const base of API_BASES) {
           const cleanBase = base.replace(/\/+$/, '');
           for (const p of paths) {
             try {
-              const res = await fetch(`${cleanBase}${p}`, {
+              const res = await fetchWithTimeout(`${cleanBase}${p}`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: Object.assign({ 'Content-Type': 'application/json' }, extraHeaders),
                 body: JSON.stringify(payload)
-              });
+              }, 8500);
               let data = null;
               try { data = await res.json(); } catch (_) {}
               if (res.ok && data && data.ok !== false) return { res, data };
@@ -541,7 +573,7 @@
             active: true,
             permanent: true,
             source: 'onboarding_direct'
-          });
+          }, { 'X-Sanad-Source': 'onboarding_direct' });
         } catch (_) {}
       }
 
@@ -549,6 +581,7 @@
         try {
           const card88 = normalizeDigits(payload.cardNumber || payload.sanadCode || '');
           if (card88) registerUsedNumber(card88);
+          if (payload.voucherCode) registerUsedVoucher(payload.voucherCode);
           const sessionObj = { ...payload, cardNumber: card88, sanadCode: card88, savedAt: new Date().toISOString() };
           localStorage.setItem('sanad_active_session', JSON.stringify(sessionObj));
 
@@ -610,6 +643,16 @@
         } catch (_) {}
       }
 
+      function renderSupportNote(dict) {
+        const el = document.getElementById('supportNoteEl');
+        if (!el) return;
+        const strong = document.createElement('strong');
+        strong.className = 'ltr';
+        strong.textContent = SUPPORT_LINE;
+        el.textContent = `${dict.supportNotePrefix} `;
+        el.appendChild(strong);
+      }
+
       function applyLanguage(lang) {
         currentLang = lang === 'en' ? 'en' : 'ar';
         const dir = currentLang === 'en' ? 'ltr' : 'rtl';
@@ -619,9 +662,12 @@
         document.getElementById('brandSubEl').textContent = dict.brandSub;
         document.getElementById('homeLinkEl').textContent = dict.homeLink;
         document.getElementById('clientLinkEl').textContent = dict.clientLink;
+        document.getElementById('existingSessionPrefixEl').textContent = dict.existingSessionPrefix;
+        document.getElementById('existingEnterBtnEl').textContent = dict.existingEnterBtn;
+        document.getElementById('dismissSessionBtn').textContent = dict.dismissSessionBtn;
         document.getElementById('heroTitleEl').textContent = dict.heroTitle;
         document.getElementById('heroDescEl').textContent = dict.heroDesc;
-        document.getElementById('supportNoteEl').innerHTML = `${dict.supportNote.replace(SUPPORT_LINE, `<strong class="ltr">${SUPPORT_LINE}</strong>`)}`;
+        renderSupportNote(dict);
         document.getElementById('sec1TitleEl').textContent = dict.sec1Title;
         document.getElementById('sec1SubEl').textContent = dict.sec1Sub;
         document.getElementById('sec2TitleEl').textContent = dict.sec2Title;
@@ -631,12 +677,17 @@
         document.getElementById('emailLblEl').textContent = dict.emailLbl;
         document.getElementById('phoneLblEl').textContent = dict.phoneLbl;
         document.getElementById('channelLblEl').textContent = dict.channelLbl;
+        document.getElementById('voucherLblEl').textContent = dict.voucherLbl;
+        document.getElementById('redeemVoucherBtn').textContent = dict.redeemVoucherBtn;
         document.getElementById('summaryTierPrefixEl').textContent = dict.summaryTierPrefix;
         document.getElementById('summaryFeePrefixEl').textContent = dict.summaryFeePrefix;
         document.getElementById('activateSubBtn').textContent = dict.activateBtn;
         document.getElementById('otpLblEl').textContent = dict.otpLbl;
         document.getElementById('confirmOtpBtn').textContent = dict.confirmOtpBtn;
         if (!resendCooldownTimer) document.getElementById('resendOtpBtn').textContent = dict.resendOtpBtn;
+        document.getElementById('voucherBoxTitleEl').textContent = dict.voucherBoxTitle;
+        document.getElementById('copyVoucherBtn').textContent = dict.copyVoucherBtn;
+        document.getElementById('openAppBtn').textContent = dict.openAppBtn;
         if (!pendingData) {
           document.getElementById('liveStatusPill').textContent = dict.readyPill;
           setStatus(dict.initialStatus, 'ok');
@@ -801,10 +852,10 @@
 
       async function redeemVoucher() {
         const code = (document.getElementById('redeemVoucherInp')?.value || '').trim().toUpperCase();
-        if (!code) return setStatus('أدخل كود القسيمة أولاً.', 'err');
+        if (!code) return setStatus(currentLang === 'en' ? 'Enter a voucher code first.' : 'أدخل كود القسيمة أولاً.', 'err');
         const usedVouchers = readSet(USED_VOUCHERS_KEY);
         if (usedVouchers.has(code)) {
-          return setStatus('هذه القسيمة تم استخدامها مسبقاً ولا يمكن تكرارها.', 'warn');
+          return setStatus(currentLang === 'en' ? 'This voucher has already been redeemed.' : 'هذه القسيمة تم استخدامها مسبقاً ولا يمكن تكرارها.', 'warn');
         }
         const btn = document.getElementById('redeemVoucherBtn');
         btn.disabled = true;
@@ -813,9 +864,8 @@
           const data = result?.data || {};
           const card88 = normalizeDigits(data?.card?.sanadNumber || data?.sanadCode || '');
           if (result?.res?.ok && card88) {
-            usedVouchers.add(code);
-            writeSet(USED_VOUCHERS_KEY, usedVouchers);
-            const name = (document.getElementById('subFullNameInp')?.value || '').trim() || 'مشترك سند';
+            registerUsedVoucher(code);
+            const name = (document.getElementById('subFullNameInp')?.value || '').trim() || (currentLang === 'en' ? 'SANAD Member' : 'مشترك سند');
             const tierObj = TIERS.find((item) => item.key === selectedKey) || TIERS[0];
             persistUnifiedSession({
               activated: true, subscriberName: name, cardNumber: card88, sanadCode: card88,
@@ -825,9 +875,9 @@
             lastVoucherCode = code;
             document.getElementById('voucherCodeText').textContent = code;
             document.getElementById('voucherBox').classList.remove('hidden');
-            setStatus(`✓ تم تفعيل القسيمة وإصدار البطاقة: ${card88}`, 'ok');
+            setStatus(currentLang === 'en' ? `✓ Voucher redeemed and card issued: ${card88}` : `✓ تم تفعيل القسيمة وإصدار البطاقة: ${card88}`, 'ok');
           } else {
-            setStatus(data?.message || data?.error || 'تعذر تفعيل القسيمة أو أنها غير صالحة.', 'warn');
+            setStatus(data?.message || data?.error || (currentLang === 'en' ? 'Unable to redeem voucher.' : 'تعذر تفعيل القسيمة أو أنها غير صالحة.'), 'warn');
           }
         } catch (_) {
           setStatus(t().networkErr, 'err');
@@ -863,13 +913,13 @@
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) {
             await navigator.clipboard.writeText(lastVoucherCode);
-            setStatus(`تم نسخ القسيمة: ${lastVoucherCode}`, 'ok');
+            setStatus(currentLang === 'en' ? `Voucher copied: ${lastVoucherCode}` : `تم نسخ القسيمة: ${lastVoucherCode}`, 'ok');
             return;
           }
         } catch (_) {}
-        setStatus(`رمز القسيمة: ${lastVoucherCode}`, 'ok');
+        setStatus(currentLang === 'en' ? `Voucher code: ${lastVoucherCode}` : `رمز القسيمة: ${lastVoucherCode}`, 'ok');
       });
-      document.getElementById('openAppBtn').addEventListener('click', () => { location.href = '/'; });
+      document.getElementById('openAppBtn').addEventListener('click', () => { location.href = '/client.html'; });
       document.getElementById('otpCodeInp').addEventListener('keydown', (e) => {
         if (e.key === 'Enter') { e.preventDefault(); confirmOtp(); }
       });

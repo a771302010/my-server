@@ -1,4 +1,4 @@
-/* إضاءة فرنسية هادئة + وضع ليلي/نهاري تلقائي + تبويبات عصرية لـ Sanad */
+/* إضاءة فرنسية هادئة + وضع ليلي/نهاري تلقائي + تبويبات عصرية لـ Sanad (2027) */
 :root {
   --bg-page: #0c1220;
   --bg-surface: #131c31;
@@ -10,14 +10,18 @@
   --accent-soft: rgba(244, 211, 138, 0.18);
   --accent-royal: #9b1c31;
   --accent-royal-soft: rgba(155, 28, 49, 0.18);
+  --accent-turquoise: #2dd4bf;
   --lamp-glow: radial-gradient(circle at 50% 0%, rgba(255, 224, 163, 0.28), rgba(19, 28, 49, 0.92) 72%);
   --turquoise-glow: radial-gradient(circle at 50% 0%, rgba(45, 212, 191, 0.28), rgba(15, 23, 42, 0.94) 74%);
   --bubble-out: linear-gradient(135deg, rgba(155, 28, 49, 0.28), rgba(25, 36, 61, 0.96));
   --bubble-in: rgba(25, 36, 61, 0.94);
   --danger-color: #dc2626;
+  --glass-bg: rgba(19, 28, 49, 0.78);
+  --shadow-soft: 0 10px 30px rgba(2, 6, 23, 0.28);
 }
 
-body[data-theme="light"] {
+body[data-theme="light"],
+html[data-theme="light"] body {
   --bg-page: #f6f7fb;
   --bg-surface: #ffffff;
   --bg-elevated: #eef2f8;
@@ -28,14 +32,18 @@ body[data-theme="light"] {
   --accent-soft: rgba(180, 123, 30, 0.14);
   --accent-royal: #8f182c;
   --accent-royal-soft: rgba(143, 24, 44, 0.12);
+  --accent-turquoise: #0d9488;
   --lamp-glow: radial-gradient(circle at 50% 0%, rgba(255, 214, 130, 0.35), rgba(255, 255, 255, 0.96) 72%);
   --turquoise-glow: radial-gradient(circle at 50% 0%, rgba(20, 184, 166, 0.22), rgba(255, 255, 255, 0.96) 74%);
   --bubble-out: rgba(143, 24, 44, 0.11);
   --bubble-in: #eef2f8;
+  --glass-bg: rgba(255, 255, 255, 0.84);
+  --shadow-soft: 0 10px 26px rgba(15, 23, 42, 0.08);
 }
 
 @media (prefers-color-scheme: light) {
-  body[data-theme="auto"] {
+  body[data-theme="auto"],
+  html[data-theme="auto"] body {
     --bg-page: #f6f7fb;
     --bg-surface: #ffffff;
     --bg-elevated: #eef2f8;
@@ -46,10 +54,13 @@ body[data-theme="light"] {
     --accent-soft: rgba(180, 123, 30, 0.14);
     --accent-royal: #8f182c;
     --accent-royal-soft: rgba(143, 24, 44, 0.12);
+    --accent-turquoise: #0d9488;
     --lamp-glow: radial-gradient(circle at 50% 0%, rgba(255, 214, 130, 0.35), rgba(255, 255, 255, 0.96) 72%);
     --turquoise-glow: radial-gradient(circle at 50% 0%, rgba(20, 184, 166, 0.22), rgba(255, 255, 255, 0.96) 74%);
     --bubble-out: rgba(143, 24, 44, 0.11);
     --bubble-in: #eef2f8;
+    --glass-bg: rgba(255, 255, 255, 0.84);
+    --shadow-soft: 0 10px 26px rgba(15, 23, 42, 0.08);
   }
 }
 
@@ -70,6 +81,11 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
 body.sanad-booting .app-shell {
   opacity: 0.98;
 }
@@ -81,6 +97,104 @@ body.sanad-booting .app-shell {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* شريط الحالات اليومية (Stories) بنمط 2027 */
+.stories-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  overflow-x: auto;
+  background: var(--glass-bg);
+  border-bottom: 1px solid var(--border-subtle);
+  backdrop-filter: blur(12px);
+  scrollbar-width: thin;
+}
+
+.stories-list {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.story-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 60px;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text-main);
+  cursor: pointer;
+  font-size: 0.74rem;
+}
+
+.story-avatar {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 2px solid var(--accent-primary);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+  font-weight: 700;
+}
+
+.story-add .story-avatar {
+  border-style: dashed;
+  border-color: var(--accent-turquoise);
+  color: var(--accent-turquoise);
+  font-size: 1.25rem;
+}
+
+.story-label {
+  max-width: 68px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+}
+
+/* فلاتر القائمة الجانبية */
+.sidebar-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 10px 8px;
+}
+
+.chip-btn {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.chip-btn.is-active {
+  color: var(--text-main);
+  background: var(--accent-soft);
+  border-color: var(--accent-primary);
+}
+
+/* شريط المساعد الذكي الخفي داخل المحادثة */
+.stealth-ai-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: linear-gradient(90deg, rgba(45, 212, 191, 0.12), var(--bg-elevated));
+  border-top: 1px solid rgba(45, 212, 191, 0.28);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
 /* شريط التبويبات السفلي العصري */
 .dock-nav {
   position: sticky;
@@ -89,7 +203,7 @@ body.sanad-booting .app-shell {
   display: flex;
   gap: 8px;
   padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
-  background: var(--bg-surface);
+  background: var(--glass-bg);
   border-top: 1px solid var(--border-subtle);
   backdrop-filter: blur(14px);
 }
@@ -156,7 +270,8 @@ body.sanad-booting .app-shell {
 }
 
 .settings-panel.is-hidden,
-.business-panel.is-hidden {
+.business-panel.is-hidden,
+.stealth-ai-bar.is-hidden {
   display: none;
 }
 
@@ -233,6 +348,19 @@ body.sanad-booting .app-shell {
     transform: translateX(0);
   }
   100% {
+    transform: translateX(-50%);
+  }
+}
+
+html[dir="rtl"] .market-ticker-track {
+  animation-name: sanadTickerRtl;
+}
+
+@keyframes sanadTickerRtl {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
     transform: translateX(50%);
   }
 }
@@ -263,6 +391,7 @@ body.sanad-booting .app-shell {
   font-size: 0.92rem;
   line-height: 1.45;
   word-break: break-word;
+  box-shadow: var(--shadow-soft);
 }
 
 .msg-bubble.is-out {
@@ -431,6 +560,11 @@ body.sanad-booting .app-shell {
   .local-video {
     width: 78px;
     height: 104px;
+  }
+
+  .dock-btn {
+    font-size: 0.78rem;
+    padding: 8px 4px;
   }
 }
 

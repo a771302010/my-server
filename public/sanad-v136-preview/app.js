@@ -12,6 +12,7 @@
     "sanad_state_v1"
   ];
   const BUNDLE_PREFIX = "SANAD-ENC:";
+  const RTL_LANGS = new Set(["ar", "fa", "ku", "ur"]);
 
   const RESERVED_ADMIN_NUMBERS = new Set([
     "88888888",
@@ -48,13 +49,16 @@
       apiUrl: "",
       wsUrl: "",
       language: "ar",
+      themeMode: "auto",
       relayOnly: false,
       radioUrl: "",
       presenceMode: "online",
       shareReceipts: true,
       ringtone: true,
       autoUpdate: true,
-      autoCollapseTabs: true
+      autoCollapseTabs: true,
+      stealthAiDefault: true,
+      disappearingTtl: 0
     },
     session: {
       token: "",
@@ -77,12 +81,20 @@
     voucherHistory: [],
     issuedNumbers: [],
     outbox: [],
+    contacts: [
+      { id: "cnt_support", name: "الدعم المشفر", number: "88100000", region: "Sanad", favorite: true, blocked: false }
+    ],
+    stories: [
+      { id: "st_welcome", author: "Sanad", text: "مرحباً بك في سند — تشفير طرفي وحالات سريعة", createdAt: Date.now() }
+    ],
     conversations: [
       {
         id: "conv_support",
         title: "الدعم المشفر",
         peerNumber: "88100000",
         type: "direct",
+        unread: 0,
+        secret: false,
         messages: [
           {
             id: "msg_welcome",
@@ -100,7 +112,8 @@
       { id: "rm_ops", name: "غرفة التنسيق البحري", kind: "غرفة خاصة", members: 18 }
     ],
     activeConversationId: "conv_support",
-    activeTab: "chats"
+    activeTab: "chats",
+    chatFilter: "all"
   };
 
   const dom = {
@@ -124,19 +137,32 @@
     activeUserNumber: document.getElementById("active-user-number"),
     networkIndicator: document.getElementById("network-indicator"),
     syncIndicator: document.getElementById("sync-indicator"),
+    btnOpenContacts: document.getElementById("btn-open-contacts"),
     btnLockNow: document.getElementById("btn-lock-now"),
     btnOpenSettings: document.getElementById("btn-open-settings"),
     btnShareApp: document.getElementById("btn-share-app"),
 
+    storiesStrip: document.getElementById("stories-strip"),
+    storiesList: document.getElementById("stories-list"),
+    btnAddStory: document.getElementById("btn-add-story"),
+
     tabButtons: Array.from(document.querySelectorAll(".tab-btn, .dock-btn")),
     tabPanels: Array.from(document.querySelectorAll(".tab-panel")),
     searchConversations: document.getElementById("search-conversations"),
+    chatFilterButtons: Array.from(document.querySelectorAll("[data-chat-filter]")),
     btnNewChat: document.getElementById("btn-new-chat"),
     conversationsList: document.getElementById("conversations-list"),
+
+    contactsList: document.getElementById("contacts-list"),
+    searchContacts: document.getElementById("search-contacts"),
+    btnAddContact: document.getElementById("btn-add-contact"),
+    btnSyncContacts: document.getElementById("btn-sync-contacts"),
 
     threadTitle: document.getElementById("thread-title"),
     threadSubtitle: document.getElementById("thread-subtitle"),
     chatTranslateLang: document.getElementById("chat-translate-lang"),
+    btnStealthAiBar: document.getElementById("btn-stealth-ai-bar"),
+    stealthAiCopilot: document.getElementById("stealth-ai-copilot"),
     messagesList: document.getElementById("messages-list"),
     attachmentsPreviewBar: document.getElementById("attachments-preview-bar"),
     attachmentsCountLabel: document.getElementById("attachments-count-label"),
@@ -180,6 +206,7 @@
 
     channelsGrid: document.getElementById("channels-grid"),
     btnCreateChannel: document.getElementById("btn-create-channel"),
+    btnCreateClosedRoom: document.getElementById("btn-create-closed-room"),
     btnCreateGroupCall: document.getElementById("btn-create-group-call"),
 
     numberIssueForm: document.getElementById("number-issue-form"),
@@ -211,8 +238,13 @@
     settingsForm: document.getElementById("settings-form"),
     settingApiUrl: document.getElementById("setting-api-url"),
     settingWsUrl: document.getElementById("setting-ws-url"),
+    settingThemeMode: document.getElementById("setting-theme-mode"),
     settingLanguage: document.getElementById("setting-language"),
     settingRelayOnly: document.getElementById("setting-relay-only"),
+    settingStealthMode: document.getElementById("setting-stealth-mode"),
+    settingReadReceipts: document.getElementById("setting-read-receipts"),
+    settingStealthAiDefault: document.getElementById("setting-stealth-ai-default"),
+    settingDisappearingTtl: document.getElementById("setting-disappearing-ttl"),
     btnRunMigration: document.getElementById("btn-run-migration"),
 
     oneTimeActivationForm: document.getElementById("one-time-activation-form"),
@@ -229,6 +261,7 @@
   let pollTimer = null;
   let heartbeatTimer = null;
   let reconnectTimer = null;
+  let expirySweepTimer = null;
   let reconnectAttempt = 0;
 
   let pendingAttachments = [];
@@ -305,6 +338,12 @@
     return clean;
   }
 
+  function isSafeMediaUrl(url) {
+    const raw = String(url || "").trim();
+    if (!raw) return false;
+    return /^(https?:\/\/|blob:|data:audio\/)/i.test(raw);
+  }
+
   function showToast(message) {
     if (window.SanadCore?.showToast) {
       window.SanadCore.showToast(message);
@@ -316,6 +355,31 @@
     el.textContent = message;
     dom.toastContainer.appendChild(el);
     setTimeout(() => el.remove(), 3400);
+  }
+
+  function applyThemeAndDirection() {
+    const lang = state.settings.language || "ar";
+    const dir = RTL_LANGS.has(lang) ? "rtl" : "ltr";
+    const mode = state.settings.themeMode || "auto";
+    document.documentElement.lang = lang;
+    document.documentElement.dir = dir;
+    document.documentElement.setAttribute("data-theme", mode);
+    if (document.body) document.body.setAttribute("data-theme", mode);
+    try { localStorage.setItem("sanad_theme_mode", mode); } catch (_) {}
+  }
+
+  function sweepExpiredMessages() {
+    const now = Date.now();
+    let changed = false;
+    for (const conv of state.conversations || []) {
+      const before = (conv.messages || []).length;
+      conv.messages = (conv.messages || []).filter((m) => !m.expiresAt || Number(m.expiresAt) > now);
+      if (conv.messages.length !== before) changed = true;
+    }
+    if (changed) {
+      saveState();
+      renderMessages();
+    }
   }
 
   function maybeShowNewYearGreeting() {
@@ -349,9 +413,7 @@
   function getApiBase() {
     const custom = (state.settings.apiUrl || window.SanadCore?.state?.apiUrl || "").trim().replace(/\/+$/, "");
     if (custom) return custom;
-    if (window.location.protocol === "http:" || window.location.protocol === "https:") {
-      return window.location.origin;
-    }
+    if (window.location.protocol === "http:" || window.location.protocol === "https:") return window.location.origin;
     return "";
   }
 
@@ -404,6 +466,9 @@
     if (typeof legacy.serverEpoch === "string") out.serverEpoch = legacy.serverEpoch;
     if (Array.isArray(legacy.aiHistory)) out.aiHistory = legacy.aiHistory.slice(-20);
     if (legacy.aiQuota && typeof legacy.aiQuota === "object") out.aiQuota = legacy.aiQuota;
+    if (Array.isArray(legacy.contacts)) out.contacts = legacy.contacts;
+    if (Array.isArray(legacy.stories)) out.stories = legacy.stories.slice(-20);
+    if (typeof legacy.chatFilter === "string") out.chatFilter = legacy.chatFilter;
 
     if (legacy.profile && typeof legacy.profile === "object") {
       const cleanedNum = sanitizeLegacyNumber(legacy.profile.number);
@@ -418,6 +483,7 @@
     if (legacy.settings && typeof legacy.settings === "object") {
       out.settings = { ...out.settings, ...legacy.settings };
       if (!["online", "stealth", "offline"].includes(out.settings.presenceMode)) out.settings.presenceMode = "online";
+      if (!["auto", "light", "dark"].includes(out.settings.themeMode)) out.settings.themeMode = "auto";
     }
     if (legacy.security && typeof legacy.security === "object") out.security = { ...out.security, ...legacy.security };
     if (legacy.session && typeof legacy.session === "object") {
@@ -512,11 +578,20 @@
 
   function saveState(nextState = state) {
     state = nextState;
-    try {
-      localStorage.setItem(UNIFIED_STORAGE_KEY, JSON.stringify(state));
-    } catch (_) {
-      showToast("تعذر حفظ البيانات في التخزين المحلي");
-    }
+    try { localStorage.setItem(UNIFIED_STORAGE_KEY, JSON.stringify(state)); }
+    catch (_) { showToast("تعذر حفظ البيانات في التخزين المحلي"); }
+  }
+
+  function computeExpiryTimestamp() {
+    const ttlSec = Number(state.settings.disappearingTtl || 0);
+    return ttlSec > 0 ? Date.now() + ttlSec * 1000 : 0;
+  }
+
+  function attachMessageToConversation(conv, msg) {
+    if (!conv || !msg) return;
+    const expiresAt = computeExpiryTimestamp();
+    if (expiresAt > 0) msg.expiresAt = expiresAt;
+    conv.messages.push(msg);
   }
 
   async function resetForNewEpoch(remoteEpoch) {
@@ -544,9 +619,8 @@
       const info = await resp.json();
       const remoteEpoch = String(info.epoch || "");
       const localEpoch = localStorage.getItem(EPOCH_STORAGE_KEY) || state.serverEpoch || "";
-      if (remoteEpoch && localEpoch && remoteEpoch !== localEpoch) {
-        await resetForNewEpoch(remoteEpoch);
-      } else if (remoteEpoch) {
+      if (remoteEpoch && localEpoch && remoteEpoch !== localEpoch) await resetForNewEpoch(remoteEpoch);
+      else if (remoteEpoch) {
         state.serverEpoch = remoteEpoch;
         localStorage.setItem(EPOCH_STORAGE_KEY, remoteEpoch);
         saveState();
@@ -688,9 +762,7 @@
     if (state.profile.number) used.add(state.profile.number);
     for (let i = 0; i < 250; i += 1) {
       const candidate = buildTierNumberCandidate(cleanPrefix, tierId);
-      if (candidate.length === 8 && !used.has(candidate) && !BLOCKED_LEGACY_NUMBERS.has(candidate)) {
-        return candidate;
-      }
+      if (candidate.length === 8 && !used.has(candidate) && !BLOCKED_LEGACY_NUMBERS.has(candidate)) return candidate;
     }
     return `${cleanPrefix}${String(Date.now()).slice(-5)}`.slice(0, 8);
   }
@@ -706,8 +778,7 @@
         headers: { Authorization: `Bearer ${state.session.token}` }
       });
       if (!res.ok) return { ok: false, reason: "الرقم غير مفعّل في سند" };
-      const data = await res.json();
-      return { ok: true, peer: data };
+      return { ok: true, peer: await res.json() };
     } catch (_) {
       return { ok: false, reason: "تعذر التحقق من الرقم عبر الخادم" };
     }
@@ -716,9 +787,7 @@
   async function redeemVoucher(code, tierId, name, region) {
     const cleanCode = String(code || "").trim().toUpperCase();
     const tier = TIERS[tierId] || TIERS.T1;
-    if (cleanCode && isReservedAdminNumber(cleanCode)) {
-      return showToast("هذا الرمز/الرقم محجوز للإدارة ولا يُفعل للعملاء");
-    }
+    if (cleanCode && isReservedAdminNumber(cleanCode)) return showToast("هذا الرمز/الرقم محجوز للإدارة ولا يُفعل للعملاء");
     if (!cleanCode || cleanCode.length < 4) return showToast("ادخل رمز قسيمة صحيح");
     if (state.usedVouchers.includes(cleanCode)) return showToast("تم استخدام هذه القسيمة مسبقاً");
 
@@ -754,12 +823,7 @@
     state.usedVouchers.push(cleanCode);
     state.session.token = issuedToken;
     state.session.tierId = tier.id;
-    const nums = new Set(
-      [...(state.session.numbers || []), ...serverNumbers, issuedNumber]
-        .map(sanitizeLegacyNumber)
-        .filter(Boolean)
-    );
-    state.session.numbers = Array.from(nums);
+    state.session.numbers = Array.from(new Set([...(state.session.numbers || []), ...serverNumbers, issuedNumber].map(sanitizeLegacyNumber).filter(Boolean)));
 
     state.profile.name = (name || state.profile.name || "مستخدم سند").trim();
     state.profile.region = (region || state.profile.region || "الساحل الغربي").trim();
@@ -786,7 +850,7 @@
     }
     const id = `conv_${target}`;
     if (!state.conversations.some((c) => c.id === id)) {
-      state.conversations.unshift({ id, title: `مستخدم ${target}`, peerNumber: target, type: "direct", messages: [] });
+      state.conversations.unshift({ id, title: `مستخدم ${target}`, peerNumber: target, type: "direct", unread: 0, secret: false, messages: [] });
     }
     state.activeConversationId = id;
     saveState();
@@ -893,11 +957,7 @@
 
   function renderOrderStatus(order) {
     if (!orderStatusBox || !order) return;
-    const statusMap = {
-      pending_payment: "بانتظار السداد",
-      pending_verification: "قيد التحقق البنكي",
-      paid: "معتمد"
-    };
+    const statusMap = { pending_payment: "بانتظار السداد", pending_verification: "قيد التحقق البنكي", paid: "معتمد" };
     const st = statusMap[order.status] || order.status;
     const codeText = order.voucherCode ? ` | القسيمة: ${maskVoucherCode(order.voucherCode)}` : "";
     orderStatusBox.textContent = `الطلب: ${order.orderId} | المبلغ: $${order.priceUsd || 0} | الحالة: ${st}${codeText}`;
@@ -990,11 +1050,9 @@
       orderStatusBox = document.getElementById("sanad-order-status");
 
       orderTypeSelect.addEventListener("change", () => {
-        if (orderTypeSelect.value === "cloud") {
-          orderItemSelect.innerHTML = `<option value="CLOUD_5G">5GB - $5</option><option value="CLOUD_25G">25GB - $10</option><option value="CLOUD_100G">100GB - $20</option>`;
-        } else {
-          orderItemSelect.innerHTML = `<option value="T1">T1 - $1</option><option value="T2">T2 - $2</option><option value="T3">T3 - $3</option><option value="T5">T5 - $5</option><option value="T10">T10 - $10</option>`;
-        }
+        orderItemSelect.innerHTML = orderTypeSelect.value === "cloud"
+          ? `<option value="CLOUD_5G">5GB - $5</option><option value="CLOUD_25G">25GB - $10</option><option value="CLOUD_100G">100GB - $20</option>`
+          : `<option value="T1">T1 - $1</option><option value="T2">T2 - $2</option><option value="T3">T3 - $3</option><option value="T5">T5 - $5</option><option value="T10">T10 - $10</option>`;
       });
       document.getElementById("sanad-order-create-btn").addEventListener("click", () => createOrderRequest());
       document.getElementById("sanad-order-proof-btn").addEventListener("click", submitOrderProof);
@@ -1069,7 +1127,7 @@
     cloudVoucherInput = document.getElementById("sanad-cloud-voucher");
     cloudActivateBtn = document.getElementById("sanad-cloud-activate-btn");
     cloudStatusText = document.getElementById("sanad-cloud-status");
-    cloudActivateBtn.addEventListener("click", activateCloudSubscription);
+    cloudActivateBtn.addEventListener("click", () => activateCloudSubscription());
   }
 
   async function activateCloudSubscription(forcedPlan = "") {
@@ -1110,9 +1168,7 @@
       const data = await resp.json();
       if (!resp.ok || !data.ok) return showToast(data.error || "تعذر ترقية حصة سند AI");
       state.aiQuota = data.quota || state.aiQuota;
-      saveState();
-      syncCoreBridge();
-      renderAiQuota();
+      saveState(); syncCoreBridge(); renderAiQuota();
       showToast("تمت إضافة حصة سند AI");
     } catch (_) {
       showToast("تعذر الاتصال بخادم سند AI");
@@ -1123,26 +1179,18 @@
     const apiBase = getApiBase();
     if (!apiBase || !state.session.token || !state.profile.number) return;
     try {
-      const resp = await fetch(`${apiBase}/ai/quota`, {
-        headers: { Authorization: `Bearer ${state.session.token}` }
-      });
+      const resp = await fetch(`${apiBase}/ai/quota`, { headers: { Authorization: `Bearer ${state.session.token}` } });
       const data = await resp.json();
       if (resp.ok && data.ok && data.quota) {
         state.aiQuota = data.quota;
-        saveState();
-        syncCoreBridge();
-        renderAiQuota();
+        saveState(); syncCoreBridge(); renderAiQuota();
       }
     } catch (_) {}
   }
 
   function renderAiQuota() {
     if (!dom.aiQuotaBadge) return;
-    if (!state.aiQuota) {
-      dom.aiQuotaBadge.textContent = "الحصة اليومية";
-      return;
-    }
-    dom.aiQuotaBadge.textContent = `متبقي ${state.aiQuota.remaining} / ${state.aiQuota.dailyLimit}`;
+    dom.aiQuotaBadge.textContent = state.aiQuota ? `متبقي ${state.aiQuota.remaining} / ${state.aiQuota.dailyLimit}` : "الحصة اليومية";
   }
 
   function renderAiLog() {
@@ -1157,6 +1205,44 @@
     dom.aiChatLog.scrollTop = dom.aiChatLog.scrollHeight;
   }
 
+  function renderStories() {
+    if (!dom.storiesList) return;
+    dom.storiesList.innerHTML = "";
+    for (const st of state.stories || []) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "story-chip";
+      chip.innerHTML = `<span class="story-avatar">${escapeHtml((st.author || "S").slice(0, 2))}</span><span class="story-label">${escapeHtml(st.author || "حالة")}</span>`;
+      chip.addEventListener("click", () => showToast(`${st.author}: ${st.text}`));
+      dom.storiesList.appendChild(chip);
+    }
+  }
+
+  function renderContacts() {
+    if (!dom.contactsList) return;
+    const q = (dom.searchContacts?.value || "").trim().toLowerCase();
+    const list = (state.contacts || []).filter((c) => !q || (c.name || "").toLowerCase().includes(q) || (c.number || "").includes(q));
+    dom.contactsList.innerHTML = "";
+    for (const cnt of list) {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `
+        <strong>${escapeHtml(cnt.name || "جهة اتصال")}</strong>
+        <div class="mono-number muted">${escapeHtml(cnt.number || "")}</div>
+        <div class="action-row" style="margin-top:8px">
+          <button type="button" class="btn btn-primary btn-sm" data-open-cnt="${escapeHtml(cnt.number || "")}">مراسلة</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-fav-cnt="${escapeHtml(cnt.id)}">${cnt.favorite ? "★ مفضلة" : "☆ مفضلة"}</button>
+        </div>
+      `;
+      card.querySelector("[data-open-cnt]")?.addEventListener("click", () => openVerifiedPeer(cnt.number, "chat"));
+      card.querySelector("[data-fav-cnt]")?.addEventListener("click", () => {
+        cnt.favorite = !cnt.favorite;
+        saveState(); renderContacts();
+      });
+      dom.contactsList.appendChild(card);
+    }
+  }
+
   async function uploadFileToCloud(file) {
     const apiBase = getApiBase();
     if (!apiBase || !state.session.token || !state.session.cloudPlan) return null;
@@ -1168,8 +1254,7 @@
     const data = await resp.json();
     if (!resp.ok || !data.ok) return null;
     state.session.cloudUsedMb = data.cloudUsedMb || state.session.cloudUsedMb;
-    saveState();
-    renderCloudStatus();
+    saveState(); renderCloudStatus();
     return data.url || null;
   }
 
@@ -1205,9 +1290,7 @@
     const apiBase = getApiBase();
     if (!clean || isReservedAdminNumber(clean) || !apiBase || !state.session.token) return;
     try {
-      const resp = await fetch(`${apiBase}/presence/${encodeURIComponent(clean)}`, {
-        headers: { Authorization: `Bearer ${state.session.token}` }
-      });
+      const resp = await fetch(`${apiBase}/presence/${encodeURIComponent(clean)}`, { headers: { Authorization: `Bearer ${state.session.token}` } });
       const data = await resp.json();
       if (resp.ok && data.ok) {
         const prev = peerPresenceCache.get(clean) || {};
@@ -1281,14 +1364,8 @@
     const peerNum = cleanNumber(conv?.peerNumber);
     const cached = peerNum ? peerPresenceCache.get(peerNum) : null;
     const ready = Boolean(peerNum && !isReservedAdminNumber(peerNum) && (cached?.callReady ?? true));
-    if (dom.btnAudioCall) {
-      dom.btnAudioCall.disabled = !ready;
-      dom.btnAudioCall.title = ready ? "اتصال صوتي" : "الطرف غير جاهز للمكالمة";
-    }
-    if (dom.btnVideoCall) {
-      dom.btnVideoCall.disabled = !ready;
-      dom.btnVideoCall.title = ready ? "اتصال فيديو" : "الطرف غير جاهز للمكالمة";
-    }
+    if (dom.btnAudioCall) { dom.btnAudioCall.disabled = !ready; dom.btnAudioCall.title = ready ? "اتصال صوتي" : "الطرف غير جاهز للمكالمة"; }
+    if (dom.btnVideoCall) { dom.btnVideoCall.disabled = !ready; dom.btnVideoCall.title = ready ? "اتصال فيديو" : "الطرف غير جاهز للمكالمة"; }
   }
 
   function renderThreadHeader() {
@@ -1344,16 +1421,26 @@
   }
 
   function setActiveTab(tabName) {
-    state.activeTab = tabName;
+    const allowed = new Set(["chats", "channels", "contacts", "numbers", "sync"]);
+    const targetTab = allowed.has(tabName) ? tabName : "chats";
+    state.activeTab = targetTab;
+
+    dom.tabButtons = Array.from(document.querySelectorAll(".tab-btn, .dock-btn"));
+    dom.tabPanels = Array.from(document.querySelectorAll(".tab-panel"));
+
     dom.tabButtons.forEach((btn) => {
-      const active = btn.dataset.tab === tabName;
+      const active = btn.dataset.tab === targetTab;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-selected", String(active));
     });
-    dom.tabPanels.forEach((panel) => panel.classList.toggle("is-hidden", panel.id !== `tab-${tabName}`));
+    dom.tabPanels.forEach((panel) => {
+      panel.classList.toggle("is-hidden", panel.id !== `tab-${targetTab}`);
+      panel.classList.toggle("is-active", panel.id === `tab-${targetTab}`);
+    });
     saveState();
-    if (tabName === "sync") refreshAiQuota();
-    if (isUnlocked) syncTabRoute(tabName);
+    if (targetTab === "sync") refreshAiQuota();
+    if (targetTab === "contacts") renderContacts();
+    if (isUnlocked) syncTabRoute(targetTab);
   }
 
   function getActiveConversation() {
@@ -1370,8 +1457,7 @@
       .join("");
     dom.attachmentsThumbs.querySelectorAll("[data-rm-att]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const idx = Number(btn.dataset.rmAtt);
-        pendingAttachments.splice(idx, 1);
+        pendingAttachments.splice(Number(btn.dataset.rmAtt), 1);
         renderAttachmentsBar();
       });
     });
@@ -1388,21 +1474,31 @@
   function renderConversations() {
     if (!dom.conversationsList) return;
     const q = (dom.searchConversations?.value || "").trim().toLowerCase();
-    const list = state.conversations.filter((c) => !q || (c.title || "").toLowerCase().includes(q) || (c.peerNumber || "").toLowerCase().includes(q));
+    const filter = state.chatFilter || "all";
+    const list = state.conversations.filter((c) => {
+      const matchSearch = !q || (c.title || "").toLowerCase().includes(q) || (c.peerNumber || "").toLowerCase().includes(q);
+      if (!matchSearch) return false;
+      if (filter === "unread") return Number(c.unread || 0) > 0;
+      if (filter === "groups") return c.type === "group";
+      if (filter === "secret") return Boolean(c.secret);
+      return true;
+    });
     dom.conversationsList.innerHTML = "";
     for (const conv of list) {
       const peerNum = cleanNumber(conv.peerNumber);
       const cached = peerNum ? peerPresenceCache.get(peerNum) : null;
       const dot = cached?.online && cached.state === "online" ? '<span style="color:#f0c978;margin-left:6px">●</span>' : "";
+      const unreadBadge = Number(conv.unread || 0) > 0 ? `<span class="badge">${Number(conv.unread)}</span>` : "";
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `btn btn-ghost ${conv.id === state.activeConversationId ? "btn-secondary" : ""}`;
       btn.style.textAlign = "right";
       btn.style.display = "flex";
       btn.style.flexDirection = "column";
-      btn.innerHTML = `<strong>${dot}${escapeHtml(conv.title)}</strong><span class="mono-number">${escapeHtml(conv.peerNumber || "")}</span>`;
+      btn.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><strong>${dot}${escapeHtml(conv.title)}</strong>${unreadBadge}</div><span class="mono-number">${escapeHtml(conv.peerNumber || "")}</span>`;
       btn.addEventListener("click", () => {
         state.activeConversationId = conv.id;
+        conv.unread = 0;
         saveState();
         renderConversations();
         renderMessages();
@@ -1445,20 +1541,29 @@
     dom.messagesList.innerHTML = "";
     if (!conv) return;
 
-    for (const msg of conv.messages || []) {
+    const now = Date.now();
+    conv.messages = (conv.messages || []).filter((m) => !m.expiresAt || Number(m.expiresAt) > now);
+
+    for (const msg of conv.messages) {
       const item = document.createElement("div");
-      item.className = "card";
+      const isOut = msg.sender === state.profile.name;
+      item.className = `msg-bubble ${isOut ? "is-out" : "is-in"}`;
       const timeText = new Date(msg.timestamp || Date.now()).toLocaleTimeString("ar", { hour: "2-digit", minute: "2-digit" });
       const statusText = msg.queued ? "بانتظار الارسال" : msg.status === "read" ? "تمت القراءة" : msg.status === "delivered" ? "تم التسليم" : "";
+      const ttlBadge = msg.expiresAt ? " • مؤقتة" : "";
       const replyHtml = msg.replyTo ? `<div class="muted" style="border-right:2px solid #d4af37;padding-right:6px;margin-bottom:4px">رد على ${escapeHtml(msg.replyTo.sender || "")}: ${escapeHtml(msg.replyTo.text || "")}</div>` : "";
       let bodyHtml = `${replyHtml}<p style="margin:4px 0 0">${escapeHtml(msg.text || "")}</p>`;
-      if (msg.kind === "audio" && msg.audioDataUrl) bodyHtml += `<audio controls data-msg-id="${escapeHtml(msg.id)}" src="${msg.audioDataUrl}" style="width:100%;margin-top:8px"></audio>`;
-      else if (msg.kind === "file" && msg.fileName) bodyHtml += `<div class="muted" style="margin-top:6px">مرفق: ${escapeHtml(msg.fileName)}${msg.fileUrl ? ` - ${escapeHtml(msg.fileUrl)}` : ""}</div>`;
+      if (msg.kind === "audio" && isSafeMediaUrl(msg.audioDataUrl)) {
+        bodyHtml += `<audio controls data-msg-id="${escapeHtml(msg.id)}" src="${msg.audioDataUrl}" style="width:100%;margin-top:8px"></audio>`;
+      } else if (msg.kind === "file" && msg.fileName) {
+        const safeUrl = isSafeMediaUrl(msg.fileUrl) ? ` - ${escapeHtml(msg.fileUrl)}` : "";
+        bodyHtml += `<div class="muted" style="margin-top:6px">مرفق: ${escapeHtml(msg.fileName)}${safeUrl}</div>`;
+      }
       item.innerHTML = `
         <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
           <strong>${escapeHtml(msg.sender || "مستخدم")}</strong>
-          <span class="muted">
-            ${timeText} ${statusText}
+          <span class="msg-meta">
+            ${timeText}${ttlBadge} ${statusText}
             <button type="button" class="btn btn-ghost" data-reply-msg="${escapeHtml(msg.id)}" style="padding:2px 6px;font-size:12px">رد</button>
             <button type="button" class="btn btn-ghost" data-del-msg="${escapeHtml(msg.id)}" style="padding:2px 6px;font-size:12px">حذف</button>
           </span>
@@ -1471,8 +1576,7 @@
       });
       item.querySelector("[data-del-msg]")?.addEventListener("click", () => {
         conv.messages = (conv.messages || []).filter((m) => m.id !== msg.id);
-        saveState();
-        renderMessages();
+        saveState(); renderMessages();
         deleteMessageFromServer(msg.id, conv.peerNumber, "both");
       });
       dom.messagesList.appendChild(item);
@@ -1545,6 +1649,7 @@
     ensureVoucherUiInNumbersTab();
     ensureCloudUiInSyncTab();
     ensurePrivacyUiInSettingsModal();
+    applyThemeAndDirection();
 
     if (dom.activeUserName) dom.activeUserName.textContent = state.profile.name || "مستخدم سند";
     if (dom.activeUserNumber) dom.activeUserNumber.textContent = state.profile.activated && state.profile.number ? state.profile.number : "غير مفعل";
@@ -1553,14 +1658,23 @@
     if (dom.radioStreamUrl) dom.radioStreamUrl.value = state.settings.radioUrl || "";
     if (dom.settingApiUrl) dom.settingApiUrl.value = state.settings.apiUrl || "";
     if (dom.settingWsUrl) dom.settingWsUrl.value = state.settings.wsUrl || "";
+    if (dom.settingThemeMode) dom.settingThemeMode.value = state.settings.themeMode || "auto";
     if (dom.settingLanguage) dom.settingLanguage.value = state.settings.language || "ar";
     if (dom.settingRelayOnly) dom.settingRelayOnly.checked = Boolean(state.settings.relayOnly);
+    if (dom.settingStealthMode) dom.settingStealthMode.checked = state.settings.presenceMode === "stealth";
+    if (dom.settingReadReceipts) dom.settingReadReceipts.checked = Boolean(state.settings.shareReceipts);
+    if (dom.settingStealthAiDefault) dom.settingStealthAiDefault.checked = state.settings.stealthAiDefault !== false;
+    if (dom.settingDisappearingTtl) dom.settingDisappearingTtl.value = String(state.settings.disappearingTtl || 0);
     if (presenceSelect) presenceSelect.value = state.settings.presenceMode || "online";
     if (shareReceiptsCheckbox) shareReceiptsCheckbox.checked = Boolean(state.settings.shareReceipts);
-    document.documentElement.lang = state.settings.language || "ar";
+    if (dom.stealthAiCopilot) dom.stealthAiCopilot.classList.toggle("is-hidden", state.settings.stealthAiDefault === false);
+
+    dom.chatFilterButtons.forEach((btn) => btn.classList.toggle("is-active", btn.dataset.chatFilter === (state.chatFilter || "all")));
 
     updateNetworkStatus();
+    renderStories();
     renderConversations();
+    renderContacts();
     renderMessages();
     renderAttachmentsBar();
     renderReplyBar();
@@ -1610,8 +1724,7 @@
       }
     }
     state.outbox = remaining;
-    saveState();
-    renderMessages();
+    saveState(); renderMessages();
   }
 
   function scheduleReconnect() {
@@ -1628,12 +1741,12 @@
     const convId = `conv_${fromNum}`;
     let conv = state.conversations.find((c) => c.id === convId);
     if (!conv) {
-      conv = { id: convId, title: `رقم ${fromNum}`, peerNumber: fromNum, type: "direct", messages: [] };
+      conv = { id: convId, title: `رقم ${fromNum}`, peerNumber: fromNum, type: "direct", unread: 0, secret: false, messages: [] };
       state.conversations.unshift(conv);
     }
     const msgId = pkt.msg.id || `msg_${Date.now()}`;
     if (!conv.messages.some((m) => m.id === msgId)) {
-      conv.messages.push({
+      const incomingMsg = {
         id: msgId,
         sender: fromNum,
         text: String(pkt.msg.text || ""),
@@ -1644,11 +1757,12 @@
         timestamp: Number(pkt.msg.timestamp || Date.now()),
         kind: pkt.msg.kind || "text",
         status: "delivered"
-      });
+      };
+      attachMessageToConversation(conv, incomingMsg);
+      if (state.activeConversationId !== conv.id) conv.unread = Number(conv.unread || 0) + 1;
     }
     setPeerActivity(fromNum, "idle");
-    saveState();
-    renderConversations();
+    saveState(); renderConversations();
     if (state.activeConversationId === conv.id) {
       renderMessages();
       sendReadReceiptForConversation(conv);
@@ -1711,8 +1825,7 @@
         };
         wsClient.onclose = () => {
           if (dom.syncIndicator) dom.syncIndicator.textContent = "مزامنة محلية";
-          updateNetworkStatus();
-          scheduleReconnect();
+          updateNetworkStatus(); scheduleReconnect();
         };
       } catch (_) {
         if (dom.syncIndicator) dom.syncIndicator.textContent = "مزامنة محلية";
@@ -1738,9 +1851,9 @@
           const conv = getActiveConversation();
           if (conv && audioChunks.length) {
             const msg = { id: `msg_${Date.now()}`, sender: state.profile.name, text: `رسالة صوتية (${dom.voiceTimer?.textContent || "00:00"})`, audioDataUrl: reader.result, replyTo: replyTarget, timestamp: Date.now(), kind: "audio", status: "sent" };
-            replyTarget = null;
-            renderReplyBar();
-            conv.messages.push(msg); saveState(); renderMessages();
+            replyTarget = null; renderReplyBar();
+            attachMessageToConversation(conv, msg);
+            saveState(); renderMessages();
             if (wsClient?.readyState === WebSocket.OPEN && conv.peerNumber && !isReservedAdminNumber(conv.peerNumber)) {
               try { wsClient.send(JSON.stringify({ type: "msg", to: conv.peerNumber, msg })); } catch (_) {}
             }
@@ -1807,9 +1920,7 @@
     if (dom.callDurationLabel) dom.callDurationLabel.textContent = "00:00";
     callDurationTimer = setInterval(() => {
       callSeconds += 1;
-      if (dom.callDurationLabel) {
-        dom.callDurationLabel.textContent = `${String(Math.floor(callSeconds / 60)).padStart(2, "0")}:${String(callSeconds % 60).padStart(2, "0")}`;
-      }
+      if (dom.callDurationLabel) dom.callDurationLabel.textContent = `${String(Math.floor(callSeconds / 60)).padStart(2, "0")}:${String(callSeconds % 60).padStart(2, "0")}`;
     }, 1000);
   }
 
@@ -1843,8 +1954,7 @@
     const { fromNum, sig } = pendingIncomingSignal;
     pendingIncomingSignal = null;
     dom.incomingCallControls?.classList.add("is-hidden");
-    callPeerNumber = fromNum;
-    callWithVideo = Boolean(sig.withVideo);
+    callPeerNumber = fromNum; callWithVideo = Boolean(sig.withVideo);
     if (dom.callStateLabel) dom.callStateLabel.textContent = "جاري الربط...";
     await initPeerConnection(callWithVideo, fromNum);
     await peerConnection.setRemoteDescription(sig.sdp);
@@ -1862,8 +1972,7 @@
     const fromNum = String(pkt.from || "");
     if (sig.kind === "offer" && sig.sdp) {
       pendingIncomingSignal = { fromNum, sig };
-      callPeerNumber = fromNum;
-      callWithVideo = Boolean(sig.withVideo);
+      callPeerNumber = fromNum; callWithVideo = Boolean(sig.withVideo);
       dom.callModal?.classList.remove("is-hidden");
       dom.incomingCallControls?.classList.remove("is-hidden");
       if (dom.callPeerLabel) dom.callPeerLabel.textContent = `رقم ${fromNum}`;
@@ -1937,16 +2046,53 @@
       if (!resp.ok || !data.ok) return showToast(data.error || "تعذر التواصل مع سند AI");
       state.aiHistory.push({ role: "assistant", content: data.reply || "" });
       if (data.quota) state.aiQuota = data.quota;
-      saveState();
-      syncCoreBridge();
-      renderAiQuota();
-      renderAiLog();
+      saveState(); syncCoreBridge(); renderAiQuota(); renderAiLog();
     } catch (_) {
       showToast("تعذر الاتصال بخادم سند AI");
     }
   }
 
+  function handleCopilotAction(action) {
+    const current = (dom.messageInput?.value || "").trim();
+    if (action === "smart-reply") {
+      if (dom.messageInput) dom.messageInput.value = "تم الاستلام، سنوافيك بالتفاصيل فوراً.";
+      showToast("تم إدراج رد مقترح");
+    } else if (action === "polish") {
+      if (!current) return showToast("اكتب نصاً أولاً لتحسين صياغته");
+      if (dom.messageInput) dom.messageInput.value = current.replace(/\s+/g, " ").trim();
+      showToast("تم تنقيح الصياغة");
+    } else if (action === "summarize") {
+      const conv = getActiveConversation();
+      const lastMsgs = (conv?.messages || []).slice(-3).map((m) => m.text).filter(Boolean).join(" | ");
+      showToast(lastMsgs ? `ملخص: ${lastMsgs.slice(0, 120)}` : "لا توجد رسائل كافية للتلخيص");
+    } else if (action === "ephemeral") {
+      state.settings.disappearingTtl = state.settings.disappearingTtl ? 0 : 300;
+      saveState();
+      showToast(state.settings.disappearingTtl ? "تم تفعيل الرسائل المؤقتة (5 دقائق)" : "تم إيقاف الرسائل المؤقتة");
+    }
+  }
+
+  function bindSubtabs() {
+    document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.settingsTab;
+        document.querySelectorAll("[data-settings-tab]").forEach((b) => b.classList.toggle("is-active", b === btn));
+        document.querySelectorAll(".settings-panel").forEach((p) => p.classList.toggle("is-hidden", p.id !== `settings-panel-${target}`));
+      });
+    });
+
+    document.querySelectorAll("[data-business-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.businessTab;
+        document.querySelectorAll("[data-business-tab]").forEach((b) => b.classList.toggle("is-active", b === btn));
+        document.querySelectorAll(".business-panel").forEach((p) => p.classList.toggle("is-hidden", p.id !== `business-panel-${target}`));
+      });
+    });
+  }
+
   function bindEvents() {
+    bindSubtabs();
+
     dom.pinForm?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const pin = dom.pinInput?.value.trim() || "";
@@ -1980,17 +2126,40 @@
     });
     dom.faceStopBtn?.addEventListener("click", stopFaceCamera);
     dom.btnLockNow?.addEventListener("click", lockApp);
+    dom.btnOpenContacts?.addEventListener("click", () => setActiveTab("contacts"));
 
     dom.btnShareApp?.addEventListener("click", async () => {
       const shareData = { title: "Sanad", text: "تطبيق سند للمراسلة والاتصال المشفر", url: window.location.href };
-      if (navigator.share) {
-        try { await navigator.share(shareData); return; } catch (_) {}
-      }
+      if (navigator.share) { try { await navigator.share(shareData); return; } catch (_) {} }
       try { await navigator.clipboard.writeText(window.location.href); showToast("تم نسخ رابط سند"); } catch (_) {}
     });
 
     dom.tabButtons.forEach((btn) => btn.addEventListener("click", () => setActiveTab(btn.dataset.tab)));
     dom.searchConversations?.addEventListener("input", renderConversations);
+    dom.chatFilterButtons.forEach((btn) => {
+      btn.addEventListener("click", () => { state.chatFilter = btn.dataset.chatFilter || "all"; saveState(); renderAll(); });
+    });
+
+    dom.btnAddStory?.addEventListener("click", () => {
+      const text = prompt("اكتب نص حالتك اليومية:");
+      if (!text || !text.trim()) return;
+      state.stories.unshift({ id: `st_${Date.now()}`, author: state.profile.name || "حالتي", text: text.trim(), createdAt: Date.now() });
+      state.stories = state.stories.slice(0, 20);
+      saveState(); renderStories(); showToast("تم نشر الحالة");
+    });
+
+    dom.searchContacts?.addEventListener("input", renderContacts);
+    dom.btnAddContact?.addEventListener("click", async () => {
+      const num = cleanNumber(prompt("أدخل رقم جهة الاتصال (88XXXXXX):"));
+      if (!num) return showToast("رقم غير صالح");
+      const name = (prompt("الاسم (اختياري):") || `مستخدم ${num}`).trim();
+      if (!state.contacts.some((c) => c.number === num)) {
+        state.contacts.unshift({ id: `cnt_${Date.now()}`, name, number: num, region: "", favorite: false, blocked: false });
+        saveState(); renderContacts();
+      }
+      await openVerifiedPeer(num, "chat");
+    });
+    dom.btnSyncContacts?.addEventListener("click", () => { renderContacts(); showToast("تمت مزامنة جهات الاتصال المحلية"); });
 
     dom.btnNewChat?.addEventListener("click", async () => {
       const peerNumber = prompt("ادخل رقم سند المستهدف (مثال 88100009):");
@@ -1999,15 +2168,8 @@
       await openVerifiedPeer(clean, "chat");
     });
 
-    document.getElementById("btn-add-contact-verify")?.addEventListener("click", async () => {
-      const num = document.getElementById("contact-number-input")?.value || "";
-      await openVerifiedPeer(num, "chat");
-    });
-
-    document.getElementById("btn-start-call-verify")?.addEventListener("click", async () => {
-      const num = document.getElementById("call-number-input")?.value || "";
-      await openVerifiedPeer(num, "call");
-    });
+    document.getElementById("btn-add-contact-verify")?.addEventListener("click", async () => openVerifiedPeer(document.getElementById("contact-number-input")?.value || "", "chat"));
+    document.getElementById("btn-start-call-verify")?.addEventListener("click", async () => openVerifiedPeer(document.getElementById("call-number-input")?.value || "", "call"));
 
     document.getElementById("voucher-redeem-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -2019,8 +2181,7 @@
 
     dom.oneTimeActivationForm?.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const code = dom.activationVoucherCode?.value || "";
-      await redeemVoucher(code, state.session.tierId || "T1", dom.profileDisplayName?.value, dom.profileRegion?.value);
+      await redeemVoucher(dom.activationVoucherCode?.value || "", state.session.tierId || "T1", dom.profileDisplayName?.value, dom.profileRegion?.value);
       if (dom.activationVoucherCode) dom.activationVoucherCode.value = "";
     });
 
@@ -2035,10 +2196,15 @@
     document.querySelectorAll("[data-cloud]").forEach((btn) => btn.addEventListener("click", () => activateCloudSubscription(btn.dataset.cloud)));
     document.querySelectorAll("[data-ai]").forEach((btn) => btn.addEventListener("click", () => topupAiQuota(btn.dataset.ai)));
 
+    dom.btnStealthAiBar?.addEventListener("click", () => dom.stealthAiCopilot?.classList.toggle("is-hidden"));
+    document.querySelectorAll("[data-copilot-action]").forEach((btn) => btn.addEventListener("click", () => handleCopilotAction(btn.dataset.copilotAction)));
+    document.querySelectorAll("[data-ai-preset]").forEach((btn) => btn.addEventListener("click", () => {
+      if (dom.aiPromptInput) { dom.aiPromptInput.value = btn.dataset.aiPreset || ""; dom.aiPromptInput.focus(); }
+    }));
+
     dom.aiChatForm?.addEventListener("submit", handleAiChatSubmit);
     dom.btnCancelReply?.addEventListener("click", () => { replyTarget = null; renderReplyBar(); });
     dom.btnClearAttachments?.addEventListener("click", () => { pendingAttachments = []; renderAttachmentsBar(); });
-
     dom.messageInput?.addEventListener("input", () => { if (dom.messageInput.value.trim()) triggerTypingActivity(); else sendActivity("idle", ""); });
 
     dom.messageForm?.addEventListener("submit", async (e) => {
@@ -2052,7 +2218,7 @@
       const sentRealtime = Boolean(wsClient?.readyState === WebSocket.OPEN && peerNum);
       if (text) {
         const msg = { id: `msg_${Date.now()}`, sender: state.profile.name, text, replyTo: replyTarget, timestamp: Date.now(), kind: "text", status: sentRealtime ? "sent" : "queued", queued: !sentRealtime && Boolean(peerNum) };
-        conv.messages.push(msg);
+        attachMessageToConversation(conv, msg);
         if (sentRealtime) {
           try { wsClient.send(JSON.stringify({ type: "msg", to: peerNum, msg })); } catch (_) { msg.queued = true; queueOutboxMessage(conv.id, peerNum, msg); }
         } else if (peerNum) queueOutboxMessage(conv.id, peerNum, msg);
@@ -2061,20 +2227,16 @@
       for (const file of pendingAttachments) {
         const fileUrl = await uploadFileToCloud(file);
         const fMsg = { id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, sender: state.profile.name, text: `تم ارفاق ملف (${Math.ceil(file.size / 1024)} ك.ب)`, fileName: file.name, fileUrl: fileUrl || "", replyTo: replyTarget, timestamp: Date.now(), kind: "file", status: sentRealtime ? "sent" : "queued" };
-        conv.messages.push(fMsg);
+        attachMessageToConversation(conv, fMsg);
         if (sentRealtime) {
           try { wsClient.send(JSON.stringify({ type: "msg", to: peerNum, msg: fMsg })); } catch (_) {}
         }
       }
 
-      pendingAttachments = [];
-      replyTarget = null;
+      pendingAttachments = []; replyTarget = null;
       if (dom.messageInput) dom.messageInput.value = "";
       sendActivity("idle", "");
-      saveState();
-      renderAttachmentsBar();
-      renderReplyBar();
-      renderMessages();
+      saveState(); renderAttachmentsBar(); renderReplyBar(); renderMessages();
     });
 
     dom.btnAttachFile?.addEventListener("click", () => dom.fileInput?.click());
@@ -2082,8 +2244,7 @@
       const files = Array.from(dom.fileInput.files || []);
       if (!files.length) return;
       pendingAttachments = [...pendingAttachments, ...files].slice(0, 15);
-      dom.fileInput.value = "";
-      renderAttachmentsBar();
+      dom.fileInput.value = ""; renderAttachmentsBar();
     });
 
     dom.btnVoiceRecord?.addEventListener("click", startVoiceRecording);
@@ -2105,21 +2266,19 @@
     dom.btnHangupCall?.addEventListener("click", () => hangupCall(true));
     dom.btnToggleMic?.addEventListener("click", () => { if (!callLocalStream) return; micMuted = !micMuted; callLocalStream.getAudioTracks().forEach((t) => (t.enabled = !micMuted)); dom.btnToggleMic.textContent = micMuted ? "الغاء الكتم" : "كتم الصوت"; });
     dom.btnToggleCam?.addEventListener("click", () => { if (!callLocalStream) return; camDisabled = !camDisabled; callLocalStream.getVideoTracks().forEach((t) => (t.enabled = !camDisabled)); dom.btnToggleCam.textContent = camDisabled ? "تشغيل الكاميرا" : "ايقاف الكاميرا"; });
-    dom.btnSwitchCam?.addEventListener("click", async () => {
-      if (!callWithVideo) return;
-      cameraFacing = cameraFacing === "user" ? "environment" : "user";
-      if (callPeerNumber) await startCall(true);
-    });
-    dom.btnToggleSpeaker?.addEventListener("click", () => {
-      speakerBoost = !speakerBoost;
-      if (dom.remoteAudio) dom.remoteAudio.volume = speakerBoost ? 1.0 : 0.7;
-      showToast(speakerBoost ? "تم تفعيل مكبر الصوت" : "الوضع العادي للسماعة");
-    });
+    dom.btnSwitchCam?.addEventListener("click", async () => { if (!callWithVideo) return; cameraFacing = cameraFacing === "user" ? "environment" : "user"; if (callPeerNumber) await startCall(true); });
+    dom.btnToggleSpeaker?.addEventListener("click", () => { speakerBoost = !speakerBoost; if (dom.remoteAudio) dom.remoteAudio.volume = speakerBoost ? 1.0 : 0.7; showToast(speakerBoost ? "تم تفعيل مكبر الصوت" : "الوضع العادي للسماعة"); });
 
     dom.btnCreateChannel?.addEventListener("click", () => {
       const name = prompt("اسم القناة او الغرفة الخاصة:");
       if (!name) return;
       state.channels.unshift({ id: `ch_${Date.now()}`, name: name.trim(), kind: "غرفة خاصة", members: 1 });
+      saveState(); renderChannels();
+    });
+    dom.btnCreateClosedRoom?.addEventListener("click", () => {
+      const name = prompt("اسم الغرفة المغلقة:");
+      if (!name) return;
+      state.channels.unshift({ id: `rm_${Date.now()}`, name: name.trim(), kind: "غرفة مغلقة", members: 1 });
       saveState(); renderChannels();
     });
 
@@ -2176,10 +2335,14 @@
       e.preventDefault();
       state.settings.apiUrl = dom.settingApiUrl?.value.trim() || "";
       state.settings.wsUrl = dom.settingWsUrl?.value.trim() || "";
+      state.settings.themeMode = dom.settingThemeMode?.value || "auto";
       state.settings.language = dom.settingLanguage?.value || "ar";
       state.settings.relayOnly = Boolean(dom.settingRelayOnly?.checked);
-      if (presenceSelect) state.settings.presenceMode = presenceSelect.value || "online";
-      if (shareReceiptsCheckbox) state.settings.shareReceipts = Boolean(shareReceiptsCheckbox.checked);
+      state.settings.stealthAiDefault = dom.settingStealthAiDefault ? Boolean(dom.settingStealthAiDefault.checked) : true;
+      state.settings.disappearingTtl = Number(dom.settingDisappearingTtl?.value || 0);
+      if (dom.settingStealthMode?.checked) state.settings.presenceMode = "stealth";
+      else if (presenceSelect) state.settings.presenceMode = presenceSelect.value || "online";
+      state.settings.shareReceipts = dom.settingReadReceipts ? Boolean(dom.settingReadReceipts.checked) : Boolean(shareReceiptsCheckbox?.checked);
       saveState(); syncCoreBridge(); renderAll(); fetchRtcConfig(); syncPresenceModeToServer(); connectSignaling();
       dom.settingsModal?.classList.add("is-hidden"); showToast("تم حفظ الاعدادات");
     });
@@ -2193,12 +2356,15 @@
     window.addEventListener("online", updateNetworkStatus);
     window.addEventListener("offline", updateNetworkStatus);
     window.addEventListener("beforeunload", () => {
-      clearTimeout(reconnectTimer); clearInterval(heartbeatTimer); sendActivity("idle", ""); stopFaceCamera(); stopVoiceRecording(true); hangupCall(false);
+      clearTimeout(reconnectTimer); clearInterval(heartbeatTimer); clearInterval(expirySweepTimer);
+      sendActivity("idle", ""); stopFaceCamera(); stopVoiceRecording(true); hangupCall(false);
     });
   }
 
   async function init() {
     state = loadState();
+    applyThemeAndDirection();
+    sweepExpiredMessages();
     await ensureIdentityKeys();
     ensureVoucherUiInNumbersTab();
     ensureCloudUiInSyncTab();
@@ -2206,10 +2372,12 @@
     syncCoreBridge();
     bindEvents();
     syncPinModeUi();
+    setActiveTab(state.activeTab || "chats");
     document.body.classList.remove("sanad-booting");
     if (state.security.faceSignature && dom.faceStatus) dom.faceStatus.textContent = "مسجل";
     updateNetworkStatus();
     checkServerEpoch();
+    expirySweepTimer = setInterval(sweepExpiredMessages, 15000);
     if (isUnlocked) renderAll();
 
     window.SanadApp = {
@@ -2219,7 +2387,9 @@
       switchActiveNumber,
       resetForNewEpoch,
       topupAiQuota,
-      activateCloudSubscription
+      activateCloudSubscription,
+      setActiveTab,
+      sweepExpiredMessages
     };
   }
 

@@ -46,6 +46,7 @@ const PUBLIC_DIR = path.join(APP_ROOT, "public");
 const CLIENT_DIR = path.join(PUBLIC_DIR, "sanad-v136-preview");
 const ADMIN_DIR = path.join(PUBLIC_DIR, "admin");
 const SANAD_DIR = path.join(PUBLIC_DIR, "sanad");
+const STUDIO_DIR = path.join(PUBLIC_DIR, "studio");
 
 const DATA_FILE = process.env.SANAD_CORE_DATA_FILE
   ? path.isAbsolute(process.env.SANAD_CORE_DATA_FILE)
@@ -228,7 +229,7 @@ function sendJson(res, status, payload, isHead = false) {
   res.end(body);
 }
 
-function sendHtmlFallback(res, title, message, status = 200, isHead = false) {
+function sendHtmlFallback(res, title, message, backHref = "/", backLabel = "العودة", status = 200, isHead = false) {
   const html = `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -247,7 +248,7 @@ function sendHtmlFallback(res, title, message, status = 200, isHead = false) {
   <div class="box">
     <h1>${title}</h1>
     <p>${message}</p>
-    <a href="/">العودة إلى شاشة العملاء</a>
+    <a href="${backHref}">${backLabel}</a>
   </div>
 </body>
 </html>`;
@@ -308,7 +309,8 @@ function getSafeOrigin(req) {
   const proto = String(req.headers["x-forwarded-proto"] || "http").toLowerCase() === "https"
     ? "https"
     : "http";
-  const hostHeader = String(req.headers.host || `localhost:${PORT}`).replace(/[^a-zA-Z0-9.:-]/g, "");
+  const forwardedHost = String(req.headers["x-forwarded-host"] || "").split(",")[0].trim();
+  const hostHeader = String(forwardedHost || req.headers.host || `localhost:${PORT}`).replace(/[^a-zA-Z0-9.:-]/g, "");
   return `${proto}://${hostHeader || `localhost:${PORT}`}`;
 }
 
@@ -492,7 +494,9 @@ function buildIceServers() {
 
 function serveFromDir(baseDir, relPath, res, isHead = false) {
   if (!fs.existsSync(baseDir)) return false;
-  const resolved = path.resolve(baseDir, relPath);
+  let cleanRel = String(relPath || "index.html").replace(/^\/+/, "");
+  if (!cleanRel || cleanRel.endsWith("/")) cleanRel = path.join(cleanRel, "index.html");
+  const resolved = path.resolve(baseDir, cleanRel);
   const rootResolved = path.resolve(baseDir);
   if (!resolved.startsWith(rootResolved + path.sep) && resolved !== rootResolved) {
     sendJson(res, 403, { error: "وصول غير مسموح" }, isHead);
@@ -515,6 +519,10 @@ function serveFromDir(baseDir, relPath, res, isHead = false) {
 function serveClientFile(relPath, res, isHead = false) {
   const cleanRel = String(relPath || "index.html").replace(/^\/+/, "");
   if (serveFromDir(CLIENT_DIR, cleanRel, res, isHead)) return true;
+  if (cleanRel === "index.html") {
+    if (serveFromDir(PUBLIC_DIR, "client.html", res, isHead)) return true;
+    if (serveFromDir(PUBLIC_DIR, "index.html", res, isHead)) return true;
+  }
   if (serveFromDir(PUBLIC_DIR, cleanRel, res, isHead)) return true;
   if (serveFromDir(APP_ROOT, cleanRel, res, isHead)) return true;
   return false;
@@ -523,13 +531,15 @@ function serveClientFile(relPath, res, isHead = false) {
 function serveAdminFile(relPath, res, isHead = false) {
   const cleanRel = String(relPath || "index.html").replace(/^\/+/, "");
   if (serveFromDir(ADMIN_DIR, cleanRel, res, isHead)) return true;
+  if (cleanRel === "index.html" && serveFromDir(PUBLIC_DIR, "admin.html", res, isHead)) return true;
   return false;
 }
 
-function serveSanadFile(relPath, res, isHead = false) {
+function serveStudioFile(relPath, res, isHead = false) {
   const cleanRel = String(relPath || "index.html").replace(/^\/+/, "");
+  if (serveFromDir(STUDIO_DIR, cleanRel, res, isHead)) return true;
   if (serveFromDir(SANAD_DIR, cleanRel, res, isHead)) return true;
-  return serveClientFile(cleanRel, res, isHead);
+  return false;
 }
 
 function isAuthorizedAdmin(req) {
@@ -786,7 +796,8 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, {
       ok: true, service: "sanad-core-backend", epoch: db.meta?.epoch || "", resetCount: db.meta?.resetCount || 0,
       reservedAdminCount: RESERVED_ADMIN_NUMBERS.size, appRoot: APP_ROOT,
-      clientDirExists: fs.existsSync(CLIENT_DIR), adminDirExists: fs.existsSync(ADMIN_DIR), sanadDirExists: fs.existsSync(SANAD_DIR),
+      clientDirExists: fs.existsSync(CLIENT_DIR), adminDirExists: fs.existsSync(ADMIN_DIR),
+      studioDirExists: fs.existsSync(STUDIO_DIR), sanadDirExists: fs.existsSync(SANAD_DIR),
       uploadsDirExists: fs.existsSync(UPLOADS_DIR), devVouchers: ALLOW_DEV_VOUCHERS, adminConfigured: Boolean(ADMIN_KEY),
       aiConfigured: Boolean(AI_API_URL && AI_API_KEY), onlinePeers: peersSocketMap.size, activeSockets: activeSockets.size,
       turnConfigured: rtc.turnConfigured, roomsCount: db.rooms.length, callRoomsCount: Object.keys(db.callRooms || {}).length, ordersCount: db.orders.length
@@ -925,8 +936,8 @@ const server = http.createServer(async (req, res) => {
       const roomId = String(body.roomId || "").trim().toUpperCase();
       const room = db.callRooms[roomId];
       if (!room || room.active === false) return sendJson(res, 404, { error: "الغرفة غير نشطة" });
+      if (!room.participants.includes(session.number) && room.owner !== session.number) return sendJson(res, 403, { error: "لست عضواً في هذه الغرفة" });
       if (room.locked && !room.participants.includes(session.number) && room.owner !== session.number) return sendJson(res, 403, { error: "الغرفة مغلقة إدارياً" });
-      if (!room.participants.includes(session.number)) { room.participants.push(session.number); persistDB(); }
       const isMuted = (room.mutedNumbers || []).includes(session.number);
       const payload = { type: "call_room_signal", roomId, from: session.number, muted: isMuted, action: String(body.action || "signal"), sdp: isMuted ? null : (body.sdp || null), candidate: body.candidate || null, ts: Date.now() };
       let deliveredCount = 0;
@@ -1299,26 +1310,33 @@ const server = http.createServer(async (req, res) => {
     } catch (err) { return sendJson(res, 400, { error: err.message || "فشل رفع الملف" }); }
   }
 
-  /* فصل المسارات المستقلة: العملاء / الإدارة / سند */
+  /* فصل المسارات المستقلة: الإدارة / استوديو سند / العملاء */
   if (req.method === "GET" || isHead) {
     if (pathname === "/admin" || pathname === "/admin/") {
       if (serveAdminFile("index.html", res, isHead)) return;
-      return sendHtmlFallback(res, "بوابة الإدارة المستقلة", "أضف ملف public/admin/index.html لتفعيل واجهة الإدارة المستقلة عن شاشة العملاء.", 200, isHead);
+      return sendHtmlFallback(res, "بوابة الإدارة المستقلة", "أضف ملف public/admin/index.html أو public/admin.html لتفعيل واجهة الإدارة المستقلة.", "/admin", "تحديث", 200, isHead);
     }
     if (pathname.startsWith("/admin/")) {
       if (serveAdminFile(pathname.slice("/admin/".length), res, isHead)) return;
+      return sendJson(res, 404, { error: "ملف الإدارة غير موجود" }, isHead);
     }
 
-    if (pathname === "/sanad" || pathname === "/sanad/") {
-      if (serveSanadFile("index.html", res, isHead)) return;
+    if (pathname === "/studio" || pathname === "/studio/" || pathname === "/sanad" || pathname === "/sanad/") {
+      if (serveStudioFile("index.html", res, isHead)) return;
+      return sendHtmlFallback(res, "استوديو سند المستقل", "أضف ملفات الاستوديو داخل public/studio/ أو public/sanad/ لفصلها بالكامل عن واجهة العملاء.", "/studio", "تحديث", 200, isHead);
+    }
+    if (pathname.startsWith("/studio/")) {
+      if (serveStudioFile(pathname.slice("/studio/".length), res, isHead)) return;
+      return sendJson(res, 404, { error: "ملف الاستوديو غير موجود" }, isHead);
     }
     if (pathname.startsWith("/sanad/")) {
-      if (serveSanadFile(pathname.slice("/sanad/".length), res, isHead)) return;
+      if (serveStudioFile(pathname.slice("/sanad/".length), res, isHead)) return;
+      return sendJson(res, 404, { error: "ملف سند غير موجود" }, isHead);
     }
 
     if (pathname === "/" || pathname === "/index.html" || pathname === "/client" || pathname === "/client/") {
       if (serveClientFile("index.html", res, isHead)) return;
-      return sendHtmlFallback(res, "شاشة العملاء — Sanad", "تعذر العثور على index.html داخل public/sanad-v136-preview. تأكد من رفع ملفات الواجهة إلى المستودع.", 200, isHead);
+      return sendHtmlFallback(res, "شاشة العملاء — Sanad", "تعذر العثور على index.html داخل public/sanad-v136-preview أو public/index.html.", "/", "تحديث", 200, isHead);
     }
 
     if (pathname.startsWith("/sanad-v136-preview/")) {
@@ -1342,7 +1360,7 @@ server.on("upgrade", (req, socket) => {
   const session = db.sessions[token];
   const sessionNumbers = session ? normalizeSessionNumbers(session) : [];
   if (!key || !num || isReservedAdminNumber(num) || !session || !sessionNumbers.includes(num)) {
-    socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+    socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
     return socket.destroy();
   }
 
@@ -1404,5 +1422,5 @@ process.on("unhandledRejection", (reason) => { console.error("وعد مرفوض:
 
 server.listen(PORT, HOST, () => {
   console.log(`سيرفر سند الشامل يعمل على http://${HOST}:${PORT}`);
-  console.log(`جذر التطبيق: ${APP_ROOT} | العملاء: ${CLIENT_DIR} | الإدارة: ${ADMIN_DIR}`);
+  console.log(`جذر التطبيق: ${APP_ROOT} | العملاء: ${CLIENT_DIR} | الإدارة: ${ADMIN_DIR} | الاستوديو: ${STUDIO_DIR}`);
 });

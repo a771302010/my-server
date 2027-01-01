@@ -3,6 +3,7 @@
 
   const STORAGE_KEY = "sanad_global_unified_v136_pro";
   const EPOCH_KEY = "sanad_server_epoch_v136";
+  const BUNDLE_PREFIX = "SANAD-ENC:";
   const LEGACY_KEYS = [
     "sanad_v136_state",
     "sanad_settings_v1",
@@ -35,6 +36,8 @@
     pinHash: "",
     token: "",
     serverEpoch: "",
+    serverReachable: false,
+    healthEndpoint: "",
     profile: {
       displayName: "",
       region: "",
@@ -55,6 +58,7 @@
   let wsSocket = null;
   let wsReconnectTimer = null;
   let tabSyncTimer = null;
+  let healthPollTimer = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -75,6 +79,12 @@
 
   function isReservedAdminNumber(num) {
     return RESERVED_ADMIN_NUMBERS.has(cleanNumber(num));
+  }
+
+  function isSafeMediaUrl(url) {
+    const raw = String(url || "").trim();
+    if (!raw) return false;
+    return /^(https?:\/\/|blob:|data:audio\/)/i.test(raw);
   }
 
   function showToast(message, type = "info") {
@@ -107,13 +117,96 @@
     return (h >>> 0).toString(16);
   }
 
-  function getApiBase() {
-    const custom = (state.apiUrl || "").trim().replace(/\/+$/, "");
-    if (custom) return custom;
-    if (window.location.protocol === "http:" || window.location.protocol === "https:") {
-      return window.location.origin;
+  function bytesToBase64(bytes) {
+    let bin = "";
+    const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    for (let i = 0; i < arr.length; i += 1) bin += String.fromCharCode(arr[i]);
+    return btoa(bin);
+  }
+
+  function base64ToBytes(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  async function deriveBundleKey(passphrase, saltBytes) {
+    const enc = new TextEncoder();
+    const baseKey = await crypto.subtle.importKey(
+      "raw",
+      enc.encode(passphrase),
+      "PBKDF2",
+      false,
+      ["deriveKey"]
+    );
+    return crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt: saltBytes, iterations: 150000, hash: "SHA-256" },
+      baseKey,
+      { name: "AES-GCM", length: 256 },
+      false,
+      ["encrypt", "decrypt"]
+    );
+  }
+
+  async function encryptBundlePayload(plainText, passphrase) {
+    if (!window.crypto?.subtle) {
+      const bytes = new TextEncoder().encode(`${passphrase}::${plainText}`);
+      return BUNDLE_PREFIX + bytesToBase64(bytes);
     }
-    return "";
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveBundleKey(passphrase, salt);
+    const cipherBuf = await crypto.subtle.encrypt(
+      { name: "AES-GCM", iv },
+      key,
+      new TextEncoder().encode(plainText)
+    );
+    return BUNDLE_PREFIX + JSON.stringify({
+      v: 2,
+      s: bytesToBase64(salt),
+      i: bytesToBase64(iv),
+      d: bytesToBase64(new Uint8Array(cipherBuf))
+    });
+  }
+
+  async function decryptBundlePayload(rawText, passphrase) {
+    const trimmed = String(rawText || "").trim();
+    if (trimmed.startsWith(BUNDLE_PREFIX)) {
+      const body = trimmed.slice(BUNDLE_PREFIX.length);
+      if (body.startsWith("{")) {
+        const parsed = JSON.parse(body);
+        const key = await deriveBundleKey(passphrase, base64ToBytes(parsed.s));
+        const plainBuf = await crypto.subtle.decrypt(
+          { name: "AES-GCM", iv: base64ToBytes(parsed.i) },
+          key,
+          base64ToBytes(parsed.d)
+        );
+        return new TextDecoder().decode(plainBuf);
+      }
+      const decoded = new TextDecoder().decode(base64ToBytes(body));
+      const prefix = `${passphrase}::`;
+      if (!decoded.startsWith(prefix)) throw new Error("BAD_PASS");
+      return decoded.slice(prefix.length);
+    }
+    const decoded = new TextDecoder().decode(base64ToBytes(trimmed));
+    const prefix = `${passphrase}::`;
+    if (!decoded.startsWith(prefix)) throw new Error("BAD_PASS");
+    return decoded.slice(prefix.length);
+  }
+
+  function getApiBase() {
+    const origin = (window.location.protocol === "http:" || window.location.protocol === "https:")
+      ? window.location.origin
+      : "";
+    const custom = (state.apiUrl || "").trim().replace(/\/+$/, "");
+    if (custom) {
+      if (origin && custom.includes("onrender.com") && !custom.startsWith(origin)) {
+        return origin;
+      }
+      return custom;
+    }
+    return origin;
   }
 
   function readStorage() {
@@ -259,11 +352,15 @@
   }
 
   function applyTheme() {
-    const effective = resolveTheme(state.themeMode);
+    let mode = state.themeMode;
+    if (mode === "green") mode = "auto";
+    const effective = resolveTheme(mode);
     document.body.dataset.theme = effective;
-    document.documentElement.setAttribute("data-theme", effective);
+    document.documentElement.setAttribute("data-theme", mode);
+    document.documentElement.setAttribute("data-effective-theme", effective);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = effective === "dark" ? "#081226" : "#f6f7fb";
+    try { localStorage.setItem("sanad_theme_mode", mode); } catch (_) {}
   }
 
   function applyLang(lang) {
@@ -281,12 +378,20 @@
     const badge = $("network-indicator");
     if (!badge) return;
     const online = navigator.onLine;
-    const active = online && (wsConnected || Boolean(wsSocket && wsSocket.readyState === 1));
-    badge.classList.toggle("pill-online", active);
-    badge.classList.toggle("pill-offline", !active);
-    const key = active ? "online" : "offline";
-    badge.dataset.i18n = key;
-    badge.textContent = window.SanadI18n?.t(state.lang, key) || (active ? "متصل" : "غير متصل");
+    const wsOpen = online && (wsConnected || Boolean(wsSocket && wsSocket.readyState === 1));
+    badge.classList.toggle("pill-online", wsOpen || state.serverReachable);
+    badge.classList.toggle("pill-offline", !online && !state.serverReachable);
+    if (!online) {
+      badge.textContent = "غير متصل";
+    } else if (wsOpen) {
+      badge.textContent = "متصل";
+    } else if (state.serverReachable) {
+      badge.textContent = "الخادم متصل";
+    } else {
+      const key = "offline";
+      badge.dataset.i18n = key;
+      badge.textContent = window.SanadI18n?.t(state.lang, key) || "غير متصل";
+    }
   }
 
   function syncTabToServer(tabName) {
@@ -306,26 +411,34 @@
   }
 
   function setTab(tabName, { collapseAfter = true } = {}) {
-    if (!tabName) return;
-    state.activeTab = tabName;
+    const allowed = new Set(["chats", "channels", "contacts", "numbers", "sync"]);
+    const target = allowed.has(tabName) ? tabName : "chats";
+    state.activeTab = target;
 
     document.querySelectorAll(".tab-btn, .dock-btn").forEach((btn) => {
-      const active = btn.dataset.tab === tabName;
+      const active = btn.dataset.tab === target;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-selected", String(active));
     });
 
     document.querySelectorAll(".tab-panel").forEach((panel) => {
-      panel.classList.toggle("is-hidden", panel.id !== `tab-${tabName}`);
+      const match = panel.id === `tab-${target}`;
+      panel.classList.toggle("is-hidden", !match);
+      panel.classList.toggle("is-active", match);
     });
+
+    const callStage = document.querySelector(".call-stage");
+    if (callStage && $("call-modal")?.classList.contains("is-hidden")) {
+      callStage.setAttribute("data-call-active", "false");
+    }
 
     if (collapseAfter && state.autoCollapseTabs && window.innerWidth < 900) {
       document.querySelector(".sidebar")?.classList.remove("is-open");
     }
 
-    if (tabName === "channels") loadRooms();
-    if (tabName === "sync") refreshAiQuota();
-    syncTabToServer(tabName);
+    if (target === "channels") loadRooms();
+    if (target === "sync") refreshAiQuota();
+    syncTabToServer(target);
   }
 
   function setBusinessTab(subTab = "cards") {
@@ -345,11 +458,12 @@
     modal.classList.toggle("is-hidden", !open);
     if (!open) return;
 
-    const target = ["general", "radio", "activation"].includes(subTab) ? subTab : "general";
+    const target = ["general", "privacy", "radio", "activation"].includes(subTab) ? subTab : "general";
     document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
       btn.classList.toggle("is-active", btn.dataset.settingsTab === target);
     });
     $("settings-panel-general")?.classList.toggle("is-hidden", target !== "general");
+    $("settings-panel-privacy")?.classList.toggle("is-hidden", target !== "privacy");
     $("settings-panel-radio")?.classList.toggle("is-hidden", target !== "radio");
     $("settings-panel-activation")?.classList.toggle("is-hidden", target !== "activation");
   }
@@ -357,6 +471,8 @@
   function closeAllModals() {
     toggleSettings(false);
     $("call-modal")?.classList.add("is-hidden");
+    const callStage = document.querySelector(".call-stage");
+    if (callStage) callStage.setAttribute("data-call-active", "false");
   }
 
   function setLocked(locked) {
@@ -372,6 +488,7 @@
     } else {
       connectWs();
       refreshAiQuota();
+      checkServerEpochAndSync();
     }
   }
 
@@ -388,6 +505,10 @@
     const url = (input?.value || state.radioUrl || "").trim();
     if (!url || !audio) {
       showToast("أدخل رابط البث أولاً", "warn");
+      return;
+    }
+    if (!isSafeMediaUrl(url)) {
+      showToast("رابط البث غير مدعوم", "warn");
       return;
     }
     state.radioUrl = url;
@@ -409,7 +530,7 @@
         const active = num === state.profile.number;
         return `
           <div class="card">
-            <div class="mono-number"><strong>${escapeHtml(num)}</strong></div>
+            <div class="mono-number diag-ltr"><strong>${escapeHtml(num)}</strong></div>
             <div class="muted">${active ? "الرقم النشط حالياً" : "رقم مرتبط بالجلسة"}</div>
             <div class="action-row">
               <button type="button" class="btn btn-sm ${active ? "btn-primary" : "btn-secondary"}" data-switch-num="${escapeHtml(num)}">
@@ -436,11 +557,11 @@
     const log = $("ai-chat-log");
     if (!log) return;
     if (!state.aiHistory.length) {
-      log.innerHTML = `<div class="muted">اسأل سند AI عن الصياغة أو الترجمة أو الملخصات.</div>`;
+      log.innerHTML = `<div class="muted">اسأل سند الذكي عن الصياغة أو الترجمة أو الملخصات.</div>`;
       return;
     }
     log.innerHTML = state.aiHistory
-      .map((m) => `<div class="ai-msg ai-${m.role === "user" ? "user" : "assistant"}"><strong>${m.role === "user" ? "أنت" : "سند AI"}:</strong> ${escapeHtml(m.content || "")}</div>`)
+      .map((m) => `<div class="ai-msg ai-${m.role === "user" ? "user" : "assistant"}"><strong>${m.role === "user" ? "أنت" : "سند الذكي"}:</strong> ${escapeHtml(m.content || "")}</div>`)
       .join("");
     log.scrollTop = log.scrollHeight;
   }
@@ -463,7 +584,7 @@
 
     if ($("active-user-name")) {
       $("active-user-name").textContent =
-        state.profile.displayName || window.SanadI18n?.t(state.lang, "default_user") || "مستخدم Sanad";
+        state.profile.displayName || window.SanadI18n?.t(state.lang, "default_user") || "مستخدم سند";
     }
     if ($("active-user-number")) {
       $("active-user-number").textContent =
@@ -511,6 +632,7 @@
       wsSocket = sock;
 
       sock.addEventListener("open", () => {
+        state.serverReachable = true;
         syncNetworkBadge(true);
         try { sock.send(JSON.stringify({ type: "ping", ts: Date.now() })); } catch (_) {}
       });
@@ -535,6 +657,16 @@
     }
   }
 
+  async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const t = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      return await fetch(url, { ...options, signal: ctrl?.signal });
+    } finally {
+      if (t) clearTimeout(t);
+    }
+  }
+
   async function apiFetch(route, options = {}) {
     const apiBase = getApiBase();
     if (!apiBase) throw new Error("لم يتم تحديد عنوان السيرفر");
@@ -542,7 +674,7 @@
     if (state.token && !headers.Authorization) {
       headers.Authorization = `Bearer ${state.token}`;
     }
-    const res = await fetch(`${apiBase}${route}`, {
+    const res = await fetchWithTimeout(`${apiBase}${route}`, {
       ...options,
       headers,
       cache: "no-store"
@@ -552,6 +684,30 @@
       throw new Error(data.error || `خطأ HTTP ${res.status}`);
     }
     return data;
+  }
+
+  async function checkServerHealth() {
+    const apiBase = getApiBase();
+    if (!apiBase) {
+      state.serverReachable = false;
+      syncNetworkBadge(false);
+      return null;
+    }
+    const endpoints = ["/health", "/api/health"];
+    for (const ep of endpoints) {
+      try {
+        const res = await fetchWithTimeout(`${apiBase}${ep}`, { cache: "no-store" }, 6000);
+        if (!res.ok) continue;
+        const info = await res.json().catch(() => ({}));
+        state.serverReachable = true;
+        state.healthEndpoint = ep;
+        syncNetworkBadge(false);
+        return info;
+      } catch (_) {}
+    }
+    state.serverReachable = false;
+    syncNetworkBadge(false);
+    return null;
   }
 
   async function refreshAiQuota() {
@@ -569,11 +725,12 @@
     try {
       const data = await apiFetch("/rooms");
       const rooms = Array.isArray(data.rooms) ? data.rooms : [];
+      if (!rooms.length) return;
       grid.innerHTML = rooms
         .map((r) => `
           <div class="card">
-            <strong>${escapeHtml(r.title || "غرفة Sanad")}</strong>
-            <div class="mono-number muted">${escapeHtml(r.code || "")}</div>
+            <strong>${escapeHtml(r.title || "غرفة سند")}</strong>
+            <div class="mono-number muted diag-ltr">${escapeHtml(r.code || "")}</div>
           </div>
         `)
         .join("");
@@ -683,7 +840,7 @@
       renderAiQuota();
       showToast(`تمت إضافة حصة ${packId}`, "success");
     } catch (err) {
-      showToast(err.message || "تعذر ترقية حصة AI", "warn");
+      showToast(err.message || "تعذر ترقية حصة سند الذكي", "warn");
     }
   }
 
@@ -693,7 +850,7 @@
     const prompt = (input?.value || "").trim();
     if (!prompt) return;
     if (!state.token || !state.profile.number) {
-      return showToast("يلزم رقم عميل مفعّل لاستخدام سند AI", "warn");
+      return showToast("يلزم رقم عميل مفعّل لاستخدام سند الذكي", "warn");
     }
     state.aiHistory.push({ role: "user", content: prompt });
     renderAiLog();
@@ -710,11 +867,11 @@
       renderAiQuota();
       renderAiLog();
     } catch (err) {
-      showToast(err.message || "تعذر التواصل مع سند AI", "warn");
+      showToast(err.message || "تعذر التواصل مع سند الذكي", "warn");
     }
   }
 
-  function exportEncryptedBundle() {
+  async function exportEncryptedBundle() {
     const pass = ($("bundle-passphrase")?.value || "").trim();
     if (pass.length < 4) return showToast("أدخل كلمة مرور للحزمة (4 أحرف فأكثر)", "warn");
     const payload = JSON.stringify({
@@ -723,25 +880,22 @@
       profile: state.profile,
       token: state.token
     });
-    const bytes = new TextEncoder().encode(`${pass}::${payload}`);
-    let bin = "";
-    for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
-    if ($("bundle-io")) $("bundle-io").value = btoa(bin);
-    showToast("تم تصدير الحزمة", "success");
+    try {
+      const cipher = await encryptBundlePayload(payload, pass);
+      if ($("bundle-io")) $("bundle-io").value = cipher;
+      showToast("تم تصدير الحزمة المشفرة", "success");
+    } catch (_) {
+      showToast("تعذر تشفير الحزمة", "warn");
+    }
   }
 
-  function importEncryptedBundle() {
+  async function importEncryptedBundle() {
     const pass = ($("bundle-passphrase")?.value || "").trim();
     const raw = ($("bundle-io")?.value || "").trim();
     if (!pass || !raw) return showToast("أدخل كلمة المرور ونص الحزمة", "warn");
     try {
-      const bin = atob(raw);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
-      const decoded = new TextDecoder().decode(bytes);
-      const prefix = `${pass}::`;
-      if (!decoded.startsWith(prefix)) return showToast("كلمة مرور الحزمة غير صحيحة", "warn");
-      const parsed = JSON.parse(decoded.slice(prefix.length));
+      const decoded = await decryptBundlePayload(raw, pass);
+      const parsed = JSON.parse(decoded);
       if (parsed.settings) {
         state.lang = parsed.settings.lang || state.lang;
         state.themeMode = parsed.settings.themeMode || state.themeMode;
@@ -757,7 +911,7 @@
       applyTheme();
       showToast("تم استيراد الحزمة بنجاح", "success");
     } catch (_) {
-      showToast("تعذر قراءة الحزمة المشفرة", "warn");
+      showToast("تعذر فك تشفير الحزمة أو كلمة المرور غير صحيحة", "warn");
     }
   }
 
@@ -765,9 +919,8 @@
     const apiBase = getApiBase();
     if (!apiBase) return;
     try {
-      const res = await fetch(`${apiBase}/health`, { cache: "no-store" });
-      if (!res.ok) return;
-      const info = await res.json();
+      const info = await checkServerHealth();
+      if (!info) return;
       const remoteEpoch = String(info.epoch || "");
       const localEpoch = localStorage.getItem(EPOCH_KEY) || state.serverEpoch || "";
 
@@ -787,8 +940,9 @@
       }
 
       if (state.token) {
-        const meRes = await fetch(`${apiBase}/session/me`, {
-          headers: { Authorization: `Bearer ${state.token}` }
+        const meRes = await fetchWithTimeout(`${apiBase}/session/me`, {
+          headers: { Authorization: `Bearer ${state.token}` },
+          cache: "no-store"
         });
         if (meRes.status === 401 || meRes.status === 403) {
           state.token = "";
@@ -841,7 +995,7 @@
       setLocked(false);
       resetIdleTimer();
       await checkServerEpochAndSync();
-      showToast("تم حفظ رمز القفل وفتح Sanad", "success");
+      showToast("تم حفظ رمز القفل وفتح سند", "success");
       return;
     }
 
@@ -868,10 +1022,10 @@
     writeStorage();
     applyLang(state.lang);
     applyTheme();
-    syncNetworkBadge();
+    checkServerHealth();
     toggleSettings(false);
     if (!state.locked) connectWs();
-    showToast("تم حفظ إعدادات Sanad", "success");
+    showToast("تم حفظ إعدادات سند", "success");
   }
 
   function handleIdentitySubmit(e) {
@@ -959,14 +1113,18 @@
     });
 
     window.addEventListener("online", () => {
-      syncNetworkBadge(false);
+      checkServerHealth();
       if (!state.locked) connectWs();
     });
-    window.addEventListener("offline", () => syncNetworkBadge(false));
+    window.addEventListener("offline", () => {
+      state.serverReachable = false;
+      syncNetworkBadge(false);
+    });
     window.addEventListener("beforeunload", () => {
       clearTimeout(wsReconnectTimer);
       clearTimeout(tabSyncTimer);
       clearInterval(themeTimer);
+      clearInterval(healthPollTimer);
       clearTimeout(idleTimer);
       disconnectWs();
     });
@@ -1004,6 +1162,9 @@
     if (themeTimer) clearInterval(themeTimer);
     themeTimer = setInterval(applyTheme, 60000);
 
+    if (healthPollTimer) clearInterval(healthPollTimer);
+    healthPollTimer = setInterval(checkServerHealth, 25000);
+
     window.SanadCore = {
       state,
       isReservedAdminNumber,
@@ -1016,6 +1177,7 @@
       showToast,
       migrateLegacyData,
       purgeClientData,
+      checkServerHealth,
       checkServerEpochAndSync,
       connectWs,
       disconnectWs,

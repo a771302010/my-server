@@ -417,9 +417,8 @@ async function generateSanadAiReply(prompt, history = []) {
           return { reply, provider: "external", model: AI_MODEL, estTokens };
         }
       }
-    } catch (_) {
-      // سقوط آمن إلى الرد المحلي عند تعذر المزود الخارجي
-    } finally {
+    } catch (_) {}
+    finally {
       clearTimeout(timer);
     }
   }
@@ -605,6 +604,7 @@ function getPeerPresenceSnapshot(targetNum, viewerNum = "") {
 }
 
 function registerSocket(num, socket) {
+  try { socket.setKeepAlive(true, 20000); } catch (_) {}
   activeSockets.add(socket);
   if (!peersSocketMap.has(num)) peersSocketMap.set(num, new Set());
   peersSocketMap.get(num).add(socket);
@@ -641,7 +641,7 @@ function encodeWsFrame(payloadText, opcode = 0x81) {
 }
 
 function sendWsJson(socket, obj) {
-  if (socket.destroyed || !socket.writable) return;
+  if (!socket || socket.destroyed || !socket.writable) return;
   try {
     socket.write(encodeWsFrame(JSON.stringify(obj), 0x81));
   } catch (_) {}
@@ -846,6 +846,9 @@ const server = http.createServer(async (req, res) => {
       epoch: db.meta?.epoch || "",
       resetCount: db.meta?.resetCount || 0,
       reservedAdminCount: RESERVED_ADMIN_NUMBERS.size,
+      appRoot: APP_ROOT,
+      publicDirExists: fs.existsSync(PUBLIC_DIR),
+      uploadsDirExists: fs.existsSync(UPLOADS_DIR),
       previewDirExists: fs.existsSync(PREVIEW_DIR),
       devVouchers: ALLOW_DEV_VOUCHERS,
       adminConfigured: Boolean(ADMIN_KEY),
@@ -872,7 +875,7 @@ const server = http.createServer(async (req, res) => {
     }, isHead);
   }
 
-  /* مسارات سند AI (المساعد الذكي الصناعي) */
+  /* مسارات سند AI */
   if (req.method === "GET" && pathname === "/ai/quota") {
     const token = getBearerToken(req);
     const session = db.sessions[token];
@@ -1095,7 +1098,7 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  /* تقرير الإيرادات (فصل إيرادات سند عن تكلفة المزود) */
+  /* تقرير الإيرادات */
   if (req.method === "GET" && pathname === "/admin/revenue") {
     if (!isAuthorizedAdmin(req)) return sendJson(res, 403, { error: "غير مصرح" });
     const paidOrders = db.orders.filter((o) => o.status === "paid");
@@ -1498,16 +1501,6 @@ const server = http.createServer(async (req, res) => {
     return fs.createReadStream(fullPath).pipe(res);
   }
 
-  if (req.method === "GET" || isHead) {
-    if (pathname === "/" || pathname === "/index.html") {
-      if (serveStaticFile("index.html", res, isHead)) return;
-    }
-    if (pathname.endsWith("/")) {
-      if (serveStaticFile(path.join(pathname, "index.html"), res, isHead)) return;
-    }
-    if (serveStaticFile(pathname, res, isHead)) return;
-  }
-
   if (req.method === "POST" && pathname === "/vouchers/redeem") {
     try {
       const raw = await readBody(req, 1024 * 1024);
@@ -1645,6 +1638,16 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       return sendJson(res, 400, { error: err.message || "فشل رفع الملف" });
     }
+  }
+
+  if (req.method === "GET" || isHead) {
+    if (pathname === "/" || pathname === "/index.html") {
+      if (serveStaticFile("index.html", res, isHead)) return;
+    }
+    if (pathname.endsWith("/")) {
+      if (serveStaticFile(path.join(pathname, "index.html"), res, isHead)) return;
+    }
+    if (serveStaticFile(pathname, res, isHead)) return;
   }
 
   return sendJson(res, 404, { error: "المسار غير موجود" }, isHead);

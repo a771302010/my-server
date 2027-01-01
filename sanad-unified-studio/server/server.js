@@ -4,8 +4,31 @@ const fs = require("fs");
 const path = require("path");
 const http = require("http");
 const crypto = require("crypto");
-const express = require("express");
-const { WebSocketServer } = require("ws");
+
+function tryRequire(name) {
+  try {
+    return { mod: require(name), error: null };
+  } catch (err) {
+    return { mod: null, error: err };
+  }
+}
+
+const expressPkg = tryRequire("express");
+const wsPkg = tryRequire("ws");
+
+if (!expressPkg.mod || !wsPkg.mod) {
+  console.error(
+    "تعذر تشغيل سيرفر استوديو سند: تأكد من وجود express و ws في package.json الخاص بالخدمة أو في الجذر.",
+    {
+      expressError: expressPkg.error?.message || null,
+      wsError: wsPkg.error?.message || null
+    }
+  );
+  process.exit(1);
+}
+
+const express = expressPkg.mod;
+const { WebSocketServer } = wsPkg.mod;
 
 const PORT = Number(process.env.PORT || 10000);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -55,6 +78,13 @@ const DATA_FILE = process.env.DATA_FILE
   : path.join(BASE_DIR, "sanad-store.json");
 
 const SUPPORT_NUMBER = "88888888";
+const RESERVED_ADMIN_NUMBERS = new Set([
+  "88888888",
+  "88880001",
+  "88880007",
+  "88880008",
+  "88889999"
+]);
 const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
 const SIGNAL_TTL_MS = 180 * 1000;
 
@@ -229,7 +259,7 @@ function generateUnique88Card(tierKey = "T1", requestedCode = "") {
   const existingSet = new Set(store.contacts.map((c) => cleanSanadCode(c.sanadCode)));
 
   const cleanReq = cleanSanadCode(requestedCode);
-  if (/^88\d{4,10}$/.test(cleanReq) && !existingSet.has(cleanReq)) {
+  if (/^88\d{4,10}$/.test(cleanReq) && !existingSet.has(cleanReq) && !RESERVED_ADMIN_NUMBERS.has(cleanReq)) {
     return cleanReq;
   }
 
@@ -242,10 +272,11 @@ function generateUnique88Card(tierKey = "T1", requestedCode = "") {
       tail += String(crypto.randomInt(0, 10));
     }
     const candidate = `${prefix}${tail}`.slice(0, 8);
-    if (!existingSet.has(candidate)) return candidate;
+    if (!existingSet.has(candidate) && !RESERVED_ADMIN_NUMBERS.has(candidate)) return candidate;
   }
 
-  return `${prefix}${String(Date.now()).slice(-needed)}`.slice(0, 8);
+  const fallback = `${prefix}${String(Date.now()).slice(-needed)}`.slice(0, 8);
+  return RESERVED_ADMIN_NUMBERS.has(fallback) ? `${prefix}${crypto.randomInt(10000, 99999)}`.slice(0, 8) : fallback;
 }
 
 function upsertCardRecord({ sanadCode, name, country, email, phone, tier, source = "sanad_card_88" }) {
@@ -369,11 +400,11 @@ function buildPresenceMap() {
   const presence = {};
   const now = Date.now();
   for (const id of onlineSet) {
-    presence[id] = { online: true, lastSeen: now, ts: now };
+    presence[id] = { online: true, callReady: true, lastSeen: now, ts: now };
   }
   for (const [id, lastSeen] of lastSeenMap.entries()) {
     if (!presence[id]) {
-      presence[id] = { online: false, lastSeen, ts: lastSeen };
+      presence[id] = { online: false, callReady: false, lastSeen, ts: lastSeen };
     }
   }
   return { onlineIds, presence };
@@ -627,6 +658,7 @@ app.post("/api/presence/ping", (req, res) => {
       sanadId,
       peerId: sanadId,
       online: true,
+      callReady: true,
       lastSeen: Date.now(),
       ts: Date.now()
     });
@@ -681,10 +713,12 @@ app.post("/api/contacts/verify", (req, res) => {
     return res.status(400).json({ ok: false, verified: false, error: "INVALID_88_CODE" });
   }
   const found = store.contacts.find((c) => cleanSanadCode(c.sanadCode) === sanadCode);
+  const online = getOnlineSanadIds().includes(sanadCode);
   return res.json({
     ok: true,
     verified: Boolean(found),
-    online: getOnlineSanadIds().includes(sanadCode),
+    online,
+    callReady: online,
     lastSeen: lastSeenMap.get(sanadCode) || null,
     contact: found || null
   });
@@ -1080,7 +1114,7 @@ app.post("/api/ai/support", handleAiAssist);
 
 server.on("upgrade", (req, socket, head) => {
   const pathname = (req.url || "/").split("?")[0];
-  if (pathname === "/ws" || pathname === "/" || pathname.startsWith("/ws")) {
+  if (pathname === "/ws" || pathname.startsWith("/ws")) {
     wss.handleUpgrade(req, socket, head, (ws) => {
       wss.emit("connection", ws, req);
     });
@@ -1126,7 +1160,7 @@ wss.on("connection", (ws) => {
       if (pid) {
         ws.sanadId = pid;
         markSeen(pid);
-        broadcastWs({ type: "peer_presence", sanadId: pid, peerId: pid, online: true, lastSeen: Date.now(), ts: Date.now() });
+        broadcastWs({ type: "peer_presence", sanadId: pid, peerId: pid, online: true, callReady: true, lastSeen: Date.now(), ts: Date.now() });
       }
       try {
         const { onlineIds, presence } = buildPresenceMap();
@@ -1146,14 +1180,14 @@ wss.on("connection", (ws) => {
           (c) => c !== ws && c.readyState === 1 && cleanSanadCode(c.sanadId) === prevId
         );
         if (!stillHasPrev) {
-          broadcastWs({ type: "peer_presence", sanadId: prevId, peerId: prevId, online: false, lastSeen: Date.now(), ts: Date.now() });
+          broadcastWs({ type: "peer_presence", sanadId: prevId, peerId: prevId, online: false, callReady: false, lastSeen: Date.now(), ts: Date.now() });
         }
       }
 
       ws.sanadId = isOnline ? nextId : "";
       if (nextId) {
         markSeen(nextId);
-        broadcastWs({ type: "peer_presence", sanadId: nextId, peerId: nextId, online: Boolean(isOnline), lastSeen: Date.now(), ts: Date.now() });
+        broadcastWs({ type: "peer_presence", sanadId: nextId, peerId: nextId, online: Boolean(isOnline), callReady: Boolean(isOnline), lastSeen: Date.now(), ts: Date.now() });
         broadcastPresenceSnapshot();
       }
       return;
@@ -1204,7 +1238,7 @@ wss.on("connection", (ws) => {
         (c) => c.readyState === 1 && cleanSanadCode(c.sanadId) === leftId
       );
       if (!stillConnected) {
-        broadcastWs({ type: "peer_presence", sanadId: leftId, peerId: leftId, online: false, lastSeen: Date.now(), ts: Date.now() });
+        broadcastWs({ type: "peer_presence", sanadId: leftId, peerId: leftId, online: false, callReady: false, lastSeen: Date.now(), ts: Date.now() });
         broadcastPresenceSnapshot();
       }
     }

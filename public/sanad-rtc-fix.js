@@ -12,18 +12,25 @@
   const SIGNAL_POLL_MS = 1800;
   const PRESENCE_POLL_MS = 8000;
 
+  if (window.__SANAD_RTC_FIX_CLEANUP__ && typeof window.__SANAD_RTC_FIX_CLEANUP__ === "function") {
+    try { window.__SANAD_RTC_FIX_CLEANUP__(); } catch (_) {}
+  }
+
   const diag = {
     startedAt: Date.now(),
     iceServersLoaded: [],
     turnConfigured: false,
     iceTransportPolicy: "all",
     lastError: null,
+    serverHealthy: null,
+    lastHealthCheckAt: 0,
+    lastHealthEndpoint: "",
     events: [],
-    pendingIce: new Map(),         // callId -> RTCIceCandidateInit[]
+    pendingIce: new Map(),
     pcs: new Set(),
     pcMeta: new WeakMap(),
-    sessions: new Map(),           // callId -> { callId, peerId, kind, pc, localStream, audioStream, videoStream, createdAt }
-    seenSignals: new Map(),        // signalKey -> ts
+    sessions: new Map(),
+    seenSignals: new Map(),
     inflightMsgIds: new Set(),
     sentMsgIds: new Set(),
     remoteAudioTracks: new Map(),
@@ -35,7 +42,7 @@
       callId: "",
       peerId: "",
       kind: "audio",
-      phase: "idle", // idle | ringing | connecting | connected | reconnecting | ended
+      phase: "idle",
       updatedAt: 0
     },
     pollTimer: null,
@@ -103,6 +110,7 @@
         if (timer) clearTimeout(timer);
         if (res.ok) return res;
         lastErr = new Error(`http_${res.status}`);
+        lastErr.status = res.status;
       } catch (err) {
         if (timer) clearTimeout(timer);
         lastErr = err;
@@ -111,7 +119,40 @@
     throw lastErr || new Error("network_error");
   }
 
-  // تنسيق إضاءة الحالة (بترولية/فيروزية زرقاء هادئة للمتصل)
+  async function fetchApiFallback(paths, init = {}) {
+    let lastErr = null;
+    for (const p of paths) {
+      try {
+        return await fetchApi(p, init);
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error("all_paths_failed");
+  }
+
+  async function probeServerHealth() {
+    const endpoints = ["/api/health", "/health", "/api/system/status"];
+    for (const ep of endpoints) {
+      try {
+        const res = await fetchApi(ep, { cache: "no-store" });
+        const data = await res.json().catch(() => ({ ok: true }));
+        if (data && data.ok !== false) {
+          diag.serverHealthy = true;
+          diag.lastHealthCheckAt = Date.now();
+          diag.lastHealthEndpoint = ep;
+          diag.lastError = null;
+          window.dispatchEvent(new CustomEvent("sanad:server-health", { detail: { ok: true, endpoint: ep, data } }));
+          return { ok: true, endpoint: ep, data };
+        }
+      } catch (_) {}
+    }
+    diag.serverHealthy = false;
+    diag.lastHealthCheckAt = Date.now();
+    window.dispatchEvent(new CustomEvent("sanad:server-health", { detail: { ok: false } }));
+    return { ok: false };
+  }
+
   function injectPresenceStyles() {
     if (document.getElementById("sanad-presence-style")) return;
     const style = document.createElement("style");
@@ -138,7 +179,6 @@
     (document.head || document.documentElement).appendChild(style);
   }
 
-  // 1) منع تعديل رسائل الآخرين في الواجهة والمنطق
   function canEditMessage(msg, myId = getActiveSanadId()) {
     const me = digitsOnly(myId);
     if (!msg || !me) return false;
@@ -161,7 +201,6 @@
     });
   }
 
-  // 2) منع الرسائل المكررة وإعادة الإرسال التلقائي + إشعار فوري للواجهة
   function createMessageId() {
     if (window.crypto?.randomUUID) return "m_" + crypto.randomUUID();
     return "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
@@ -221,7 +260,6 @@
     }
   }
 
-  // 3) إصلاح تعليق الشاشة والكيبورد على أندرويد و iOS
   function unlockAndroidViewport() {
     const root = document.documentElement;
     const body = document.body;
@@ -246,17 +284,19 @@
     });
   }
 
+  let vvTimer = null;
+  const onVvResize = () => {
+    clearTimeout(vvTimer);
+    vvTimer = setTimeout(unlockAndroidViewport, 120);
+  };
+  const onFocusOut = () => setTimeout(unlockAndroidViewport, 180);
+
   if (window.visualViewport) {
-    let vvTimer = null;
-    window.visualViewport.addEventListener("resize", () => {
-      clearTimeout(vvTimer);
-      vvTimer = setTimeout(unlockAndroidViewport, 120);
-    });
+    window.visualViewport.addEventListener("resize", onVvResize);
   }
-  window.addEventListener("focusout", () => setTimeout(unlockAndroidViewport, 180));
+  window.addEventListener("focusout", onFocusOut);
   window.addEventListener("pageshow", unlockAndroidViewport);
 
-  // 4) مزامنة حالة الحضور (متصل / غير متصل) + إضاءة بترولية زرقاء هادئة
   function syncPresenceBadge(peerId, online = true, activity = "idle") {
     injectPresenceStyles();
     const id = digitsOnly(peerId);
@@ -292,12 +332,24 @@
     const id = digitsOnly(peerId);
     if (!id) return null;
     try {
-      const res = await fetchApi(`/api/presence/status?sanadId=${encodeURIComponent(id)}`, { cache: "no-store" });
+      const res = await fetchApiFallback(
+        [
+          `/api/presence/status?sanadId=${encodeURIComponent(id)}`,
+          `/api/presence?sanadId=${encodeURIComponent(id)}`
+        ],
+        { cache: "no-store" }
+      );
       const data = await res.json().catch(() => null);
       if (data && data.ok) {
-        const online = Boolean(data.online ?? (data.presence === "online"));
-        syncPresenceBadge(id, online, data.activity || "idle");
-        return { online, activity: data.activity || "idle", lastSeen: data.lastSeen || null };
+        const mapEntry = data.presence && typeof data.presence === "object" ? data.presence[id] : null;
+        const online = Boolean(
+          data.online ??
+          mapEntry?.online ??
+          (Array.isArray(data.onlineIds) && data.onlineIds.includes(id)) ??
+          (data.presence === "online")
+        );
+        syncPresenceBadge(id, online, data.activity || mapEntry?.activity || "idle");
+        return { online, activity: data.activity || "idle", lastSeen: data.lastSeen || mapEntry?.lastSeen || null };
       }
     } catch (_) {}
     return null;
@@ -309,10 +361,10 @@
       if (document.hidden) return;
       const myId = getActiveSanadId();
       if (myId) {
-        fetchApi("/api/presence/update", {
+        fetchApiFallback(["/api/presence/update", "/api/presence/ping"], {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sanadId: myId, mode: "online", platform: "web" })
+          body: JSON.stringify({ sanadId: myId, peerId: myId, mode: "online", platform: "web" })
         }).catch(() => {});
       }
       for (const peerId of diag.presenceMap.keys()) {
@@ -321,7 +373,6 @@
     }, PRESENCE_POLL_MS);
   }
 
-  // 5) تشغيل آمن للمقاطع الصوتية والبث المباشر
   function base64ToBlob(b64, mime = "audio/mp4") {
     const clean = String(b64 || "").replace(/^data:[^;]+;base64,/, "");
     const bin = atob(clean);
@@ -389,7 +440,6 @@
     mediaEl.play?.().catch(() => {});
   }
 
-  // 6) جلب ICE/TURN وتغليف RTCPeerConnection مع إدارة الجلسات وإعادة التفاوض
   function readCachedIce() {
     try {
       const raw = localStorage.getItem(ICE_CACHE_KEY);
@@ -430,6 +480,7 @@
           diag.iceServersLoaded = data.iceServers;
           diag.turnConfigured = Boolean(data.turnConfigured);
           diag.iceTransportPolicy = data.iceTransportPolicy || "all";
+          diag.serverHealthy = true;
           window.__SANAD_ICE_SERVERS__ = data.iceServers;
           writeCachedIce(data.iceServers, diag.turnConfigured, diag.iceTransportPolicy);
           logEvent("rtc_config_loaded", {
@@ -692,6 +743,9 @@
     if (!["offer", "answer", "accept"].includes(action)) return false;
     const key = `${signal.callId || ""}:${action}:${signal.sdp?.type || ""}:${(signal.sdp?.sdp || "").slice(0, 64)}`;
     const now = Date.now();
+    for (const [k, ts] of diag.seenSignals.entries()) {
+      if (now - ts > SIGNAL_DEDUP_TTL_MS * 2) diag.seenSignals.delete(k);
+    }
     const prev = diag.seenSignals.get(key) || 0;
     if (now - prev < SIGNAL_DEDUP_TTL_MS) return true;
     diag.seenSignals.set(key, now);
@@ -822,6 +876,7 @@
   }
 
   async function retryCallConnection() {
+    await probeServerHealth();
     await loadRtcConfig(2);
     for (const pc of diag.pcs) {
       try {
@@ -832,7 +887,7 @@
     if (diag.lastSignalPayload) {
       return sendSignalSafe(diag.lastWs, diag.lastSignalPayload, 1);
     }
-    return { ok: false };
+    return { ok: diag.serverHealthy === true };
   }
 
   async function pollPendingCallSignals(sanadId = getActiveSanadId()) {
@@ -868,6 +923,9 @@
     if (!diag.healthTimer) {
       diag.healthTimer = setInterval(() => {
         if (diag.activeCallState.phase === "connected") ensureMediaTracksAlive();
+        if (!document.hidden && Date.now() - diag.lastHealthCheckAt > 25000) {
+          probeServerHealth().catch(() => {});
+        }
       }, 4000);
     }
   }
@@ -888,12 +946,23 @@
     document.addEventListener("DOMContentLoaded", startObserver, { once: true });
   }
 
+  window.__SANAD_RTC_FIX_CLEANUP__ = () => {
+    if (diag.pollTimer) clearInterval(diag.pollTimer);
+    if (diag.presenceTimer) clearInterval(diag.presenceTimer);
+    if (diag.healthTimer) clearInterval(diag.healthTimer);
+    observer.disconnect();
+    if (window.visualViewport) window.visualViewport.removeEventListener("resize", onVvResize);
+    window.removeEventListener("focusout", onFocusOut);
+    window.removeEventListener("pageshow", unlockAndroidViewport);
+  };
+
   window.SanadRtcDiag = {
     canEditMessage,
     enforceEditPermissionsDom,
     unlockAndroidViewport,
     syncPresenceBadge,
     refreshPeerPresence,
+    probeServerHealth,
     playAudioSafe,
     attachLiveStreamSafe,
     sendMessageSafe,
@@ -910,6 +979,8 @@
     retryCallConnection,
     report() {
       return {
+        serverHealthy: diag.serverHealthy,
+        lastHealthEndpoint: diag.lastHealthEndpoint,
         hasTurn:
           diag.turnConfigured ||
           diag.iceServersLoaded.some((s) =>
@@ -931,6 +1002,7 @@
 
   injectPresenceStyles();
   unlockAndroidViewport();
+  probeServerHealth();
   loadRtcConfig();
   startSignalPolling();
   startPresencePolling();

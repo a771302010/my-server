@@ -329,6 +329,7 @@
     <div class="top-controls">
       <a class="top-link" href="/" id="homeLinkEl" data-nav="back">الرئيسية</a>
       <a class="top-link" href="/client.html" id="clientLinkEl" data-nav="enter">بوابة العملاء</a>
+      <a class="top-link" href="/client.html?support=88888888" id="supportLinkEl" data-nav="enter">الدعم <span class="ltr">88888888</span></a>
       <button type="button" class="top-link vip-pill-btn" id="quickVipBtn">VIP ($10)</button>
       <select id="langSel" class="lang-sel" aria-label="Language">
         <option value="ar">العربية (AR)</option>
@@ -345,7 +346,7 @@
         1) اختر الفئة المناسبة من القائمة أدناه. 2) أدخل بريدك أو رقم جوالك وحدد قناة الرمز (OTP). 3) أكّد الرمز لإصدار بطاقة سند الرقمية (88...) وحفظها في حسابك الموحّد.
       </p>
       <div class="support-note" id="supportNoteEl">
-        خط الدعم المباشر المعتمد في منظومة سند: <strong class="ltr">88885059</strong>
+        خط الدعم المباشر المعتمد في منظومة سند: <strong class="ltr">88888888</strong>
       </div>
       <div class="diag-bar" id="diagBar">
         <span id="diagTextEl">فحص الخادم والوسائط: جاري التحقق...</span>
@@ -434,11 +435,21 @@
       'use strict';
 
       const OTP_REGEX = /^\d{4,6}$/;
-      const SUPPORT_LINE = '88885059';
+      const SUPPORT_LINE = '88888888';
+      const SUPPORT_CONTACT = {
+        sanadCode: SUPPORT_LINE,
+        cardNumber: SUPPORT_LINE,
+        name: 'الدعم والسنترال SANAD',
+        country: 'YE',
+        tier: 'VIP',
+        source: 'system_support',
+        pinned: true
+      };
       const API_BASES = ['', 'https://my-server-t0s5.onrender.com'];
       const UNIFIED_KEY = 'sanad_global_unified_v87';
       const LEGACY_UNIFIED_KEY = 'sanad_global_unified_v76';
       const CLIENT_KEY = 'sanad_clean_v2';
+      const FETCH_TIMEOUT_MS = 9000;
 
       const TIERS = [
         { key: 'vip10', planId: 'vip10', nameAr: 'VIP Sovereign — باقة 10$', nameEn: 'VIP Sovereign ($10)', price: '$10', prefix: '8888', specsAr: 'أسهل الأرقام المتناظرة/المتكررة (8888...) + أولوية ومسارات مشفرة.', specsEn: 'Signature easy VIP numbers (8888...) + priority & encrypted routes.' },
@@ -452,10 +463,10 @@
         ar: {
           brandName: 'سند — بوابة الاشتراك والبطاقة الرقمية',
           brandSub: 'اختيار الفئة ← إرسال رمز التحقق ← تأكيد الرمز وإصدار البطاقة',
-          homeLink: 'الرئيسية', clientLink: 'بوابة العملاء', readyPill: 'جاهز للتفعيل',
+          homeLink: 'الرئيسية', clientLink: 'بوابة العملاء', supportLink: 'الدعم 88888888', readyPill: 'جاهز للتفعيل',
           heroTitle: 'بروتوكول اختيار الفئة وتفعيل البطاقة الرقمية',
           heroDesc: '1) اختر الفئة المناسبة. 2) أدخل بريدك أو رقم جوالك وحدد قناة الرمز (OTP). 3) أكّد الرمز لإصدار بطاقة سند الرقمية (88...) وحفظها في حسابك الموحّد.',
-          supportNote: 'خط الدعم المباشر المعتمد في منظومة سند: 88885059',
+          supportNote: 'خط الدعم المباشر المعتمد في منظومة سند: 88888888',
           sec1Title: '1. اختر فئة الاشتراك', sec1Sub: 'اضغط على أي فئة لتحديدها ثم أكمل البيانات لإرسال رمز التحقق.',
           sec2Title: '2. بيانات المشترك وقناة التحقق', nameLbl: 'الاسم الكامل', namePh: 'الاسم الكامل',
           countryLbl: 'الدولة', emailLbl: 'البريد الإلكتروني', phoneLbl: 'رقم الجوال', channelLbl: 'قناة إرسال الرمز',
@@ -472,10 +483,10 @@
         en: {
           brandName: 'SANAD — Subscription & Digital Card Portal',
           brandSub: 'Select Tier ← Send OTP ← Verify Code & Issue Card',
-          homeLink: 'Home', clientLink: 'Client Portal', readyPill: 'Ready to Activate',
+          homeLink: 'Home', clientLink: 'Client Portal', supportLink: 'Support 88888888', readyPill: 'Ready to Activate',
           heroTitle: 'Tier Selection & Digital Card Activation Protocol',
           heroDesc: '1) Pick a tier. 2) Enter your email or phone and choose an OTP channel. 3) Verify to issue your SANAD card (88...) and sync your session.',
-          supportNote: 'Verified SANAD Direct Support Line: 88885059',
+          supportNote: 'Verified SANAD Direct Support Line: 88888888',
           sec1Title: '1. Select Subscription Tier', sec1Sub: 'Tap any tier to select it, then complete your details to request an OTP.',
           sec2Title: '2. Subscriber Details & Verification Channel', nameLbl: 'Full Name', namePh: 'Full Name',
           countryLbl: 'Country', emailLbl: 'Email Address', phoneLbl: 'Mobile Number', channelLbl: 'OTP Delivery Channel',
@@ -496,6 +507,7 @@
       let pendingData = null;
       let lastVoucherCode = '';
       let isConfirming = false;
+      let isRequestingOtp = false;
 
       const t = () => UI_TEXT[currentLang] || UI_TEXT.ar;
       const normalizeDigits = (val) => {
@@ -508,6 +520,40 @@
         }
         return s;
       };
+
+      function ensureSupportContactInList(list) {
+        const arr = Array.isArray(list) ? list.slice() : [];
+        const hasSupport = arr.some((c) => normalizeDigits(c?.sanadCode || c?.cardNumber || c?.code || '') === SUPPORT_LINE);
+        if (!hasSupport) {
+          arr.unshift({ ...SUPPORT_CONTACT, updatedAt: new Date().toISOString() });
+        }
+        return arr;
+      }
+
+      function seedSupportIntoClientStorage() {
+        try {
+          localStorage.setItem('sanad_support_number', SUPPORT_LINE);
+          const clientRaw = localStorage.getItem(CLIENT_KEY);
+          const clientSnap = clientRaw ? JSON.parse(clientRaw) : {};
+          clientSnap.supportNumber = SUPPORT_LINE;
+          clientSnap.contacts = ensureSupportContactInList(clientSnap.contacts);
+          localStorage.setItem(CLIENT_KEY, JSON.stringify(clientSnap));
+
+          const raw = localStorage.getItem(UNIFIED_KEY) || localStorage.getItem(LEGACY_UNIFIED_KEY);
+          const unified = raw ? JSON.parse(raw) : {};
+          unified.supportNumber = SUPPORT_LINE;
+          unified.contacts = ensureSupportContactInList(unified.contacts);
+          saveVaultSnapshot(unified);
+          window.dispatchEvent(new CustomEvent('sanad:support-ready', { detail: SUPPORT_CONTACT }));
+        } catch (_) {}
+      }
+
+      function fetchWithTimeout(url, init = {}) {
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS) : null;
+        return fetch(url, { ...init, signal: init.signal || (controller ? controller.signal : undefined) })
+          .finally(() => { if (timer) clearTimeout(timer); });
+      }
 
       function syncDirectionWithSw(dir, lang) {
         if (window.SanadHotfix && typeof window.SanadHotfix.setDirection === 'function') {
@@ -550,7 +596,7 @@
           const cleanBase = base.replace(/\/+$/, '');
           for (const p of paths) {
             try {
-              const res = await fetch(`${cleanBase}${p}`, { cache: 'no-store' });
+              const res = await fetchWithTimeout(`${cleanBase}${p}`, { cache: 'no-store' });
               if (res.ok) {
                 const data = await res.json().catch(() => ({}));
                 return { ok: true, base: cleanBase || location.origin, data };
@@ -563,18 +609,24 @@
 
       async function runRelayDiagnostics() {
         const diagEl = document.getElementById('diagTextEl');
+        const btn = document.getElementById('checkRelayBtn');
         if (!diagEl) return;
+        if (btn) btn.disabled = true;
         diagEl.textContent = 'فحص الخادم والـ TURN: جاري الفحص...';
-        const health = await getJsonWithFallback(['/api/health', '/health']);
-        const rtcCfg = await getJsonWithFallback(['/api/rtc/config', '/api/webrtc/config']);
-        const iceServers = Array.isArray(rtcCfg?.data?.iceServers) ? rtcCfg.data.iceServers : [];
-        const hasTurn = Boolean(rtcCfg?.data?.turnConfigured) || iceServers.some((s) => {
-          const urls = Array.isArray(s.urls) ? s.urls : [s.urls];
-          return urls.some((u) => /^turns?:/i.test(String(u || '')));
-        });
-        const apiState = health.ok ? 'متصل' : 'يحتاج إيقاظ/تحقق';
-        const turnState = hasTurn ? 'مفعّل (TURN)' : 'غير مضبوط (قد تفشل المكالمات خلف الجوال)';
-        diagEl.textContent = `الخادم: ${apiState} • المكالمات: ${turnState} • ملاحظة: نافذة الميكروفون قفل أمني من المتصفح وليست اختراقاً.`;
+        try {
+          const health = await getJsonWithFallback(['/api/health', '/health', '/api/system/status']);
+          const rtcCfg = await getJsonWithFallback(['/api/rtc/config', '/api/webrtc/config']);
+          const iceServers = Array.isArray(rtcCfg?.data?.iceServers) ? rtcCfg.data.iceServers : [];
+          const hasTurn = Boolean(rtcCfg?.data?.turnConfigured) || iceServers.some((s) => {
+            const urls = Array.isArray(s.urls) ? s.urls : [s.urls];
+            return urls.some((u) => /^turns?:/i.test(String(u || '')));
+          });
+          const apiState = health.ok ? 'متصل' : 'يحتاج إيقاظ/تحقق';
+          const turnState = hasTurn ? 'مفعّل (TURN)' : 'غير مضبوط (قد تفشل المكالمات خلف الجوال)';
+          diagEl.textContent = `الخادم: ${apiState} • المكالمات: ${turnState} • الدعم: ${SUPPORT_LINE} • ملاحظة: نافذة الميكروفون قفل أمني من المتصفح وليست اختراقاً.`;
+        } finally {
+          if (btn) btn.disabled = false;
+        }
       }
 
       async function postJsonWithFallback(paths, payload, extraHeaders = {}) {
@@ -594,7 +646,7 @@
 
           for (const p of paths) {
             try {
-              const res = await fetch(`${cleanBase}${p}`, {
+              const res = await fetchWithTimeout(`${cleanBase}${p}`, {
                 method: 'POST',
                 headers,
                 body: JSON.stringify(payload)
@@ -647,8 +699,15 @@
       function persistUnifiedSession(payload) {
         try {
           const card88 = normalizeDigits(payload.cardNumber || payload.sanadCode || '');
-          const sessionObj = { ...payload, cardNumber: card88, sanadCode: card88, savedAt: new Date().toISOString() };
+          const sessionObj = {
+            ...payload,
+            cardNumber: card88,
+            sanadCode: card88,
+            supportNumber: SUPPORT_LINE,
+            savedAt: new Date().toISOString()
+          };
           localStorage.setItem('sanad_active_session', JSON.stringify(sessionObj));
+          localStorage.setItem('sanad_support_number', SUPPORT_LINE);
           if (card88) {
             localStorage.setItem('sanad_active_code', card88);
             localStorage.setItem('sanadCode', card88);
@@ -667,6 +726,8 @@
             const clientRaw = localStorage.getItem(CLIENT_KEY);
             const clientSnap = clientRaw ? JSON.parse(clientRaw) : {};
             clientSnap.myNum = card88 || clientSnap.myNum || '';
+            clientSnap.supportNumber = SUPPORT_LINE;
+            clientSnap.contacts = ensureSupportContactInList(clientSnap.contacts);
             if (payload.sessionToken) clientSnap.sessionToken = payload.sessionToken;
             clientSnap.holderName = payload.subscriberName || clientSnap.holderName || 'حساب Sanad';
             clientSnap.holderEmail = payload.email || clientSnap.holderEmail || '';
@@ -688,6 +749,8 @@
             });
           }
           unified.myNum = card88 || unified.myNum || '';
+          unified.supportNumber = SUPPORT_LINE;
+          unified.contacts = ensureSupportContactInList(unified.contacts);
           unified.myNumbers = numbers.slice(0, 10);
           unified.selectedPlanId = payload.planId || unified.selectedPlanId || 'vip10';
           unified.plan = payload.tierTitle || unified.plan || 'VIP Sovereign';
@@ -725,6 +788,7 @@
         document.getElementById('brandSubEl').textContent = dict.brandSub;
         document.getElementById('homeLinkEl').textContent = dict.homeLink;
         document.getElementById('clientLinkEl').textContent = dict.clientLink;
+        document.getElementById('supportLinkEl').innerHTML = dict.supportLink.replace(SUPPORT_LINE, `<span class="ltr">${SUPPORT_LINE}</span>`);
         document.getElementById('heroTitleEl').textContent = dict.heroTitle;
         document.getElementById('heroDescEl').textContent = dict.heroDesc;
         document.getElementById('supportNoteEl').innerHTML = `${dict.supportNote.replace(SUPPORT_LINE, `<strong class="ltr">${SUPPORT_LINE}</strong>`)}`;
@@ -784,6 +848,7 @@
       }
 
       async function requestOtp(isResend = false) {
+        if (isRequestingOtp) return;
         const dict = t();
         const name = (document.getElementById('subFullNameInp').value || '').trim() || (currentLang === 'en' ? 'SANAD Member' : 'مشترك سند');
         const countryCode = document.getElementById('subCountrySel').value || 'YE';
@@ -795,6 +860,7 @@
         if (!email && !phone) return setStatus(dict.missingContactErr, 'err');
         if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setStatus(dict.invalidEmailErr, 'err');
 
+        isRequestingOtp = true;
         const activateBtn = document.getElementById('activateSubBtn');
         const resendBtn = document.getElementById('resendOtpBtn');
         activateBtn.disabled = true; resendBtn.disabled = true;
@@ -830,6 +896,7 @@
           document.getElementById('liveStatusPill').textContent = dict.readyPill;
           setStatus(dict.networkErr, 'err');
         } finally {
+          isRequestingOtp = false;
           activateBtn.disabled = false; resendBtn.disabled = false;
         }
       }
@@ -956,6 +1023,7 @@
         });
       }
 
+      seedSupportIntoClientStorage();
       renderTiers();
       selectTier(selectedKey);
       runRelayDiagnostics();

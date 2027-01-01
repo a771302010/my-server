@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-app-version="2027.2" data-build-channel="global-trend">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -9,6 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
+  <meta name="description" content="Sanad — منصة مراسلة واتصال مشفرة وحالات ومساعد ذكي للشبكات الضعيفة">
   <title>Sanad</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
@@ -17,9 +18,22 @@
     (function () {
       try {
         var savedTheme = localStorage.getItem("sanad_theme_mode") || "auto";
+        var effectiveTheme = savedTheme;
+        if (savedTheme === "auto" && window.matchMedia) {
+          effectiveTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        }
         document.documentElement.setAttribute("data-theme", savedTheme);
+        document.documentElement.setAttribute("data-effective-theme", effectiveTheme);
       } catch (e) {}
+
       window.addEventListener("DOMContentLoaded", function () {
+        try {
+          if (document.body) {
+            var mode = document.documentElement.getAttribute("data-theme") || "auto";
+            document.body.setAttribute("data-theme", mode);
+          }
+        } catch (e) {}
+
         setTimeout(function () {
           document.body.classList.remove("sanad-booting");
           var mainShell = document.getElementById("main-shell");
@@ -33,7 +47,7 @@
     })();
   </script>
 </head>
-<body class="sanad-booting bg-arabesque" data-theme="auto" data-client-scope="customers">
+<body class="sanad-booting bg-arabesque" data-theme="auto" data-client-scope="customers" data-app-version="2027.2">
   <noscript>
     <div style="padding:24px;text-align:center;font-family:system-ui,sans-serif;background:#081226;color:#f6f2e9;">
       يلزم تفعيل جافاسكربت لتشغيل تطبيق Sanad.
@@ -124,20 +138,37 @@
           <span id="network-indicator" class="pill pill-offline" aria-live="polite" data-i18n="offline">غير متصل</span>
           <span id="sync-indicator" class="pill pill-accent" aria-live="polite" data-i18n="local_sync">مزامنة محلية</span>
           <span id="auto-update-badge" class="pill pill-gold" data-i18n="auto_update_ready">تحديث تلقائي</span>
+          <span id="e2ee-status-badge" class="pill pill-accent" title="حالة التشفير الطرفي">E2EE 2027</span>
         </div>
 
         <nav class="topbar-actions" data-i18n-aria="quick_tools">
+          <button id="btn-open-contacts" type="button" class="icon-btn" data-i18n="contacts_btn">جهات الاتصال</button>
           <button id="btn-share-app" type="button" class="icon-btn" data-i18n="share_app">مشاركة</button>
           <button id="btn-lock-now" type="button" class="icon-btn" data-i18n="lock_btn">قفل</button>
           <button id="btn-open-settings" type="button" class="icon-btn" data-i18n="settings_btn">الاعدادات</button>
         </nav>
       </header>
 
+      <!-- شريط الحالات (Stories) بنمط عصري -->
+      <section id="stories-strip" class="stories-strip" aria-label="الحالات اليومية">
+        <button id="btn-add-story" type="button" class="story-chip story-add">
+          <span class="story-avatar">+</span>
+          <span class="story-label">حالتي</span>
+        </button>
+        <div id="stories-list" class="stories-list" role="list"></div>
+      </section>
+
       <div class="workspace">
         <aside class="sidebar" data-i18n-aria="sections_aria">
           <div class="sidebar-toolbar">
             <input id="search-conversations" type="search" class="text-input" data-i18n-placeholder="search_chats" placeholder="بحث في المحادثات والارقام">
             <button id="btn-new-chat" type="button" class="btn btn-primary btn-sm" data-i18n="new_chat">محادثة جديدة</button>
+          </div>
+          <div class="sidebar-filters" role="group" aria-label="تصفية المحادثات">
+            <button type="button" class="chip-btn is-active" data-chat-filter="all">الكل</button>
+            <button type="button" class="chip-btn" data-chat-filter="unread">غير مقروء</button>
+            <button type="button" class="chip-btn" data-chat-filter="groups">مجموعات</button>
+            <button type="button" class="chip-btn" data-chat-filter="secret">مغلقة</button>
           </div>
           <div id="conversations-list" class="conversations-list" role="list"></div>
         </aside>
@@ -172,11 +203,21 @@
                   <option value="ha">Hausa</option>
                   <option value="am">አማርኛ</option>
                 </select>
-                <button id="btn-audio-call" type="button" class="btn btn-secondary btn-sm" data-i18n="audio_call">اتصال صوتي</button>
-                <button id="btn-video-call" type="button" class="btn btn-secondary btn-sm" data-i18n="video_call">اتصال مرئي</button>
-                <button id="btn-group-call" type="button" class="btn btn-secondary btn-sm" data-i18n="group_call">مكالمة جماعية</button>
+                <button id="btn-audio-call" type="button" class="btn btn-secondary btn-sm" data-i18n="audio_call" title="اتصال صوتي">اتصال صوتي</button>
+                <button id="btn-video-call" type="button" class="btn btn-secondary btn-sm" data-i18n="video_call" title="اتصال مرئي">اتصال مرئي</button>
+                <button id="btn-group-call" type="button" class="btn btn-secondary btn-sm" data-i18n="group_call" title="مكالمة جماعية">مكالمة جماعية</button>
+                <button id="btn-stealth-ai-bar" type="button" class="btn btn-ghost btn-sm" data-stealth-ai-toggle="true" title="مساعد ذكي خفي">مساعد خفي</button>
                 <button id="btn-clear-thread" type="button" class="btn btn-ghost btn-sm" data-i18n="clear_log">مسح السجل</button>
               </div>
+            </div>
+
+            <!-- شريط المساعد الذكي الخفي داخل المحادثة -->
+            <div id="stealth-ai-copilot" class="stealth-ai-bar is-hidden" role="region" aria-label="المساعد الذكي الخفي">
+              <span class="badge">AI خفي</span>
+              <button type="button" class="btn btn-ghost btn-sm" data-copilot-action="smart-reply">رد مقترح</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-copilot-action="polish">تحسين الصياغة</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-copilot-action="summarize">تلخيص سري</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-copilot-action="ephemeral">رسالة مؤقتة</button>
             </div>
 
             <!-- قائمة الرسائل بفقاعات متناسقة غير متضخمة -->
@@ -216,16 +257,32 @@
             </form>
           </section>
 
-          <!-- تبويب الغرف والقنوات والمجموعات -->
+          <!-- تبويب الغرف والقنوات والمجموعات المغلقة -->
           <section id="tab-channels" class="tab-panel is-hidden" data-i18n-aria="tab_channels">
             <div class="panel-header">
               <h2 data-i18n="channels_title">الغرف الخاصة والقنوات والمجموعات</h2>
               <div class="action-row">
                 <button id="btn-create-channel" type="button" class="btn btn-primary btn-sm" data-i18n="create_channel">انشاء قناة او غرفة</button>
+                <button id="btn-create-closed-room" type="button" class="btn btn-secondary btn-sm" data-i18n="create_closed_room">غرفة مغلقة</button>
                 <button id="btn-create-group-call" type="button" class="btn btn-secondary btn-sm" data-i18n="create_group_call">غرفة مكالمات جماعية</button>
               </div>
             </div>
             <div id="channels-grid" class="cards-grid"></div>
+          </section>
+
+          <!-- تبويب جهات الاتصال -->
+          <section id="tab-contacts" class="tab-panel is-hidden" data-i18n-aria="tab_contacts">
+            <div class="panel-header">
+              <h2 data-i18n="contacts_title">جهات الاتصال</h2>
+              <div class="action-row">
+                <button id="btn-add-contact" type="button" class="btn btn-primary btn-sm">إضافة جهة اتصال</button>
+                <button id="btn-sync-contacts" type="button" class="btn btn-secondary btn-sm">مزامنة</button>
+              </div>
+            </div>
+            <div class="sidebar-toolbar">
+              <input id="search-contacts" type="search" class="text-input" placeholder="ابحث بالاسم أو الرقم 88XXXXXX">
+            </div>
+            <div id="contacts-list" class="cards-grid" role="list"></div>
           </section>
 
           <!-- تبويب الأعمال (شريط البورصة العالمي + اشتراك تفاعلي + إصدار الأرقام) -->
@@ -314,12 +371,17 @@
           <section id="tab-sync" class="tab-panel is-hidden" data-i18n-aria="tab_sync">
             <div class="panel-header">
               <h2 data-i18n="sync_title">سند AI والمزامنة المشفرة</h2>
+              <div class="action-row">
+                <button id="btn-ai-preset-summary" type="button" class="btn btn-ghost btn-sm" data-ai-preset="لخّص آخر المحادثات في نقاط واضحة">تلخيص</button>
+                <button id="btn-ai-preset-translate" type="button" class="btn btn-ghost btn-sm" data-ai-preset="ترجم النص التالي باحترافية">ترجمة</button>
+                <button id="btn-ai-preset-draft" type="button" class="btn btn-ghost btn-sm" data-ai-preset="صغ رسالة رسمية مختصرة">صياغة</button>
+              </div>
             </div>
 
             <div class="card ai-panel">
               <div class="biometric-head">
-                <strong>سند AI (المساعد الذكي الصناعي)</strong>
-                <span id="ai-quota-badge" class="badge">الحصة اليومية</span>
+                <strong data-i18n="ai_assistant">سند AI (المساعد الذكي الصناعي)</strong>
+                <span id="ai-quota-badge" class="badge" data-i18n="ai_quota">الحصة اليومية</span>
               </div>
               <div id="ai-chat-log" class="ai-chat-log" aria-live="polite"></div>
               <form id="ai-chat-form" class="composer">
@@ -367,6 +429,10 @@
           <span class="dock-dot"></span>
           <span data-i18n="tab_channels_short">الغرف</span>
         </button>
+        <button class="dock-btn" type="button" role="tab" data-tab="contacts" aria-selected="false">
+          <span class="dock-dot"></span>
+          <span data-i18n="tab_contacts_short">الجهات</span>
+        </button>
         <button class="dock-btn" type="button" role="tab" data-tab="numbers" aria-selected="false">
           <span class="dock-dot"></span>
           <span data-i18n="tab_numbers_short">الأعمال</span>
@@ -387,6 +453,7 @@
             <span id="call-duration-label" class="mono-number muted">00:00</span>
           </div>
           <span id="call-state-label" class="badge">...</span>
+          <span id="call-quality-label" class="badge">E2EE HD</span>
         </div>
 
         <div class="call-media">
@@ -420,6 +487,7 @@
 
         <div class="settings-subtabs" role="tablist">
           <button type="button" class="subtab-btn is-active" data-settings-tab="general" data-i18n="settings_general">العامة</button>
+          <button type="button" class="subtab-btn" data-settings-tab="privacy">الخصوصية والأمان</button>
           <button type="button" class="subtab-btn" data-settings-tab="radio" data-i18n="radio_sanad">راديو سند</button>
           <button type="button" class="subtab-btn" data-settings-tab="activation">التفعيل لمرة واحدة</button>
         </div>
@@ -494,6 +562,38 @@
               <button id="btn-run-migration" type="button" class="btn btn-secondary" data-i18n="run_migration">ترحيل بيانات النسخ السابقة</button>
             </div>
           </form>
+        </div>
+
+        <div id="settings-panel-privacy" class="settings-panel is-hidden">
+          <div class="form-card">
+            <div class="field-group">
+              <label class="checkbox-row">
+                <input id="setting-stealth-mode" type="checkbox">
+                <span>وضع التخفي (إخفاء آخر ظهور ومؤشر الكتابة)</span>
+              </label>
+            </div>
+            <div class="field-group">
+              <label class="checkbox-row">
+                <input id="setting-read-receipts" type="checkbox" checked>
+                <span>مشاركة إشعارات القراءة</span>
+              </label>
+            </div>
+            <div class="field-group">
+              <label class="checkbox-row">
+                <input id="setting-stealth-ai-default" type="checkbox" checked>
+                <span>تفعيل المساعد الذكي الخفي داخل شريط المحادثة</span>
+              </label>
+            </div>
+            <div class="field-group">
+              <label for="setting-disappearing-ttl" class="field-label">الرسائل ذاتية الاختفاء</label>
+              <select id="setting-disappearing-ttl" class="text-input">
+                <option value="0">إيقاف</option>
+                <option value="300">5 دقائق</option>
+                <option value="3600">ساعة واحدة</option>
+                <option value="86400">24 ساعة</option>
+              </select>
+            </div>
+          </div>
         </div>
 
         <div id="settings-panel-radio" class="settings-panel is-hidden">

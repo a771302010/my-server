@@ -2,34 +2,44 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>سند - النظام العام</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#081226" />
+  <title>سند — النظام العام</title>
   <style>
     :root {
-      --navy: #0b132b;
-      --navy-2: #132043;
-      --crimson: #7a1c24;
-      --gold: #d4af37;
+      --navy: #050b18;
+      --navy-2: #0d1b36;
+      --navy-3: #132547;
+      --crimson: #9e1b2c;
+      --crimson-bright: #c42338;
+      --gold: #d4a64a;
       --gold-bright: #f0c978;
-      --text: #f5f7fb;
-      --muted: #b6c0d6;
-      --border: rgba(212, 175, 55, 0.28);
+      --text: #f6f2e9;
+      --muted: #b7c2d6;
+      --border: rgba(212, 166, 74, 0.34);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
       padding: 0;
-      height: 100%;
+      min-height: 100dvh;
       background: var(--navy);
       color: var(--text);
-      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      font-family: "Tajawal", "Cairo", system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      overflow-x: hidden;
     }
-    body.privacy-blur .app-shell { filter: blur(10px); pointer-events: none; }
+    body.privacy-blur .app-shell {
+      filter: blur(10px);
+      pointer-events: none;
+      user-select: none;
+    }
     .app-shell {
       display: grid;
-      grid-template-rows: auto 1fr;
-      height: 100vh;
-      background: radial-gradient(circle at top right, var(--navy-2), var(--navy) 65%);
+      grid-template-rows: auto auto 1fr;
+      min-height: 100dvh;
+      background: radial-gradient(circle at top right, var(--navy-3), var(--navy) 65%);
     }
     .topbar {
       display: flex;
@@ -37,11 +47,20 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 10px 14px;
-      background: rgba(11, 19, 43, 0.95);
+      padding: calc(10px + var(--safe-top)) 14px 10px;
+      background: rgba(8, 18, 38, 0.96);
       border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
     }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--gold-bright); }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      color: var(--gold-bright);
+    }
     .status-pill {
       display: inline-flex;
       align-items: center;
@@ -50,12 +69,19 @@
       border-radius: 999px;
       border: 1px solid var(--border);
       font-size: 12px;
-      background: rgba(19, 32, 67, 0.85);
+      background: var(--navy-2);
     }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--crimson); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--crimson-bright); }
     .dot.online { background: var(--gold-bright); }
     .toolbar { display: flex; flex-wrap: wrap; gap: 6px; }
-    .main-tabs { display: flex; gap: 6px; padding: 8px 14px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+    .main-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(8, 18, 38, 0.92);
+      overflow-x: auto;
+    }
     .nav-tab, .sub-tab, .btn {
       background: var(--navy-2);
       color: var(--text);
@@ -64,41 +90,67 @@
       padding: 7px 12px;
       cursor: pointer;
       font-size: 13px;
+      font-family: inherit;
+      white-space: nowrap;
     }
     .nav-tab.active, .sub-tab.active, .btn {
-      background: linear-gradient(135deg, var(--crimson), #551218);
+      background: linear-gradient(135deg, var(--crimson-bright), var(--crimson));
       border-color: var(--gold);
       color: var(--gold-bright);
       font-weight: 600;
     }
-    .btn.secondary { background: var(--navy-2); color: var(--text); }
+    .btn.secondary {
+      background: var(--navy-2);
+      color: var(--text);
+      border-color: var(--border);
+    }
     .layout {
       display: grid;
       grid-template-columns: 300px 1fr 270px;
       min-height: 0;
-      height: calc(100vh - 104px);
     }
     .sidebar, .inspector {
-      border-left: 1px solid var(--border);
+      border-inline-end: 1px solid var(--border);
       padding: 10px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 8px;
+      background: rgba(13, 27, 54, 0.65);
     }
-    .inspector { border-left: 0; border-right: 1px solid var(--border); }
+    .inspector {
+      border-inline-end: 0;
+      border-inline-start: 1px solid var(--border);
+    }
     .sub-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
     .card {
-      background: rgba(19, 32, 67, 0.75);
+      background: rgba(19, 37, 71, 0.78);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 10px;
       cursor: pointer;
     }
-    .card.active { border-color: var(--gold-bright); background: rgba(122, 28, 36, 0.35); }
-    .card-title { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; }
-    .card-sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
-    .chat-pane { display: grid; grid-template-rows: auto auto 1fr auto auto; min-height: 0; }
+    .card.active {
+      border-color: var(--gold-bright);
+      background: rgba(158, 27, 44, 0.35);
+    }
+    .card-title {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 700;
+    }
+    .card-sub {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 4px;
+      word-break: break-word;
+    }
+    .chat-pane {
+      display: grid;
+      grid-template-rows: auto auto 1fr auto auto;
+      min-height: 0;
+    }
     .chat-header {
       display: flex;
       flex-wrap: wrap;
@@ -107,11 +159,12 @@
       gap: 8px;
       padding: 10px 14px;
       border-bottom: 1px solid var(--border);
+      background: rgba(13, 27, 54, 0.85);
     }
     .reply-banner {
       display: none;
       padding: 6px 14px;
-      background: rgba(122, 28, 36, 0.4);
+      background: rgba(158, 27, 44, 0.38);
       border-bottom: 1px solid var(--border);
       font-size: 12px;
       color: var(--gold-bright);
@@ -122,6 +175,7 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
+      min-height: 220px;
     }
     .msg {
       max-width: 78%;
@@ -130,9 +184,21 @@
       background: var(--navy-2);
       border: 1px solid var(--border);
       cursor: pointer;
+      word-break: break-word;
     }
-    .msg.mine { align-self: flex-start; background: rgba(122, 28, 36, 0.55); border-color: var(--gold); }
-    .msg-meta { display: flex; justify-content: space-between; gap: 10px; font-size: 11px; color: var(--gold-bright); margin-bottom: 4px; }
+    .msg.mine {
+      align-self: flex-start;
+      background: rgba(158, 27, 44, 0.45);
+      border-color: var(--gold);
+    }
+    .msg-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--gold-bright);
+      margin-bottom: 4px;
+    }
     .call-strip {
       display: flex;
       flex-wrap: wrap;
@@ -140,16 +206,22 @@
       gap: 8px;
       padding: 8px 14px;
       border-top: 1px solid var(--border);
-      background: rgba(11, 19, 43, 0.85);
+      background: rgba(8, 18, 38, 0.9);
     }
-    video { width: 120px; height: 76px; border-radius: 8px; background: #000; border: 1px solid var(--border); }
+    video {
+      width: 120px;
+      height: 76px;
+      border-radius: 8px;
+      background: #000;
+      border: 1px solid var(--border);
+    }
     .composer {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      padding: 10px 14px;
+      padding: 10px 14px calc(10px + var(--safe-bottom));
       border-top: 1px solid var(--border);
-      background: rgba(11, 19, 43, 0.95);
+      background: rgba(8, 18, 38, 0.96);
     }
     input {
       width: 100%;
@@ -158,14 +230,20 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 8px 10px;
+      font-family: inherit;
     }
     .composer input { flex: 1; min-width: 180px; width: auto; }
     .diag-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 12px; }
-    .diag-box { background: var(--navy-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+    .diag-box {
+      background: var(--navy-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+    }
     .toast-host {
       position: fixed;
-      bottom: 16px;
-      left: 16px;
+      bottom: calc(16px + var(--safe-bottom));
+      inset-inline-start: 16px;
       z-index: 9999;
       display: flex;
       flex-direction: column;
@@ -179,9 +257,13 @@
       padding: 9px 14px;
       font-size: 13px;
     }
-    @media (max-width: 900px) {
-      .layout { grid-template-columns: 1fr; height: auto; min-height: calc(100vh - 104px); }
-      .sidebar, .inspector { border: 0; border-bottom: 1px solid var(--border); max-height: 240px; }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar, .inspector {
+        border: 0;
+        border-bottom: 1px solid var(--border);
+        max-height: 240px;
+      }
     }
   </style>
 </head>
@@ -274,13 +356,10 @@
       };
 
       const defaultOrigin = (() => {
-        const proto = location.protocol === 'https:' ? 'https:' : 'http:';
-        const host = location.hostname || 'localhost';
         if (location.protocol === 'http:' || location.protocol === 'https:') {
-          if (location.port) return `${proto}//${host}:${location.port}`;
           return location.origin;
         }
-        return `${proto}//${host}:8080`;
+        return 'http://localhost:8787';
       })();
 
       const S = {
@@ -315,10 +394,9 @@
         micMuted: false,
         camOff: false,
         privacy: {
-          noCopy: true,
           blurOnLeave: true,
           networkProfile: '2g-ultra',
-          pollIntervalMs: 6000
+          pollIntervalMs: 8000
         },
         db: null
       };
@@ -388,9 +466,7 @@
       }
 
       function dbSet(key, value) {
-        try {
-          localStorage.setItem(key, JSON.stringify(value));
-        } catch {}
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
         if (!S.db) return;
         try {
           const tx = S.db.transaction('kv', 'readwrite');
@@ -410,7 +486,9 @@
         const base = S.apiBase.replace(/\/+$/, '');
         const wsProto = base.startsWith('https://') ? 'wss://' : 'ws://';
         const clean = base.replace(/^https?:\/\//, '');
-        return `${wsProto}${clean}/ws?token=${encodeURIComponent(S.token)}`;
+        const num = encodeURIComponent(S.user?.number || '');
+        const tok = encodeURIComponent(S.token || '');
+        return `${wsProto}${clean}/ws?token=${tok}&num=${num}`;
       }
 
       async function api(path, options = {}) {
@@ -493,7 +571,7 @@
               id: 'local_' + S.deviceId.slice(-6),
               displayName: 'مستخدم محلي',
               handle: 'sanad_local',
-              bio: 'وضع أوفلاين لحين توفر الخادم'
+              bio: 'وضع محلي لحين توفر الخادم'
             };
           }
           logDiag('تنبيه اتصال', err.message || 'تعذر الوصول للخادم');
@@ -941,7 +1019,7 @@
               <div class="card-title"><span>${escapeHtml(u.displayName)}</span><span style="font-size:11px;color:var(--gold);">${u.online ? 'متصل' : 'غير متصل'}</span></div>
               <div class="card-sub">@${escapeHtml(u.handle || u.id)}</div>
             </div>
-          `).join('') : '<div class="card-sub">لا يوجد أعضاء آخرون مسجلون حاليا</div>';
+          `).join('') : '<div class="card-sub">لا يوجد أعضاء آخرون مسجلون حالياً</div>';
           list.querySelectorAll('[data-dm]').forEach((card) => {
             card.onclick = async () => {
               try {

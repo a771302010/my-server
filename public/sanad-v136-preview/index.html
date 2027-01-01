@@ -33,56 +33,157 @@
       direction: ltr;
       unicode-bidi: isolate;
     }
+
+    .sanad-boot-fallback {
+      position: fixed;
+      inset-inline: 12px;
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(8, 18, 38, 0.96);
+      border: 1px solid rgba(212, 166, 74, 0.55);
+      color: #f6f2e9;
+      font-size: 12.5px;
+    }
   </style>
   <script>
     (function () {
-      try {
-        var savedTheme = localStorage.getItem("sanad_theme_mode") || "auto";
-        if (savedTheme === "green") savedTheme = "auto";
-        var effectiveTheme = savedTheme;
-        if (savedTheme === "auto" && window.matchMedia) {
-          effectiveTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        }
-        document.documentElement.setAttribute("data-theme", savedTheme);
-        document.documentElement.setAttribute("data-effective-theme", effectiveTheme);
-      } catch (e) {}
+      var bootResolved = false;
 
-      function normalizeScreensAndTabs() {
+      function applyThemeState() {
         try {
-          document.body.classList.remove("sanad-booting");
-          var mode = document.documentElement.getAttribute("data-theme") || "auto";
-          document.body.setAttribute("data-theme", mode);
+          var savedTheme = localStorage.getItem("sanad_theme_mode") || "auto";
+          if (savedTheme === "green") savedTheme = "auto";
+          var effectiveTheme = savedTheme;
+          if (savedTheme === "auto" && window.matchMedia) {
+            effectiveTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          }
+          document.documentElement.setAttribute("data-theme", savedTheme);
+          document.documentElement.setAttribute("data-effective-theme", effectiveTheme);
+          if (document.body) {
+            document.body.setAttribute("data-theme", savedTheme);
+          }
+        } catch (e) {}
+      }
+
+      function hasActiveElement(selector) {
+        var nodes = document.querySelectorAll(selector);
+        for (var i = 0; i < nodes.length; i++) {
+          if (!nodes[i].classList.contains("is-hidden") && nodes[i].classList.contains("is-active")) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function activateFirstPanel(selector, dockSelector) {
+        var panels = document.querySelectorAll(selector);
+        if (!panels.length || hasActiveElement(selector)) return;
+        panels.forEach(function (panel, idx) {
+          var active = idx === 0;
+          panel.classList.toggle("is-hidden", !active);
+          panel.classList.toggle("is-active", active);
+        });
+        if (dockSelector) {
+          var tabs = document.querySelectorAll(dockSelector);
+          tabs.forEach(function (tab, idx) {
+            var active = idx === 0;
+            tab.classList.toggle("is-active", active);
+            tab.setAttribute("aria-selected", active ? "true" : "false");
+          });
+        }
+      }
+
+      function hideBootFallback() {
+        var bar = document.getElementById("sanad-boot-fallback");
+        if (bar) bar.classList.add("is-hidden");
+      }
+
+      function showBootFallbackIfStuck() {
+        if (bootResolved) return;
+        var mainShell = document.getElementById("main-shell");
+        var lockScreen = document.getElementById("lock-screen");
+        var mainVisible = mainShell && !mainShell.classList.contains("is-hidden");
+        var lockVisible = lockScreen && !lockScreen.classList.contains("is-hidden");
+        if (mainVisible || lockVisible) return;
+        var bar = document.getElementById("sanad-boot-fallback");
+        if (bar) bar.classList.remove("is-hidden");
+      }
+
+      function normalizeScreensAndTabs(forceUnlockCheck) {
+        try {
+          applyThemeState();
+          if (document.body) {
+            document.body.classList.remove("sanad-booting");
+          }
 
           var lockScreen = document.getElementById("lock-screen");
           var mainShell = document.getElementById("main-shell");
+          var hasSession = false;
+
+          if (forceUnlockCheck) {
+            try {
+              var rawSession = localStorage.getItem("sanad_active_session") || localStorage.getItem("sanad_session_v1");
+              hasSession = Boolean(rawSession && rawSession !== "null" && rawSession !== "{}");
+            } catch (e) {}
+          }
+
           var mainVisible = mainShell && !mainShell.classList.contains("is-hidden");
+          if (!mainVisible && hasSession && mainShell) {
+            mainShell.classList.remove("is-hidden");
+            mainShell.classList.add("is-active");
+            mainVisible = true;
+          }
+
           if (lockScreen) {
+            lockScreen.classList.toggle("is-hidden", Boolean(mainVisible));
             lockScreen.classList.toggle("is-active", !mainVisible);
           }
           if (mainShell) {
             mainShell.classList.toggle("is-active", Boolean(mainVisible));
           }
 
-          var panels = document.querySelectorAll(".tab-panel");
-          var hasActivePanel = false;
-          panels.forEach(function (p) {
-            if (!p.classList.contains("is-hidden") && p.classList.contains("is-active")) {
-              hasActivePanel = true;
-            }
-          });
-          if (!hasActivePanel && panels.length > 0) {
-            panels.forEach(function (p, idx) {
-              var isFirst = idx === 0;
-              p.classList.toggle("is-hidden", !isFirst);
-              p.classList.toggle("is-active", isFirst);
-            });
+          activateFirstPanel(".tab-panel", ".dock-btn");
+          activateFirstPanel(".business-panel", ".subtab-btn[data-business-tab]");
+          activateFirstPanel(".settings-panel", ".subtab-btn[data-settings-tab]");
+
+          var callStage = document.querySelector(".call-stage");
+          if (callStage && !callStage.getAttribute("data-call-active")) {
+            callStage.setAttribute("data-call-active", "false");
           }
         } catch (e) {}
       }
 
+      applyThemeState();
+
       window.addEventListener("DOMContentLoaded", function () {
-        normalizeScreensAndTabs();
-        setTimeout(normalizeScreensAndTabs, 900);
+        normalizeScreensAndTabs(false);
+        setTimeout(function () { normalizeScreensAndTabs(true); }, 650);
+        setTimeout(function () {
+          normalizeScreensAndTabs(true);
+          showBootFallbackIfStuck();
+        }, 2400);
+      });
+
+      window.addEventListener("pageshow", function () {
+        normalizeScreensAndTabs(true);
+      });
+
+      window.addEventListener("storage", function (ev) {
+        if (!ev || ev.key === "sanad_theme_mode" || ev.key === "sanad_active_session" || ev.key === "sanad_session_v1") {
+          normalizeScreensAndTabs(true);
+        }
+      });
+
+      window.addEventListener("sanad:ready", function () {
+        bootResolved = true;
+        normalizeScreensAndTabs(false);
+        hideBootFallback();
       });
     })();
   </script>
@@ -625,6 +726,11 @@
           </form>
         </div>
       </div>
+    </div>
+
+    <div id="sanad-boot-fallback" class="sanad-boot-fallback is-hidden" role="status" aria-live="polite">
+      <span>تأخر تحميل السكربتات؛ يمكنك إعادة المحاولة أو فتح شاشة القفل.</span>
+      <button type="button" class="btn btn-primary btn-sm" onclick="location.reload()">إعادة تحميل</button>
     </div>
 
     <div id="toast-container" class="toast-container" aria-live="polite"></div>

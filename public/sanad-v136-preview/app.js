@@ -82,10 +82,10 @@
     issuedNumbers: [],
     outbox: [],
     contacts: [
-      { id: "cnt_support", name: "الدعم المشفر", number: "88100000", region: "Sanad", favorite: true, blocked: false }
+      { id: "cnt_support", name: "الدعم المشفر", number: "88100000", region: "سند", favorite: true, blocked: false }
     ],
     stories: [
-      { id: "st_welcome", author: "Sanad", text: "مرحباً بك في سند — تشفير طرفي وحالات سريعة", createdAt: Date.now() }
+      { id: "st_welcome", author: "سند", text: "مرحباً بك في سند — تشفير طرفي وحالات سريعة", createdAt: Date.now() }
     ],
     conversations: [
       {
@@ -99,7 +99,7 @@
           {
             id: "msg_welcome",
             sender: "النظام",
-            text: "مرحبا بك في سند. فعل قسيمتك لاصدار رقمك الخاص دون عرض ارقام مسبقة للعامة.",
+            text: "مرحباً بك في سند. فعّل قسيمتك لإصدار رقمك الخاص دون عرض أرقام مسبقة للعامة.",
             timestamp: Date.now(),
             kind: "text",
             status: "read"
@@ -256,6 +256,7 @@
 
   let state = cloneDefaultState();
   let isUnlocked = false;
+  let serverReachable = false;
   let faceStream = null;
   let wsClient = null;
   let pollTimer = null;
@@ -411,10 +412,18 @@
   }
 
   function getApiBase() {
+    const origin = (window.location.protocol === "http:" || window.location.protocol === "https:")
+      ? window.location.origin
+      : "";
     const custom = (state.settings.apiUrl || window.SanadCore?.state?.apiUrl || "").trim().replace(/\/+$/, "");
-    if (custom) return custom;
-    if (window.location.protocol === "http:" || window.location.protocol === "https:") return window.location.origin;
-    return "";
+    if (custom) {
+      // إذا كان الرابط المخصص يختلف عن الأصل الحالي على Render بسبب خطأ قديم، نُفضّل الأصل الحالي إذا طابق المضيف
+      if (origin && custom.includes("onrender.com") && !custom.startsWith(origin)) {
+        return origin;
+      }
+      return custom;
+    }
+    return origin;
   }
 
   function bytesToBase64(bytes) {
@@ -610,22 +619,36 @@
     showToast("تم بدء عام جديد وتصفير الأرقام والبيانات السابقة");
   }
 
-  async function checkServerEpoch() {
+  async function checkServerHealth() {
     const apiBase = getApiBase();
-    if (!apiBase) return;
-    try {
-      const resp = await fetch(`${apiBase}/health`, { cache: "no-store" });
-      if (!resp.ok) return;
-      const info = await resp.json();
-      const remoteEpoch = String(info.epoch || "");
-      const localEpoch = localStorage.getItem(EPOCH_STORAGE_KEY) || state.serverEpoch || "";
-      if (remoteEpoch && localEpoch && remoteEpoch !== localEpoch) await resetForNewEpoch(remoteEpoch);
-      else if (remoteEpoch) {
-        state.serverEpoch = remoteEpoch;
-        localStorage.setItem(EPOCH_STORAGE_KEY, remoteEpoch);
-        saveState();
-      }
-    } catch (_) {}
+    if (!apiBase) {
+      serverReachable = false;
+      updateNetworkStatus();
+      return false;
+    }
+    const endpoints = ["/health", "/api/health"];
+    for (const ep of endpoints) {
+      try {
+        const resp = await fetch(`${apiBase}${ep}`, { cache: "no-store" });
+        if (!resp.ok) continue;
+        const info = await resp.json();
+        serverReachable = true;
+        const remoteEpoch = String(info.epoch || "");
+        const localEpoch = localStorage.getItem(EPOCH_STORAGE_KEY) || state.serverEpoch || "";
+        if (remoteEpoch && localEpoch && remoteEpoch !== localEpoch) {
+          await resetForNewEpoch(remoteEpoch);
+        } else if (remoteEpoch) {
+          state.serverEpoch = remoteEpoch;
+          localStorage.setItem(EPOCH_STORAGE_KEY, remoteEpoch);
+          saveState();
+        }
+        updateNetworkStatus();
+        return true;
+      } catch (_) {}
+    }
+    serverReachable = false;
+    updateNetworkStatus();
+    return false;
   }
 
   async function ensureIdentityKeys() {
@@ -651,7 +674,7 @@
     if (dom.pinConfirmWrap) dom.pinConfirmWrap.classList.toggle("is-hidden", hasPin);
     if (dom.pinConfirmInput) dom.pinConfirmInput.required = !hasPin;
     if (dom.pinSubmitBtn) dom.pinSubmitBtn.textContent = hasPin ? "فتح القفل" : "تعيين الرمز والدخول";
-    if (dom.lockStatus) dom.lockStatus.textContent = hasPin ? "ادخل رمز المرور لفتح الجلسة المشفرة" : "اعداد اولي: عين رمز مرور شخصي لحماية سند";
+    if (dom.lockStatus) dom.lockStatus.textContent = hasPin ? "أدخل رمز المرور لفتح الجلسة المشفرة" : "إعداد أولي: عيّن رمز مرور شخصي لحماية سند";
   }
 
   function syncCoreBridge() {
@@ -677,7 +700,7 @@
     syncCoreBridge();
     renderAll();
     maybeShowNewYearGreeting();
-    checkServerEpoch();
+    checkServerHealth();
     fetchRtcConfig();
     connectSignaling();
     syncInboxFromServer();
@@ -788,7 +811,7 @@
     const cleanCode = String(code || "").trim().toUpperCase();
     const tier = TIERS[tierId] || TIERS.T1;
     if (cleanCode && isReservedAdminNumber(cleanCode)) return showToast("هذا الرمز/الرقم محجوز للإدارة ولا يُفعل للعملاء");
-    if (!cleanCode || cleanCode.length < 4) return showToast("ادخل رمز قسيمة صحيح");
+    if (!cleanCode || cleanCode.length < 4) return showToast("أدخل رمز قسيمة صحيح");
     if (state.usedVouchers.includes(cleanCode)) return showToast("تم استخدام هذه القسيمة مسبقاً");
 
     let issuedNumber = "";
@@ -837,7 +860,7 @@
     syncCoreBridge();
     renderAll();
     connectSignaling();
-    showToast(`تم اصدار وتفعيل الرقم ${issuedNumber} وربطه تلقائياً`);
+    showToast(`تم إصدار وتفعيل الرقم ${issuedNumber} وربطه تلقائياً`);
     return { ok: true, number: issuedNumber, token: issuedToken, tierId: tier.id };
   }
 
@@ -1016,11 +1039,11 @@
         <div class="field-group">
           <label class="field-label">الفئة / الباقة</label>
           <select id="sanad-order-item" class="text-input">
-            <option value="T1">T1 - $1</option>
-            <option value="T2">T2 - $2</option>
-            <option value="T3">T3 - $3</option>
-            <option value="T5">T5 - $5</option>
-            <option value="T10">T10 - $10</option>
+            <option value="T1">الفئة العادية — $1</option>
+            <option value="T2">الفئة السهلة — $2</option>
+            <option value="T3">الفئة المرتبة — $3</option>
+            <option value="T5">الفئة المميزة — $5</option>
+            <option value="T10">الفئة الملكية — $10</option>
           </select>
         </div>
         <div class="field-group">
@@ -1031,7 +1054,7 @@
           <button id="sanad-order-create-btn" type="button" class="btn btn-secondary">إنشاء طلب</button>
         </div>
         <div class="field-group" style="margin-top:10px">
-          <input id="sanad-order-id" type="text" class="text-input" placeholder="رقم الطلب ORD-...">
+          <input id="sanad-order-id" type="text" class="text-input" placeholder="رقم الطلب">
           <input id="sanad-order-proof" type="text" class="text-input" style="margin-top:6px" placeholder="رقم الحوالة أو مرجع التوريد">
         </div>
         <div class="action-row">
@@ -1051,8 +1074,8 @@
 
       orderTypeSelect.addEventListener("change", () => {
         orderItemSelect.innerHTML = orderTypeSelect.value === "cloud"
-          ? `<option value="CLOUD_5G">5GB - $5</option><option value="CLOUD_25G">25GB - $10</option><option value="CLOUD_100G">100GB - $20</option>`
-          : `<option value="T1">T1 - $1</option><option value="T2">T2 - $2</option><option value="T3">T3 - $3</option><option value="T5">T5 - $5</option><option value="T10">T10 - $10</option>`;
+          ? `<option value="CLOUD_5G">5 جيجابايت — $5</option><option value="CLOUD_25G">25 جيجابايت — $10</option><option value="CLOUD_100G">100 جيجابايت — $20</option>`
+          : `<option value="T1">الفئة العادية — $1</option><option value="T2">الفئة السهلة — $2</option><option value="T3">الفئة المرتبة — $3</option><option value="T5">الفئة المميزة — $5</option><option value="T10">الفئة الملكية — $10</option>`;
       });
       document.getElementById("sanad-order-create-btn").addEventListener("click", () => createOrderRequest());
       document.getElementById("sanad-order-proof-btn").addEventListener("click", submitOrderProof);
@@ -1064,8 +1087,8 @@
       card.id = "sanad-voucher-card";
       card.className = "card form-card";
       card.innerHTML = `
-        <h3>تفعيل قسيمة واصدار رقم جديد</h3>
-        <p class="muted">لا يتم عرض ارقام مسبقة للعامة. يتم اصدار رقم فريد بعد التحقق من القسيمة واخفاء رمزها في السجل.</p>
+        <h3>تفعيل قسيمة وإصدار رقم جديد</h3>
+        <p class="muted">لا يتم عرض أرقام مسبقة للعامة. يتم إصدار رقم فريد بعد التحقق من القسيمة وإخفاء رمزها في السجل.</p>
         <div class="field-group">
           <label for="sanad-tier-select" class="field-label">فئة الرقم</label>
           <select id="sanad-tier-select" class="text-input">
@@ -1078,10 +1101,10 @@
         </div>
         <div class="field-group">
           <label for="sanad-voucher-input" class="field-label">رمز القسيمة</label>
-          <input id="sanad-voucher-input" type="text" class="text-input" placeholder="ادخل رمز القسيمة" autocomplete="off">
+          <input id="sanad-voucher-input" type="text" class="text-input" placeholder="أدخل رمز القسيمة" autocomplete="off">
         </div>
         <div class="action-row">
-          <button id="sanad-redeem-btn" type="button" class="btn btn-primary">تفعيل القسيمة واصدار الرقم</button>
+          <button id="sanad-redeem-btn" type="button" class="btn btn-primary">تفعيل القسيمة وإصدار الرقم</button>
         </div>
         <div id="sanad-voucher-history" class="cards-grid"></div>
       `;
@@ -1105,7 +1128,7 @@
     card.className = "card form-card";
     card.innerHTML = `
       <h3>اشتراك السحابة والرفع المشفر</h3>
-      <p id="sanad-cloud-status" class="muted">غير مفعل</p>
+      <p id="sanad-cloud-status" class="muted">غير مفعّل</p>
       <div class="field-group">
         <label for="sanad-cloud-plan" class="field-label">الباقة السنوية</label>
         <select id="sanad-cloud-plan" class="text-input">
@@ -1116,7 +1139,7 @@
       </div>
       <div class="field-group">
         <label for="sanad-cloud-voucher" class="field-label">رمز قسيمة السحابة</label>
-        <input id="sanad-cloud-voucher" type="text" class="text-input" placeholder="SND-CLD-... أو اختياري في التطوير">
+        <input id="sanad-cloud-voucher" type="text" class="text-input" placeholder="رمز قسيمة السحابة (اختياري في التطوير)">
       </div>
       <div class="action-row">
         <button id="sanad-cloud-activate-btn" type="button" class="btn btn-secondary">تفعيل السحابة</button>
@@ -1132,7 +1155,7 @@
 
   async function activateCloudSubscription(forcedPlan = "") {
     const apiBase = getApiBase();
-    if (!apiBase || !state.session.token) return showToast("يلزم رقم مفعل وربط خادم");
+    if (!apiBase || !state.session.token) return showToast("يلزم رقم مفعّل وربط خادم");
     const planId = forcedPlan || cloudPlanSelect?.value || "CLOUD_5G";
     const voucherCode = (cloudVoucherInput?.value || dom.activationVoucherCode?.value || "").trim().toUpperCase();
     try {
@@ -1157,7 +1180,7 @@
 
   async function topupAiQuota(packId = "AI_BOOST_100") {
     const apiBase = getApiBase();
-    if (!apiBase || !state.session.token) return showToast("يلزم رقم مفعل وربط خادم");
+    if (!apiBase || !state.session.token) return showToast("يلزم رقم مفعّل وربط خادم");
     const voucherCode = (dom.activationVoucherCode?.value || voucherCodeInput?.value || "").trim().toUpperCase();
     try {
       const resp = await fetch(`${apiBase}/ai/topup`, {
@@ -1166,12 +1189,12 @@
         body: JSON.stringify({ packId, voucherCode })
       });
       const data = await resp.json();
-      if (!resp.ok || !data.ok) return showToast(data.error || "تعذر ترقية حصة سند AI");
+      if (!resp.ok || !data.ok) return showToast(data.error || "تعذر ترقية حصة سند الذكي");
       state.aiQuota = data.quota || state.aiQuota;
       saveState(); syncCoreBridge(); renderAiQuota();
-      showToast("تمت إضافة حصة سند AI");
+      showToast("تمت إضافة حصة سند الذكي");
     } catch (_) {
-      showToast("تعذر الاتصال بخادم سند AI");
+      showToast("تعذر الاتصال بخادم سند الذكي");
     }
   }
 
@@ -1196,11 +1219,11 @@
   function renderAiLog() {
     if (!dom.aiChatLog) return;
     if (!state.aiHistory.length) {
-      dom.aiChatLog.innerHTML = `<div class="muted">اسأل سند AI عن الصياغة أو الترجمة أو الملخصات.</div>`;
+      dom.aiChatLog.innerHTML = `<div class="muted">اسأل سند الذكي عن الصياغة أو الترجمة أو الملخصات.</div>`;
       return;
     }
     dom.aiChatLog.innerHTML = state.aiHistory
-      .map((m) => `<div class="ai-msg ai-${m.role}"><strong>${m.role === "user" ? "أنت" : "سند AI"}:</strong> ${escapeHtml(m.content || "")}</div>`)
+      .map((m) => `<div class="ai-msg ai-${m.role}"><strong>${m.role === "user" ? "أنت" : "سند الذكي"}:</strong> ${escapeHtml(m.content || "")}</div>`)
       .join("");
     dom.aiChatLog.scrollTop = dom.aiChatLog.scrollHeight;
   }
@@ -1212,7 +1235,7 @@
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = "story-chip";
-      chip.innerHTML = `<span class="story-avatar">${escapeHtml((st.author || "S").slice(0, 2))}</span><span class="story-label">${escapeHtml(st.author || "حالة")}</span>`;
+      chip.innerHTML = `<span class="story-avatar">${escapeHtml((st.author || "س").slice(0, 2))}</span><span class="story-label">${escapeHtml(st.author || "حالة")}</span>`;
       chip.addEventListener("click", () => showToast(`${st.author}: ${st.text}`));
       dom.storiesList.appendChild(chip);
     }
@@ -1417,7 +1440,7 @@
     if (!cloudStatusText) return;
     cloudStatusText.textContent = state.session.cloudPlan
       ? `الباقة: ${state.session.cloudPlan} - المستهلك: ${state.session.cloudUsedMb || 0} م.ب`
-      : "غير مفعل";
+      : "غير مفعّل";
   }
 
   function setActiveTab(tabName) {
@@ -1549,7 +1572,7 @@
       const isOut = msg.sender === state.profile.name;
       item.className = `msg-bubble ${isOut ? "is-out" : "is-in"}`;
       const timeText = new Date(msg.timestamp || Date.now()).toLocaleTimeString("ar", { hour: "2-digit", minute: "2-digit" });
-      const statusText = msg.queued ? "بانتظار الارسال" : msg.status === "read" ? "تمت القراءة" : msg.status === "delivered" ? "تم التسليم" : "";
+      const statusText = msg.queued ? "بانتظار الإرسال" : msg.status === "read" ? "تمت القراءة" : msg.status === "delivered" ? "تم التسليم" : "";
       const ttlBadge = msg.expiresAt ? " • مؤقتة" : "";
       const replyHtml = msg.replyTo ? `<div class="muted" style="border-right:2px solid #d4af37;padding-right:6px;margin-bottom:4px">رد على ${escapeHtml(msg.replyTo.sender || "")}: ${escapeHtml(msg.replyTo.text || "")}</div>` : "";
       let bodyHtml = `${replyHtml}<p style="margin:4px 0 0">${escapeHtml(msg.text || "")}</p>`;
@@ -1608,7 +1631,7 @@
     const nums = Array.from(new Set([...(state.session.numbers || []), ...(state.issuedNumbers || []).map((x) => x.number), state.profile.number].map(sanitizeLegacyNumber).filter(Boolean)));
     walletSwitcherBox.innerHTML = "";
     if (!nums.length) {
-      walletSwitcherBox.innerHTML = `<span class="muted">لا توجد أرقام مفعلة بعد.</span>`;
+      walletSwitcherBox.innerHTML = `<span class="muted">لا توجد أرقام مفعّلة بعد.</span>`;
       return;
     }
     for (const num of nums) {
@@ -1652,7 +1675,7 @@
     applyThemeAndDirection();
 
     if (dom.activeUserName) dom.activeUserName.textContent = state.profile.name || "مستخدم سند";
-    if (dom.activeUserNumber) dom.activeUserNumber.textContent = state.profile.activated && state.profile.number ? state.profile.number : "غير مفعل";
+    if (dom.activeUserNumber) dom.activeUserNumber.textContent = state.profile.activated && state.profile.number ? state.profile.number : "غير مفعّل";
     if (dom.profileDisplayName) dom.profileDisplayName.value = state.profile.name || "";
     if (dom.profileRegion) dom.profileRegion.value = state.profile.region || "";
     if (dom.radioStreamUrl) dom.radioStreamUrl.value = state.settings.radioUrl || "";
@@ -1697,8 +1720,14 @@
     } else if (mode === "stealth") {
       dom.networkIndicator.textContent = "متخفي";
       dom.networkIndicator.classList.remove("pill-offline");
+    } else if (wsOpen) {
+      dom.networkIndicator.textContent = "متصل";
+      dom.networkIndicator.classList.remove("pill-offline");
+    } else if (serverReachable) {
+      dom.networkIndicator.textContent = "الخادم متصل";
+      dom.networkIndicator.classList.remove("pill-offline");
     } else {
-      dom.networkIndicator.textContent = wsOpen ? "متصل" : "متصل محلياً";
+      dom.networkIndicator.textContent = "متصل محلياً";
       dom.networkIndicator.classList.remove("pill-offline");
     }
     if (netOnline && isUnlocked) flushOutbox();
@@ -1732,7 +1761,10 @@
     clearTimeout(reconnectTimer);
     const delay = Math.min(30000, 1500 * (2 ** Math.min(reconnectAttempt, 4)));
     reconnectAttempt += 1;
-    reconnectTimer = setTimeout(connectSignaling, delay);
+    reconnectTimer = setTimeout(() => {
+      checkServerHealth();
+      connectSignaling();
+    }, delay);
   }
 
   function deliverIncomingPacket(pkt) {
@@ -1775,8 +1807,8 @@
     if (wsClient) { try { wsClient.close(); } catch (_) {} wsClient = null; }
 
     let wsUrl = (state.settings.wsUrl || "").trim();
-    if (!wsUrl && state.profile.activated && state.profile.number && !isReservedAdminNumber(state.profile.number) && state.session.token) {
-      const apiBase = getApiBase();
+    const apiBase = getApiBase();
+    if (!wsUrl && state.profile.activated && state.profile.number && !isReservedAdminNumber(state.profile.number) && state.session.token && apiBase) {
       if (apiBase.startsWith("https://")) wsUrl = `${apiBase.replace("https://", "wss://")}/?num=${encodeURIComponent(state.profile.number)}&token=${encodeURIComponent(state.session.token)}`;
       else if (apiBase.startsWith("http://")) wsUrl = `${apiBase.replace("http://", "ws://")}/?num=${encodeURIComponent(state.profile.number)}&token=${encodeURIComponent(state.session.token)}`;
     }
@@ -1786,6 +1818,7 @@
         wsClient = new WebSocket(wsUrl);
         wsClient.onopen = () => {
           reconnectAttempt = 0;
+          serverReachable = true;
           if (dom.syncIndicator) dom.syncIndicator.textContent = "مزامنة فورية";
           syncPresenceModeToServer();
           flushOutbox();
@@ -1833,7 +1866,10 @@
       }
     }
     if (pollTimer) clearInterval(pollTimer);
-    pollTimer = setInterval(updateNetworkStatus, 15000);
+    pollTimer = setInterval(() => {
+      checkServerHealth();
+      updateNetworkStatus();
+    }, 15000);
   }
 
   async function startVoiceRecording() {
@@ -1876,7 +1912,7 @@
         sendActivity("recording", "");
       }, 1000);
       drawWaveform();
-    } catch (_) { showToast("تعذر الوصول الى الميكروفون"); }
+    } catch (_) { showToast("تعذر الوصول إلى الميكروفون"); }
   }
 
   function drawWaveform() {
@@ -2032,7 +2068,7 @@
     const prompt = (dom.aiPromptInput?.value || "").trim();
     if (!prompt) return;
     const apiBase = getApiBase();
-    if (!apiBase || !state.session.token) return showToast("يلزم رقم عميل مفعّل لاستخدام سند AI");
+    if (!apiBase || !state.session.token) return showToast("يلزم رقم عميل مفعّل لاستخدام سند الذكي");
     state.aiHistory.push({ role: "user", content: prompt });
     renderAiLog();
     if (dom.aiPromptInput) dom.aiPromptInput.value = "";
@@ -2043,12 +2079,12 @@
         body: JSON.stringify({ prompt, history: state.aiHistory.slice(-6) })
       });
       const data = await resp.json();
-      if (!resp.ok || !data.ok) return showToast(data.error || "تعذر التواصل مع سند AI");
+      if (!resp.ok || !data.ok) return showToast(data.error || "تعذر التواصل مع سند الذكي");
       state.aiHistory.push({ role: "assistant", content: data.reply || "" });
       if (data.quota) state.aiQuota = data.quota;
       saveState(); syncCoreBridge(); renderAiQuota(); renderAiLog();
     } catch (_) {
-      showToast("تعذر الاتصال بخادم سند AI");
+      showToast("تعذر الاتصال بخادم سند الذكي");
     }
   }
 
@@ -2116,7 +2152,7 @@
 
     dom.faceEnrollBtn?.addEventListener("click", async () => {
       await startFaceCamera(); const sig = captureFaceSignature();
-      if (sig) { state.security.faceSignature = sig; saveState(); if (dom.faceStatus) dom.faceStatus.textContent = "تم التسجيل"; showToast("تم حفظ بصمة الوجه محليا"); }
+      if (sig) { state.security.faceSignature = sig; saveState(); if (dom.faceStatus) dom.faceStatus.textContent = "تم التسجيل"; showToast("تم حفظ بصمة الوجه محلياً"); }
     });
     dom.faceVerifyBtn?.addEventListener("click", async () => {
       await startFaceCamera(); const sig = captureFaceSignature();
@@ -2129,7 +2165,7 @@
     dom.btnOpenContacts?.addEventListener("click", () => setActiveTab("contacts"));
 
     dom.btnShareApp?.addEventListener("click", async () => {
-      const shareData = { title: "Sanad", text: "تطبيق سند للمراسلة والاتصال المشفر", url: window.location.href };
+      const shareData = { title: "سند", text: "تطبيق سند للمراسلة والاتصال المشفر", url: window.location.href };
       if (navigator.share) { try { await navigator.share(shareData); return; } catch (_) {} }
       try { await navigator.clipboard.writeText(window.location.href); showToast("تم نسخ رابط سند"); } catch (_) {}
     });
@@ -2150,7 +2186,7 @@
 
     dom.searchContacts?.addEventListener("input", renderContacts);
     dom.btnAddContact?.addEventListener("click", async () => {
-      const num = cleanNumber(prompt("أدخل رقم جهة الاتصال (88XXXXXX):"));
+      const num = cleanNumber(prompt("أدخل رقم جهة الاتصال:"));
       if (!num) return showToast("رقم غير صالح");
       const name = (prompt("الاسم (اختياري):") || `مستخدم ${num}`).trim();
       if (!state.contacts.some((c) => c.number === num)) {
@@ -2162,7 +2198,7 @@
     dom.btnSyncContacts?.addEventListener("click", () => { renderContacts(); showToast("تمت مزامنة جهات الاتصال المحلية"); });
 
     dom.btnNewChat?.addEventListener("click", async () => {
-      const peerNumber = prompt("ادخل رقم سند المستهدف (مثال 88100009):");
+      const peerNumber = prompt("أدخل رقم سند المستهدف:");
       const clean = cleanNumber(peerNumber);
       if (!clean) return showToast("رقم غير صالح");
       await openVerifiedPeer(clean, "chat");
@@ -2226,7 +2262,7 @@
 
       for (const file of pendingAttachments) {
         const fileUrl = await uploadFileToCloud(file);
-        const fMsg = { id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, sender: state.profile.name, text: `تم ارفاق ملف (${Math.ceil(file.size / 1024)} ك.ب)`, fileName: file.name, fileUrl: fileUrl || "", replyTo: replyTarget, timestamp: Date.now(), kind: "file", status: sentRealtime ? "sent" : "queued" };
+        const fMsg = { id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, sender: state.profile.name, text: `تم إرفاق ملف (${Math.ceil(file.size / 1024)} ك.ب)`, fileName: file.name, fileUrl: fileUrl || "", replyTo: replyTarget, timestamp: Date.now(), kind: "file", status: sentRealtime ? "sent" : "queued" };
         attachMessageToConversation(conv, fMsg);
         if (sentRealtime) {
           try { wsClient.send(JSON.stringify({ type: "msg", to: peerNum, msg: fMsg })); } catch (_) {}
@@ -2264,13 +2300,13 @@
     dom.btnAcceptCall?.addEventListener("click", acceptIncomingCall);
     dom.btnRejectCall?.addEventListener("click", () => hangupCall(true));
     dom.btnHangupCall?.addEventListener("click", () => hangupCall(true));
-    dom.btnToggleMic?.addEventListener("click", () => { if (!callLocalStream) return; micMuted = !micMuted; callLocalStream.getAudioTracks().forEach((t) => (t.enabled = !micMuted)); dom.btnToggleMic.textContent = micMuted ? "الغاء الكتم" : "كتم الصوت"; });
-    dom.btnToggleCam?.addEventListener("click", () => { if (!callLocalStream) return; camDisabled = !camDisabled; callLocalStream.getVideoTracks().forEach((t) => (t.enabled = !camDisabled)); dom.btnToggleCam.textContent = camDisabled ? "تشغيل الكاميرا" : "ايقاف الكاميرا"; });
+    dom.btnToggleMic?.addEventListener("click", () => { if (!callLocalStream) return; micMuted = !micMuted; callLocalStream.getAudioTracks().forEach((t) => (t.enabled = !micMuted)); dom.btnToggleMic.textContent = micMuted ? "إلغاء الكتم" : "كتم الصوت"; });
+    dom.btnToggleCam?.addEventListener("click", () => { if (!callLocalStream) return; camDisabled = !camDisabled; callLocalStream.getVideoTracks().forEach((t) => (t.enabled = !camDisabled)); dom.btnToggleCam.textContent = camDisabled ? "تشغيل الكاميرا" : "إيقاف الكاميرا"; });
     dom.btnSwitchCam?.addEventListener("click", async () => { if (!callWithVideo) return; cameraFacing = cameraFacing === "user" ? "environment" : "user"; if (callPeerNumber) await startCall(true); });
     dom.btnToggleSpeaker?.addEventListener("click", () => { speakerBoost = !speakerBoost; if (dom.remoteAudio) dom.remoteAudio.volume = speakerBoost ? 1.0 : 0.7; showToast(speakerBoost ? "تم تفعيل مكبر الصوت" : "الوضع العادي للسماعة"); });
 
     dom.btnCreateChannel?.addEventListener("click", () => {
-      const name = prompt("اسم القناة او الغرفة الخاصة:");
+      const name = prompt("اسم القناة أو الغرفة الخاصة:");
       if (!name) return;
       state.channels.unshift({ id: `ch_${Date.now()}`, name: name.trim(), kind: "غرفة خاصة", members: 1 });
       saveState(); renderChannels();
@@ -2286,7 +2322,7 @@
       e.preventDefault();
       state.profile.name = dom.profileDisplayName?.value.trim() || "مستخدم سند";
       state.profile.region = dom.profileRegion?.value.trim() || "الساحل الغربي";
-      saveState(); syncCoreBridge(); renderAll(); showToast("تم حفظ بيانات الهوية. استخدم القسيمة لاصدار رقم جديد");
+      saveState(); syncCoreBridge(); renderAll(); showToast("تم حفظ بيانات الهوية. استخدم القسيمة لإصدار رقم جديد");
     });
 
     dom.btnExportIdentity?.addEventListener("click", () => {
@@ -2300,14 +2336,14 @@
 
     dom.btnExportBundle?.addEventListener("click", async () => {
       const pass = dom.bundlePassphrase?.value || "";
-      if (pass.length < 4) return showToast("ادخل كلمة مرور للحزمة");
+      if (pass.length < 4) return showToast("أدخل كلمة مرور للحزمة");
       if (dom.bundleIo) dom.bundleIo.value = await encryptWithPassphrase(JSON.stringify(state), pass);
       showToast("تم تصدير الحزمة المشفرة");
     });
     dom.btnImportBundle?.addEventListener("click", async () => {
       const pass = dom.bundlePassphrase?.value || "";
       const raw = dom.bundleIo?.value.trim() || "";
-      if (!pass || !raw) return showToast("ادخل كلمة المرور والحزمة");
+      if (!pass || !raw) return showToast("أدخل كلمة المرور والحزمة");
       try { state = mergeLegacyObjects(cloneDefaultState(), JSON.parse(await decryptWithPassphrase(raw, pass))); saveState(); syncCoreBridge(); renderAll(); showToast("تم استيراد الحزمة ودمجها"); }
       catch (_) { showToast("فشل فك تشفير الحزمة"); }
     });
@@ -2343,17 +2379,17 @@
       if (dom.settingStealthMode?.checked) state.settings.presenceMode = "stealth";
       else if (presenceSelect) state.settings.presenceMode = presenceSelect.value || "online";
       state.settings.shareReceipts = dom.settingReadReceipts ? Boolean(dom.settingReadReceipts.checked) : Boolean(shareReceiptsCheckbox?.checked);
-      saveState(); syncCoreBridge(); renderAll(); fetchRtcConfig(); syncPresenceModeToServer(); connectSignaling();
-      dom.settingsModal?.classList.add("is-hidden"); showToast("تم حفظ الاعدادات");
+      saveState(); syncCoreBridge(); renderAll(); checkServerHealth(); fetchRtcConfig(); syncPresenceModeToServer(); connectSignaling();
+      dom.settingsModal?.classList.add("is-hidden"); showToast("تم حفظ الإعدادات");
     });
 
     dom.btnRunMigration?.addEventListener("click", () => {
       const { migratedCount } = migrateFromLegacyKeys(state);
       renderAll();
-      showToast(migratedCount > 0 ? `تم ترحيل بيانات ${migratedCount} مفتاح قديم` : "لا توجد مفاتيح قديمة اضافية");
+      showToast(migratedCount > 0 ? `تم ترحيل بيانات ${migratedCount} مفتاح قديم` : "لا توجد مفاتيح قديمة إضافية");
     });
 
-    window.addEventListener("online", updateNetworkStatus);
+    window.addEventListener("online", () => { checkServerHealth(); updateNetworkStatus(); connectSignaling(); });
     window.addEventListener("offline", updateNetworkStatus);
     window.addEventListener("beforeunload", () => {
       clearTimeout(reconnectTimer); clearInterval(heartbeatTimer); clearInterval(expirySweepTimer);
@@ -2374,9 +2410,9 @@
     syncPinModeUi();
     setActiveTab(state.activeTab || "chats");
     document.body.classList.remove("sanad-booting");
-    if (state.security.faceSignature && dom.faceStatus) dom.faceStatus.textContent = "مسجل";
+    if (state.security.faceSignature && dom.faceStatus) dom.faceStatus.textContent = "مسجّل";
     updateNetworkStatus();
-    checkServerEpoch();
+    checkServerHealth();
     expirySweepTimer = setInterval(sweepExpiredMessages, 15000);
     if (isUnlocked) renderAll();
 
@@ -2389,7 +2425,8 @@
       topupAiQuota,
       activateCloudSubscription,
       setActiveTab,
-      sweepExpiredMessages
+      sweepExpiredMessages,
+      checkServerHealth
     };
   }
 

@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#0b1020" />
-  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="robots" content="noindex, nofollow, noarchive" />
   <link rel="icon" href="/icon-192.png?v=20261226" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -38,6 +38,13 @@
       background: radial-gradient(circle at top center, #16244a 0%, var(--bg) 68%);
       color: var(--text); font-family: var(--font); font-variant-numeric: tabular-nums;
       overflow-x: hidden;
+    }
+
+    /* إخفاء تام لشاشة الإدارة ما لم تكن الجلسة مفتوحة */
+    body.admin-locked .topbar,
+    body.admin-locked main.wrap {
+      display: none !important;
+      visibility: hidden !important;
     }
 
     .hidden { display: none !important; }
@@ -119,6 +126,34 @@
       background: linear-gradient(135deg, #e2c058, var(--gold));
       color: #151822; border-color: transparent;
     }
+    .tab-pill.glow {
+      color: #fef08a;
+      border-color: rgba(250, 204, 21, 0.7);
+      background: linear-gradient(135deg, rgba(212, 175, 55, 0.24), rgba(2, 132, 199, 0.22));
+      box-shadow: 0 0 14px rgba(212, 175, 55, 0.28);
+    }
+    .tab-pill.glow.active {
+      background: linear-gradient(135deg, #fde047, #d4af37);
+      color: #111827;
+      box-shadow: 0 0 18px rgba(253, 224, 71, 0.55);
+    }
+
+    .portal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .portal-tile {
+      display: flex; flex-direction: column; gap: 6px; padding: 14px;
+      border-radius: 16px; text-decoration: none; color: var(--text);
+      background: linear-gradient(145deg, rgba(34, 46, 79, 0.95), rgba(14, 116, 144, 0.25));
+      border: 1px solid rgba(253, 224, 71, 0.45);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.14);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .portal-tile:hover { transform: translateY(-2px); box-shadow: 0 0 24px rgba(253, 224, 71, 0.35); }
+    .portal-tile strong { color: #fde047; font-size: 14px; }
+    .portal-tile span { font-size: 12px; color: #dbeafe; }
+    .portal-frame {
+      width: 100%; height: 540px; border: 1px solid var(--border);
+      border-radius: 14px; background: #090e1a; margin-top: 10px;
+    }
 
     .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin-bottom: 14px; }
     .stat-box { background: var(--panel); border: 1px solid var(--border); border-radius: 15px; padding: 12px 14px; }
@@ -186,7 +221,7 @@
 
     .gate-backdrop {
       position: fixed; inset: 0; z-index: 90;
-      background: rgba(6, 10, 20, 0.92); backdrop-filter: blur(8px);
+      background: #060a14;
       display: flex; align-items: center; justify-content: center; padding: 16px;
     }
     .gate-card {
@@ -196,29 +231,28 @@
     }
   </style>
 </head>
-<body>
+<body class="admin-locked">
   <div class="gate-backdrop" id="adminGateModal">
     <div class="gate-card">
       <div class="card-title">
-        <span>بوابة صلاحيات الإدارة العليا (SANAD Admin)</span>
-        <span class="badge on">معزولة</span>
+        <span>بوابة صلاحيات الإدارة العليا</span>
+        <span class="badge on">مخفية عن العملاء</span>
       </div>
       <div class="muted" style="font-size:12.5px;line-height:1.6;">
-        هذه الجلسة منفصلة تماماً عن بوابة العملاء (<code>index.html</code>). أدخل مفتاح الإدارة أو فعّل جلسة المشرف المحلية.
+        الوصول محصور بالمشرفين المخوّلين فقط. لن يتم إظهار أي بيانات أو أدوات إدارية بدون جلسة مفعّلة.
       </div>
       <label for="adminKeyInp">مفتاح الإدارة (Admin Key / Token)</label>
-      <input id="adminKeyInp" class="ltr" type="password" placeholder="أدخل مفتاح الإدارة (اختياري للوضع المحلي)" />
+      <input id="adminKeyInp" class="ltr" type="password" autocomplete="off" placeholder="أدخل مفتاح الإدارة" />
       <label for="adminOperatorInp">اسم المشرف / المعرّف</label>
-      <input id="adminOperatorInp" type="text" placeholder="مثال: المشرف العام - سند" />
+      <input id="adminOperatorInp" type="text" autocomplete="off" placeholder="مثال: المشرف العام" />
       <div class="row">
         <button type="button" class="gold" id="adminUnlockBtn" style="flex:1;">دخول بصلاحيات كاملة</button>
-        <a href="/" class="nav-btn">العودة للعملاء</a>
       </div>
       <div class="muted" id="adminGateMsg" style="font-size:11.5px;margin-top:8px;color:#fde68a;"></div>
     </div>
   </div>
 
-  <header class="topbar">
+  <header class="topbar" aria-hidden="true">
     <div class="brand-wrap">
       <div class="brand-logo">
         <img src="/icon-192.png?v=20261226" alt="SANAD Admin" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
@@ -226,24 +260,22 @@
       </div>
       <div>
         <h1 class="brand-title">لوحة إدارة منظومة سند · صلاحيات واسعة</h1>
-        <div class="brand-sub" id="adminSessionSub">جلسة إدارة مستقلة • 88-Series</div>
+        <div class="brand-sub" id="adminSessionSub">جلسة إدارة مستقلة • 88-Series • الدعم 88888888</div>
       </div>
     </div>
     <div class="nav-actions">
-      <a href="/" class="nav-btn" target="_blank" rel="noopener">واجهة العملاء</a>
-      <a href="/onboarding" class="nav-btn">الاشتراك</a>
       <button type="button" class="nav-btn gold" id="refreshAllBtn">تحديث فوري</button>
-      <button type="button" class="nav-btn" id="lockAdminBtn">قفل الإدارة</button>
+      <button type="button" class="nav-btn" id="lockAdminBtn">قفل وإخفاء</button>
     </div>
   </header>
 
-  <main class="wrap">
+  <main class="wrap" aria-hidden="true">
     <div class="admin-signal-bar" role="region" aria-label="حالة المنظومة والمشاركة">
       <span class="led-pill amber" id="led-server-status"><span class="led-dot"></span><span class="led-label">فحص السيرفر...</span></span>
       <span class="led-pill amber" id="led-sync-status"><span class="led-dot"></span><span class="led-label">مزامنة البروتوكول</span></span>
       <span class="led-pill amber" id="led-latency-status"><span class="led-dot"></span><span class="led-label ltr">-- ms</span></span>
-      <a href="/studio" class="suite-link studio">استوديو سند</a>
-      <a href="https://my-server-t0s5.onrender.com" target="_blank" rel="noopener" class="suite-link render">سحابة التشغيل</a>
+      <a href="/studio" target="_blank" rel="noopener noreferrer" class="suite-link studio">استوديو سند</a>
+      <a href="https://my-server-t0s5.onrender.com" target="_blank" rel="noopener noreferrer" class="suite-link render">سحابة التشغيل</a>
       <button type="button" class="suite-link sanad-share" data-sanad-share>
         <span class="sanad-share-label">مشاركة سند</span>
       </button>
@@ -255,6 +287,8 @@
 
     <nav class="admin-tabs" role="tablist">
       <button type="button" class="tab-pill active" data-admin-tab="overview">نظرة عامة وبورصة</button>
+      <button type="button" class="tab-pill glow" data-admin-tab="portals">شاشات العملاء واستوديو سند</button>
+      <button type="button" class="tab-pill glow" data-admin-tab="broadcast">مركز البث المباشر</button>
       <button type="button" class="tab-pill" data-admin-tab="users">المتواجدون والمفعّلون</button>
       <button type="button" class="tab-pill" data-admin-tab="cards">الأرقام والبطاقات (88)</button>
       <button type="button" class="tab-pill" data-admin-tab="moderation">الرقابة والبث والرسائل</button>
@@ -308,6 +342,55 @@
       </div>
     </section>
 
+    <!-- جديد 1: شاشات العملاء واستوديو سند المضيئة -->
+    <section id="panel-portals" class="admin-panel hidden">
+      <div class="card">
+        <h2 class="card-title">
+          <span>الدخول المضيء إلى شاشات العملاء واستوديو سند (للمشرف فقط)</span>
+          <span class="badge on">مباشر</span>
+        </h2>
+        <div class="portal-grid">
+          <a href="/" target="_blank" rel="noopener noreferrer" class="portal-tile">
+            <strong>بوابة العملاء الرئيسية (/)</strong>
+            <span>فتح واجهة العملاء في نافذة جديدة</span>
+          </a>
+          <a href="/client.html" target="_blank" rel="noopener noreferrer" class="portal-tile">
+            <strong>تطبيق عميل سند (client.html)</strong>
+            <span>المحادثات المشفرة والاتصال والراديو</span>
+          </a>
+          <a href="/studio" target="_blank" rel="noopener noreferrer" class="portal-tile">
+            <strong>استوديو سند (/studio)</strong>
+            <span>إدارة الإنتاج والبث والوسائط</span>
+          </a>
+          <a href="/onboarding" target="_blank" rel="noopener noreferrer" class="portal-tile">
+            <strong>صفحة الاشتراك والتفعيل</strong>
+            <span>إصدار وتفعيل أرقام 88 للعملاء</span>
+          </a>
+        </div>
+        <div class="row">
+          <button type="button" class="gold" data-preview-url="/">معاينة بوابة العملاء</button>
+          <button type="button" class="sky" data-preview-url="/client.html">معاينة عميل سند</button>
+          <button type="button" class="crimson" data-preview-url="/studio">معاينة استوديو سند</button>
+          <button type="button" class="sec" data-preview-url="">إخفاء المعاينة</button>
+        </div>
+        <iframe id="portalPreviewFrame" class="portal-frame hidden" sandbox="allow-scripts allow-same-origin allow-forms" title="معاينة شاشة العملاء أو استوديو سند"></iframe>
+      </div>
+    </section>
+
+    <!-- جديد 2: مركز البث المباشر للعملاء -->
+    <section id="panel-broadcast" class="admin-panel hidden">
+      <div class="card">
+        <h2 class="card-title">مركز البث الفوري والرقابة على وصول العملاء</h2>
+        <label for="urgentBroadcastInp">رسالة بث عاجلة تظهر لجميع العملاء (قناة + عام + فوري)</label>
+        <textarea id="urgentBroadcastInp" placeholder="اكتب تنبيهاً عاجلاً أو إعلاناً رسمياً من خط الدعم 88888888..."></textarea>
+        <div class="row">
+          <button type="button" class="gold" id="sendUrgentBroadcastBtn">بث فوري للعملاء</button>
+          <button type="button" class="sky" id="pingClientSyncBtn">اختبار مزامنة العملاء</button>
+        </div>
+        <div class="list-box" id="broadcastHistoryBox"></div>
+      </div>
+    </section>
+
     <!-- 2. المتواجدون والمفعّلون وغير المفعّلين -->
     <section id="panel-users" class="admin-panel hidden">
       <div class="card">
@@ -336,8 +419,8 @@
       <div class="grid-2">
         <div class="card">
           <h2 class="card-title">إصدار بطاقة / رقم 88 والتحقق</h2>
-          <label for="verifyCardInp">فحص رقم بطاقة أو رقم الدعم (88885059)</label>
-          <input id="verifyCardInp" class="ltr" type="text" placeholder="88142910 أو 88887777 أو 88885059" />
+          <label for="verifyCardInp">فحص رقم بطاقة أو رقم الدعم (88888888)</label>
+          <input id="verifyCardInp" class="ltr" type="text" placeholder="88142910 أو 88887777 أو 88888888" />
           <div class="row">
             <button type="button" class="sky" id="verifyCardBtn">تحقق من البطاقة</button>
             <button type="button" class="danger" id="resetCardsBtn">تصفير آمن (مؤكد)</button>
@@ -368,7 +451,7 @@
         <div class="card">
           <h2 class="card-title">إدارة القسائم غير المفعّلة</h2>
           <div class="row" style="margin-top:0;">
-            <input id="newVoucherCodeInp" class="ltr" type="text" placeholder="كود قسيمة (مثلاً SND-NEW-2026)" style="flex:1;margin-top:0;" />
+            <input id="newVoucherCodeInp" class="ltr" type="text" placeholder="كود قسيمة (مثلاً SND-NEW-2027)" style="flex:1;margin-top:0;" />
             <button type="button" class="sky" id="addPendingVoucherBtn">إضافة كغير مفعّل</button>
           </div>
           <div class="list-box" id="vouchersListBox"></div>
@@ -454,7 +537,8 @@
 
       const ADMIN_SESSION_KEY = 'sanad_admin_session_v1';
       const ADMIN_STORE_KEY = 'sanad_admin_store_v1';
-      const SUPPORT_LINE = '88885059';
+      const CLIENT_BROADCAST_KEY = 'sanad_admin_broadcast_v1';
+      const SUPPORT_LINE = '88888888';
       const TIER_PREFIX = {
         TIER_1_VIP_10: '8888',
         TIER_2_5: '885',
@@ -478,6 +562,12 @@
       let currentUserFilter = 'all';
       let currentFilteredRows = [];
       let latestSnapshot = { cards: [], messages: [], onlineIds: [], radioLive: false };
+      let broadcastChannel = null;
+      try {
+        if (typeof BroadcastChannel !== 'undefined') {
+          broadcastChannel = new BroadcastChannel('sanad_admin_channel');
+        }
+      } catch (_) {}
 
       const defaultPolicies = () => ({
         allowSignup: true,
@@ -493,10 +583,11 @@
             suspendedCodes: Array.isArray(raw.suspendedCodes) ? raw.suspendedCodes : [],
             inactiveVouchers: Array.isArray(raw.inactiveVouchers) ? raw.inactiveVouchers : [],
             auditLogs: Array.isArray(raw.auditLogs) ? raw.auditLogs : [],
+            broadcasts: Array.isArray(raw.broadcasts) ? raw.broadcasts : [],
             policies: Object.assign(defaultPolicies(), raw.policies || {})
           };
         } catch (_) {
-          return { suspendedCodes: [], inactiveVouchers: [], auditLogs: [], policies: defaultPolicies() };
+          return { suspendedCodes: [], inactiveVouchers: [], auditLogs: [], broadcasts: [], policies: defaultPolicies() };
         }
       };
 
@@ -596,6 +687,72 @@
             body: JSON.stringify({ sanadCode, active, suspended: !active, source: 'admin_portal' })
           });
         } catch (_) {}
+      };
+
+      const dispatchClientNotice = async (text, channel = 'channel:admin') => {
+        const payload = {
+          id: 'adm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          threadId: channel,
+          senderId: SUPPORT_LINE,
+          from: SUPPORT_LINE,
+          to: 'broadcast',
+          text,
+          ts: Date.now()
+        };
+        try {
+          localStorage.setItem(CLIENT_BROADCAST_KEY, JSON.stringify(payload));
+          broadcastChannel?.postMessage({ type: 'SANAD_ADMIN_BROADCAST', payload });
+        } catch (_) {}
+
+        const endpoints = [
+          { url: '/api/messages/send', body: Object.assign({}, payload, { broadcast: true }) },
+          { url: '/api/admin/broadcast', body: payload }
+        ];
+        const results = [];
+        for (const ep of endpoints) {
+          try {
+            const res = await fetchWithTimeout(ep.url, {
+              method: 'POST',
+              headers: buildHeaders(),
+              body: JSON.stringify(ep.body)
+            });
+            const data = await res.json().catch(() => ({}));
+            results.push({ url: ep.url, ok: res.ok && data.ok !== false, data });
+          } catch (e) {
+            results.push({ url: ep.url, ok: false, error: String(e) });
+          }
+        }
+        const st = loadAdminStore();
+        st.broadcasts.unshift({
+          id: payload.id,
+          channel,
+          text,
+          ts: new Date().toLocaleString('ar'),
+          delivered: results.some((r) => r.ok)
+        });
+        st.broadcasts = st.broadcasts.slice(0, 60);
+        saveAdminStore(st);
+        renderBroadcastHistory();
+        return results;
+      };
+
+      const renderBroadcastHistory = () => {
+        const box = document.getElementById('broadcastHistoryBox');
+        if (!box) return;
+        const list = loadAdminStore().broadcasts || [];
+        if (!list.length) {
+          box.innerHTML = '<div class="item-row">لم يتم إرسال بث إداري بعد.</div>';
+          return;
+        }
+        box.innerHTML = list.map((b) => `
+          <div class="item-row">
+            <div style="min-width:0;flex:1;">
+              <strong>${esc(b.channel)}</strong>: <span>${esc(b.text)}</span>
+              <div class="muted" style="font-size:11px;">${esc(b.ts)}</div>
+            </div>
+            <span class="badge ${b.delivered ? 'on' : 'suspended'}">${b.delivered ? 'وصل للسيرفر' : 'محلي فقط'}</span>
+          </div>
+        `).join('');
       };
 
       const renderTicker = () => {
@@ -817,10 +974,20 @@
       const clearPollTimer = () => { if (pollTimeoutId) { clearTimeout(pollTimeoutId); pollTimeoutId = null; } };
       const scheduleNextProbe = (delayMs) => {
         clearPollTimer();
-        if (document.hidden) return;
+        if (document.hidden || !getAdminSession().unlocked) return;
         const polSec = Number(loadAdminStore().policies.pollSec || 15);
         const ms = delayMs || Math.max(5, polSec) * 1000;
         pollTimeoutId = setTimeout(() => { pollTimeoutId = null; probeServer(); }, ms);
+      };
+
+      const lockAdminCompletely = (reason = '') => {
+        clearPollTimer();
+        if (idleTimerId) { clearTimeout(idleTimerId); idleTimerId = null; }
+        const frame = document.getElementById('portalPreviewFrame');
+        if (frame) { frame.src = 'about:blank'; frame.classList.add('hidden'); }
+        setAdminSession({ unlocked: false });
+        syncGateUi();
+        if (reason) setLog(reason);
       };
 
       const resetIdleLock = () => {
@@ -830,14 +997,12 @@
         const mins = Number(loadAdminStore().policies.lockMinutes ?? 15);
         if (!mins) return;
         idleTimerId = setTimeout(() => {
-          setAdminSession({ unlocked: false });
-          syncGateUi();
-          setLog('تم قفل جلسة الإدارة تلقائياً بسبب الخمول.');
+          lockAdminCompletely('تم قفل وإخفاء جلسة الإدارة تلقائياً بسبب الخمول.');
         }, mins * 60 * 1000);
       };
 
       const probeServer = async () => {
-        if (isProbing) return;
+        if (!getAdminSession().unlocked || isProbing) return;
         isProbing = true;
         const serverEl = document.getElementById('led-server-status');
         const syncEl = document.getElementById('led-sync-status');
@@ -930,6 +1095,37 @@
         });
       });
 
+      document.querySelectorAll('[data-preview-url]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const url = btn.getAttribute('data-preview-url') || '';
+          const frame = document.getElementById('portalPreviewFrame');
+          if (!frame) return;
+          if (!url) {
+            frame.src = 'about:blank';
+            frame.classList.add('hidden');
+          } else {
+            frame.src = url;
+            frame.classList.remove('hidden');
+          }
+        });
+      });
+
+      document.getElementById('sendUrgentBroadcastBtn')?.addEventListener('click', async () => {
+        const inp = document.getElementById('urgentBroadcastInp');
+        const text = (inp?.value || '').trim();
+        if (!text) return;
+        const res = await dispatchClientNotice(text, 'broadcast:all');
+        if (inp) inp.value = '';
+        appendAudit('بث فوري للعملاء', text.slice(0, 45));
+        setLog('تم إرسال البث الفوري للعملاء:\n' + JSON.stringify(res, null, 2));
+        await probeServer();
+      });
+
+      document.getElementById('pingClientSyncBtn')?.addEventListener('click', async () => {
+        const res = await dispatchClientNotice('تحديث مزامنة منظومة سند', 'channel:admin');
+        setLog('نتيجة اختبار مزامنة العملاء:\n' + JSON.stringify(res, null, 2));
+      });
+
       document.querySelectorAll('[data-user-filter]').forEach((btn) => {
         btn.addEventListener('click', () => {
           currentUserFilter = btn.getAttribute('data-user-filter') || 'all';
@@ -961,17 +1157,25 @@
       });
       document.getElementById('exportFilteredCsvBtn')?.addEventListener('click', () => exportCsvRows(currentFilteredRows, 'sanad_filtered_users'));
 
-      // بوابة الإدارة
+      // بوابة الإدارة المخفية
       const syncGateUi = () => {
         const sess = getAdminSession();
+        const unlocked = Boolean(sess && sess.unlocked);
         const modal = document.getElementById('adminGateModal');
+        const hdr = document.querySelector('header.topbar');
+        const main = document.querySelector('main.wrap');
         const sub = document.getElementById('adminSessionSub');
-        if (sess.unlocked) {
+        document.body.classList.toggle('admin-locked', !unlocked);
+        if (unlocked) {
           modal?.classList.add('hidden');
-          if (sub) sub.textContent = `المشرف: ${sess.operator || 'إدارة سند'} • جلسة معزولة`;
+          hdr?.removeAttribute('aria-hidden');
+          main?.removeAttribute('aria-hidden');
+          if (sub) sub.textContent = `المشرف: ${sess.operator || 'إدارة سند'} • جلسة معزولة • الدعم ${SUPPORT_LINE}`;
           resetIdleLock();
         } else {
           modal?.classList.remove('hidden');
+          hdr?.setAttribute('aria-hidden', 'true');
+          main?.setAttribute('aria-hidden', 'true');
           if (idleTimerId) { clearTimeout(idleTimerId); idleTimerId = null; }
         }
       };
@@ -979,14 +1183,20 @@
       document.getElementById('adminUnlockBtn')?.addEventListener('click', () => {
         const adminKey = (document.getElementById('adminKeyInp')?.value || '').trim();
         const operator = (document.getElementById('adminOperatorInp')?.value || '').trim() || 'المشرف العام';
+        if (!adminKey) {
+          const msg = document.getElementById('adminGateMsg');
+          if (msg) msg.textContent = 'أدخل مفتاح الإدارة لفتح الجلسة.';
+          return;
+        }
         setAdminSession({ unlocked: true, adminKey, operator, at: Date.now() });
+        const keyInp = document.getElementById('adminKeyInp');
+        if (keyInp) keyInp.value = '';
         syncGateUi();
         appendAudit('دخول الإدارة', operator);
         probeServer();
       });
       document.getElementById('lockAdminBtn')?.addEventListener('click', () => {
-        setAdminSession({ unlocked: false });
-        syncGateUi();
+        lockAdminCompletely('تم قفل وإخفاء شاشة الإدارة.');
       });
 
       // أزرار العمليات
@@ -1028,11 +1238,18 @@
         const name = (nameInp?.value || '').trim() || 'مشترك سند';
         const tier = tierSel?.value || 'TIER_5_1';
         const sanadCode = generate88Number(tier, customInp?.value || '');
-        const res = await fetchWithTimeout('/api/contacts/upsert', {
+        let res = await fetchWithTimeout('/api/contacts/upsert', {
           method: 'POST', headers: buildHeaders(),
-          body: JSON.stringify({ sanadCode, name, tier, country: 'YE', permanent: true, source: 'admin_portal' })
+          body: JSON.stringify({ sanadCode, name, tier, country: 'YE', permanent: true, active: true, source: 'admin_portal' })
         });
-        const data = await res.json().catch(() => ({}));
+        let data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok === false) {
+          res = await fetchWithTimeout('/api/cards/issue', {
+            method: 'POST', headers: buildHeaders(),
+            body: JSON.stringify({ sanadNumber: sanadCode, ownerCode: SUPPORT_LINE, planId: tier, fullName: name, country: 'YE' })
+          });
+          data = await res.json().catch(() => ({}));
+        }
         if (res.ok && data && data.ok !== false) {
           if (nameInp) nameInp.value = '';
           if (customInp) customInp.value = '';
@@ -1054,7 +1271,7 @@
           try {
             await fetchWithTimeout('/api/contacts/upsert', {
               method: 'POST', headers: buildHeaders(),
-              body: JSON.stringify(Object.assign({}, item, { permanent: true, source: 'admin_batch' }))
+              body: JSON.stringify(Object.assign({}, item, { permanent: true, active: true, source: 'admin_batch' }))
             });
           } catch (_) {}
         }
@@ -1076,17 +1293,14 @@
         const inp = document.getElementById('adminMsgInp');
         const text = (inp?.value || '').trim();
         if (!text) return;
-        const res = await fetchWithTimeout('/api/messages/send', {
-          method: 'POST', headers: buildHeaders(),
-          body: JSON.stringify({ threadId: 'channel:admin', senderId: SUPPORT_LINE, from: SUPPORT_LINE, text })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data && data.ok !== false) {
+        const results = await dispatchClientNotice(text, 'channel:admin');
+        const okAny = results.some((r) => r.ok);
+        if (okAny) {
           if (inp) inp.value = '';
           appendAudit('بث رسالة إدارية', text.slice(0, 40));
-          setLog('تم إرسال الرسالة الإدارية بنجاح.');
+          setLog('تم إرسال الرسالة الإدارية ومزامنتها للعملاء بنجاح.');
           await probeServer();
-        } else setLog((data && (data.message || data.error)) || 'تعذر إرسال الرسالة.');
+        } else setLog('تعذر إرسال الرسالة عبر السيرفر، تم حفظها محلياً:\n' + JSON.stringify(results, null, 2));
       });
 
       document.getElementById('savePoliciesBtn')?.addEventListener('click', async () => {
@@ -1152,16 +1366,22 @@
       });
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) clearPollTimer();
-        else probeServer();
+        else if (getAdminSession().unlocked) probeServer();
       });
-      window.addEventListener('pagehide', () => { clearPollTimer(); if (idleTimerId) clearTimeout(idleTimerId); });
+      window.addEventListener('pagehide', () => {
+        clearPollTimer();
+        if (idleTimerId) clearTimeout(idleTimerId);
+        const frame = document.getElementById('portalPreviewFrame');
+        if (frame) frame.src = 'about:blank';
+      });
 
       renderTicker();
       renderPoliciesForm();
       syncGateUi();
       renderVouchers();
+      renderBroadcastHistory();
       renderAuditLog();
-      probeServer();
+      if (getAdminSession().unlocked) probeServer();
     })();
   </script>
 </body>

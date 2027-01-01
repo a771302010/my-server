@@ -27,6 +27,10 @@ const AI_COST_PER_1K_TOKENS_USD = Number(process.env.SANAD_AI_COST_PER_1K_USD ||
 
 const SERVER_DIR = __dirname;
 
+function hasIndexHtml(dir) {
+  return fs.existsSync(path.join(dir, "index.html"));
+}
+
 function resolveAppRoot() {
   const candidates = [
     SERVER_DIR,
@@ -35,17 +39,21 @@ function resolveAppRoot() {
     path.resolve(SERVER_DIR, "../../.."),
     path.resolve(SERVER_DIR, "../../../..")
   ];
+
+  // أولوية للمجلد الذي يضم واجهة v136 أو public/index.html
   for (const dir of candidates) {
     const pub = path.join(dir, "public");
     if (
-      (fs.existsSync(pub) && (
-        fs.existsSync(path.join(pub, "index.html")) ||
-        fs.existsSync(path.join(pub, "sanad-v136-preview", "index.html")) ||
-        fs.existsSync(path.join(pub, "admin", "index.html"))
-      )) ||
-      fs.existsSync(path.join(dir, "package.json")) ||
-      fs.existsSync(path.join(dir, "index.html"))
+      hasIndexHtml(path.join(pub, "sanad-v136-preview")) ||
+      hasIndexHtml(pub) ||
+      hasIndexHtml(path.join(pub, "admin"))
     ) {
+      return dir;
+    }
+  }
+
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, "package.json")) || hasIndexHtml(dir)) {
       return dir;
     }
   }
@@ -54,9 +62,21 @@ function resolveAppRoot() {
 
 const APP_ROOT = resolveAppRoot();
 const PUBLIC_DIR = path.join(APP_ROOT, "public");
-const CLIENT_DIR = process.env.SANAD_CLIENT_DIR
-  ? (path.isAbsolute(process.env.SANAD_CLIENT_DIR) ? process.env.SANAD_CLIENT_DIR : path.join(APP_ROOT, process.env.SANAD_CLIENT_DIR))
-  : path.join(PUBLIC_DIR, "sanad-v136-preview");
+
+function resolveClientDir() {
+  if (process.env.SANAD_CLIENT_DIR) {
+    const custom = path.isAbsolute(process.env.SANAD_CLIENT_DIR)
+      ? process.env.SANAD_CLIENT_DIR
+      : path.join(APP_ROOT, process.env.SANAD_CLIENT_DIR);
+    if (fs.existsSync(custom)) return custom;
+  }
+  const v136Dir = path.join(PUBLIC_DIR, "sanad-v136-preview");
+  if (hasIndexHtml(v136Dir)) return v136Dir;
+  if (hasIndexHtml(PUBLIC_DIR)) return PUBLIC_DIR;
+  return v136Dir;
+}
+
+const CLIENT_DIR = resolveClientDir();
 const ADMIN_DIR = path.join(PUBLIC_DIR, "admin");
 const SANAD_DIR = path.join(PUBLIC_DIR, "sanad");
 const STUDIO_DIR = path.join(PUBLIC_DIR, "studio");
@@ -1154,7 +1174,7 @@ const server = http.createServer(async (req, res) => {
     const rtc = buildIceServers();
     return sendJson(res, 200, {
       ok: true, service: "sanad-core-backend", epoch: db.meta?.epoch || "", resetCount: db.meta?.resetCount || 0,
-      reservedAdminCount: RESERVED_ADMIN_NUMBERS.size, appRoot: APP_ROOT,
+      reservedAdminCount: RESERVED_ADMIN_NUMBERS.size, appRoot: APP_ROOT, clientDir: CLIENT_DIR,
       clientDirExists: fs.existsSync(CLIENT_DIR), adminDirExists: fs.existsSync(ADMIN_DIR),
       studioDirExists: fs.existsSync(STUDIO_DIR), sanadDirExists: fs.existsSync(SANAD_DIR),
       uploadsDirExists: fs.existsSync(UPLOADS_DIR), devVouchers: ALLOW_DEV_VOUCHERS, adminConfigured: Boolean(ADMIN_KEY),
@@ -1767,7 +1787,8 @@ const server = http.createServer(async (req, res) => {
     if (serveClientFile(pathname, res, isHead)) return;
   }
 
-  return sendJson(res, 404, { error: "المسار غير موجود" }, isHead);
+  console.warn(`404 مسار غير موجود: ${req.method} ${pathname}`);
+  return sendJson(res, 404, { error: "المسار غير موجود", path: pathname }, isHead);
 });
 
 server.on("upgrade", (req, socket) => {

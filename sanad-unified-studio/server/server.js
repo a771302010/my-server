@@ -54,6 +54,15 @@ const PUBLIC_DIR = resolveExistingDir(
   path.join(STUDIO_DIR, "public")
 );
 
+const STUDIO_WEB_DIR = resolveExistingDir(
+  [
+    path.join(STUDIO_DIR, "studio-web"),
+    path.join(PUBLIC_DIR, "studio-web"),
+    path.join(ROOT_DIR, "studio-web")
+  ],
+  path.join(STUDIO_DIR, "studio-web")
+);
+
 const RADIO_DIR = resolveExistingDir(
   [
     path.join(PUBLIC_DIR, "radio"),
@@ -118,6 +127,10 @@ function cleanSanadCode(raw = "") {
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
     .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
     .replace(/[^\d]/g, "");
+}
+
+function isReservedAdmin(num) {
+  return RESERVED_ADMIN_NUMBERS.has(cleanSanadCode(num));
 }
 
 function isValid88Format(num) {
@@ -259,7 +272,7 @@ function generateUnique88Card(tierKey = "T1", requestedCode = "") {
   const existingSet = new Set(store.contacts.map((c) => cleanSanadCode(c.sanadCode)));
 
   const cleanReq = cleanSanadCode(requestedCode);
-  if (/^88\d{4,10}$/.test(cleanReq) && !existingSet.has(cleanReq) && !RESERVED_ADMIN_NUMBERS.has(cleanReq)) {
+  if (/^88\d{4,10}$/.test(cleanReq) && !existingSet.has(cleanReq) && !isReservedAdmin(cleanReq)) {
     return cleanReq;
   }
 
@@ -272,11 +285,11 @@ function generateUnique88Card(tierKey = "T1", requestedCode = "") {
       tail += String(crypto.randomInt(0, 10));
     }
     const candidate = `${prefix}${tail}`.slice(0, 8);
-    if (!existingSet.has(candidate) && !RESERVED_ADMIN_NUMBERS.has(candidate)) return candidate;
+    if (!existingSet.has(candidate) && !isReservedAdmin(candidate)) return candidate;
   }
 
   const fallback = `${prefix}${String(Date.now()).slice(-needed)}`.slice(0, 8);
-  return RESERVED_ADMIN_NUMBERS.has(fallback) ? `${prefix}${crypto.randomInt(10000, 99999)}`.slice(0, 8) : fallback;
+  return isReservedAdmin(fallback) ? `${prefix}${crypto.randomInt(10000, 99999)}`.slice(0, 8) : fallback;
 }
 
 function upsertCardRecord({ sanadCode, name, country, email, phone, tier, source = "sanad_card_88" }) {
@@ -331,6 +344,7 @@ app.use((req, res, next) => {
   res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization,x-sanad-id,x-sanad-token,Range");
   res.setHeader("Access-Control-Expose-Headers", "Content-Range,Accept-Ranges,Content-Length");
   res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
   if (req.method === "OPTIONS") return res.sendStatus(204);
   next();
 });
@@ -341,18 +355,25 @@ if (!fs.existsSync(AUDIO_UPLOADS_DIR)) fs.mkdirSync(AUDIO_UPLOADS_DIR, { recursi
 
 app.use("/radio", express.static(RADIO_DIR));
 app.use(express.static(PUBLIC_DIR));
+if (fs.existsSync(STUDIO_WEB_DIR)) {
+  app.use("/studio-web", express.static(STUDIO_WEB_DIR));
+}
 if (fs.existsSync(STUDIO_DIR)) {
   app.use("/studio-assets", express.static(STUDIO_DIR));
 }
 
 function sendPublicHtml(res, fileName, fallbackText) {
   const candidatePaths = [
+    path.join(PUBLIC_DIR, "sanad-v136-preview", fileName),
     path.join(PUBLIC_DIR, fileName),
+    path.join(STUDIO_WEB_DIR, fileName),
     path.join(STUDIO_DIR, fileName),
     path.join(ROOT_DIR, "public", fileName)
   ];
   for (const targetPath of candidatePaths) {
-    if (fs.existsSync(targetPath)) return res.sendFile(targetPath);
+    if (fs.existsSync(targetPath) && fs.statSync(targetPath).isFile()) {
+      return res.sendFile(targetPath);
+    }
   }
   return res.status(200).send(fallbackText);
 }
@@ -361,7 +382,21 @@ app.get("/", (req, res) => sendPublicHtml(res, "index.html", "SANAD Unified Serv
 app.get("/client", (req, res) => sendPublicHtml(res, "client.html", "SANAD Client"));
 app.get("/admin", (req, res) => sendPublicHtml(res, "admin.html", "SANAD Admin"));
 app.get("/studio", (req, res) => sendPublicHtml(res, "studio.html", "SANAD Studio"));
-app.get("/onboarding", (req, res) => sendPublicHtml(res, "client.html", "SANAD Onboarding"));
+app.get("/onboarding", (req, res) => sendPublicHtml(res, "onboarding.html", "SANAD Onboarding"));
+
+app.head("/health", (req, res) => res.status(200).end());
+app.get("/health", (req, res) => {
+  const rtc = buildIceServers();
+  res.json({
+    ok: true,
+    service: "SANAD-UNIFIED",
+    publicExists: fs.existsSync(PUBLIC_DIR),
+    studioWebExists: fs.existsSync(STUDIO_WEB_DIR),
+    radioExists: fs.existsSync(RADIO_DIR),
+    turnConfigured: rtc.turnConfigured,
+    wsClients: clients.size
+  });
+});
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ noServer: true });
@@ -538,7 +573,11 @@ app.post("/api/upload/audio", async (req, res) => {
     const baseMime = mimeType.split(";")[0].trim();
     const ext = ALLOWED_AUDIO_MIMES.get(baseMime) || "m4a";
     const audioId = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${ext}`;
-    const filePath = path.join(AUDIO_UPLOADS_DIR, audioId);
+    const filePath = path.resolve(AUDIO_UPLOADS_DIR, audioId);
+    const rootAudio = path.resolve(AUDIO_UPLOADS_DIR);
+    if (!filePath.startsWith(rootAudio + path.sep)) {
+      return res.status(403).json({ ok: false, error: "FORBIDDEN_PATH" });
+    }
 
     fs.writeFileSync(filePath, buffer);
     const url = `/api/uploads/audio/${audioId}`;
@@ -560,8 +599,9 @@ function serveAudioFile(req, res) {
   if (!safeName || safeName !== String(req.params.id || "")) {
     return res.status(400).json({ ok: false, error: "INVALID_AUDIO_ID" });
   }
-  const filePath = path.join(AUDIO_UPLOADS_DIR, safeName);
-  if (!fs.existsSync(filePath)) {
+  const filePath = path.resolve(AUDIO_UPLOADS_DIR, safeName);
+  const rootAudio = path.resolve(AUDIO_UPLOADS_DIR);
+  if (!filePath.startsWith(rootAudio + path.sep) || !fs.existsSync(filePath)) {
     return res.status(404).json({ ok: false, error: "AUDIO_NOT_FOUND" });
   }
 
@@ -621,7 +661,32 @@ app.get("/api/health", (req, res) => {
     wsClients: clients.size,
     onlineSanadIds: getOnlineSanadIds(),
     turnConfigured: rtc.turnConfigured,
+    publicExists: fs.existsSync(PUBLIC_DIR),
+    studioWebExists: fs.existsSync(STUDIO_WEB_DIR),
     radio: normalizeRadio(store.radio)
+  });
+});
+
+app.get("/api/system/status", (req, res) => {
+  const rtc = buildIceServers();
+  res.json({
+    ok: true,
+    serverConnected: true,
+    databaseConnected: fs.existsSync(DATA_FILE),
+    turnConfigured: rtc.turnConfigured,
+    wsClients: clients.size,
+    contactsCount: store.contacts.length,
+    messagesCount: store.messages.length,
+    updatedAt: new Date().toISOString()
+  });
+});
+
+app.get("/api/version", (req, res) => {
+  res.json({
+    ok: true,
+    service: "SANAD-UNIFIED",
+    version: "v136-studio-merged",
+    port: PORT
   });
 });
 
@@ -830,6 +895,7 @@ app.post("/api/otp/verify", (req, res) => {
   if (challengeId && otpChallenges.has(challengeId)) {
     const item = otpChallenges.get(challengeId);
     if (!item || Date.now() > item.expiresAt) {
+      otpChallenges.delete(challengeId);
       return res.json({ ok: true, verified: false });
     }
     otpChallenges.delete(challengeId);
@@ -1250,6 +1316,10 @@ wss.on("connection", (ws) => {
 });
 
 const pingInterval = setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of otpChallenges.entries()) {
+    if (!v || now > Number(v.expiresAt || 0)) otpChallenges.delete(k);
+  }
   for (const sock of clients) {
     if (sock.readyState !== 1) {
       clients.delete(sock);
@@ -1271,19 +1341,24 @@ const pingInterval = setInterval(() => {
 
 if (pingInterval.unref) pingInterval.unref();
 
-process.on("SIGINT", () => {
+function shutdown(sig) {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  clearInterval(pingInterval);
   persistStoreNow();
   server.close(() => process.exit(0));
-});
+  setTimeout(() => process.exit(0), 3000).unref();
+}
 
-process.on("SIGTERM", () => {
-  persistStoreNow();
-  server.close(() => process.exit(0));
-});
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
 
 server.listen(PORT, HOST, () => {
   console.log(`SANAD Unified Server listening on http://${HOST}:${PORT}`);
   console.log(`Public dir: ${PUBLIC_DIR}`);
+  console.log(`Studio web dir: ${STUDIO_WEB_DIR}`);
   console.log(`Audio uploads dir: ${AUDIO_UPLOADS_DIR}`);
   console.log(`Data file: ${DATA_FILE}`);
 });

@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0f172a">
+  <meta name="referrer" content="no-referrer">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -96,9 +97,11 @@
         <div class="topbar-status">
           <span id="network-indicator" class="pill pill-offline" aria-live="polite" data-i18n="offline">غير متصل</span>
           <span id="sync-indicator" class="pill pill-accent" aria-live="polite" data-i18n="local_sync">مزامنة محلية</span>
+          <span id="auto-update-badge" class="pill" data-i18n="auto_update_ready">تحديث تلقائي</span>
         </div>
 
         <nav class="topbar-actions" data-i18n-aria="quick_tools">
+          <button id="btn-share-app" type="button" class="icon-btn" data-i18n="share_app">مشاركة</button>
           <button id="btn-lock-now" type="button" class="icon-btn" data-i18n="lock_btn">قفل</button>
           <button id="btn-open-settings" type="button" class="icon-btn" data-i18n="settings_btn">الاعدادات</button>
         </nav>
@@ -122,66 +125,169 @@
                 <span id="thread-subtitle" class="muted" data-i18n="e2ee_active">تشفير طرف الى طرف نشط</span>
               </div>
               <div class="thread-actions">
+                <select id="chat-translate-lang" class="text-input btn-sm" aria-label="لغة الترجمة التلقائية">
+                  <option value="off">ترجمة: إيقاف</option>
+                  <option value="ar">العربية</option>
+                  <option value="en">English</option>
+                  <option value="fr">Français</option>
+                  <option value="es">Español</option>
+                  <option value="de">Deutsch</option>
+                  <option value="ru">Русский</option>
+                  <option value="zh">中文</option>
+                  <option value="hi">हिन्दी</option>
+                  <option value="bn">বাংলা</option>
+                  <option value="ur">اردو</option>
+                  <option value="fa">فارسی</option>
+                  <option value="ku">کوردی</option>
+                  <option value="tr">Türkçe</option>
+                  <option value="id">Bahasa Indonesia</option>
+                  <option value="ms">Bahasa Melayu</option>
+                  <option value="sw">Kiswahili</option>
+                  <option value="ha">Hausa</option>
+                  <option value="am">አማርኛ</option>
+                </select>
                 <button id="btn-audio-call" type="button" class="btn btn-secondary btn-sm" data-i18n="audio_call">اتصال صوتي</button>
                 <button id="btn-video-call" type="button" class="btn btn-secondary btn-sm" data-i18n="video_call">اتصال مرئي</button>
+                <button id="btn-group-call" type="button" class="btn btn-secondary btn-sm" data-i18n="group_call">مكالمة جماعية</button>
                 <button id="btn-clear-thread" type="button" class="btn btn-ghost btn-sm" data-i18n="clear_log">مسح السجل</button>
               </div>
             </div>
 
-            <div id="messages-list" class="messages-list" role="log" aria-live="polite"></div>
+            <!-- قائمة الرسائل بفقاعات متناسقة غير متضخمة -->
+            <div id="messages-list" class="messages-list chat-bubbles" role="log" aria-live="polite"></div>
 
+            <!-- معاينة المرفقات والصور (حتى 15 ملفاً) -->
+            <div id="attachments-preview-bar" class="attachments-bar is-hidden" aria-live="polite">
+              <span id="attachments-count-label" class="mono-number muted">0 / 15</span>
+              <div id="attachments-thumbs" class="attachments-thumbs"></div>
+              <button id="btn-clear-attachments" type="button" class="icon-btn btn-sm" aria-label="إزالة المرفقات">✕</button>
+            </div>
+
+            <!-- شريط الرد على رسالة محددة -->
+            <div id="reply-preview-bar" class="reply-bar is-hidden" aria-live="polite">
+              <div class="reply-bar-content">
+                <span id="reply-author-label" class="reply-author"></span>
+                <span id="reply-snippet-label" class="reply-snippet muted"></span>
+              </div>
+              <button id="btn-cancel-reply" type="button" class="icon-btn btn-sm" aria-label="إلغاء الرد">✕</button>
+            </div>
+
+            <!-- شريط التسجيل الصوتي الفوري -->
             <div id="voice-recorder-bar" class="voice-bar is-hidden">
+              <span class="rec-dot" aria-hidden="true"></span>
               <span id="voice-timer" class="mono-number">00:00</span>
-              <canvas id="voice-wave-canvas" class="wave-canvas" width="240" height="36"></canvas>
-              <button id="btn-voice-stop" type="button" class="btn btn-danger btn-sm" data-i18n="send_voice">ارسال الصوت</button>
+              <canvas id="voice-wave-canvas" class="wave-canvas" width="220" height="32"></canvas>
+              <button id="btn-voice-stop" type="button" class="btn btn-primary btn-sm" data-i18n="send_voice">ارسال الصوت</button>
               <button id="btn-voice-cancel" type="button" class="btn btn-ghost btn-sm" data-i18n="cancel">الغاء</button>
             </div>
 
             <form id="message-form" class="composer">
               <button id="btn-attach-file" type="button" class="icon-btn" data-i18n="attach_file">ملف</button>
-              <input id="file-input" type="file" class="is-hidden" accept=".pdf,.png,.jpg,.jpeg,.webp,.zip,.txt,.doc,.docx">
+              <input id="file-input" type="file" class="is-hidden" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.zip,.txt,.doc,.docx,.ogg,.mp3,.wav,.webm">
               <button id="btn-voice-record" type="button" class="icon-btn" data-i18n="voice_note">صوت</button>
               <textarea id="message-input" class="composer-input" rows="1" data-i18n-placeholder="message_placeholder" placeholder="اكتب رسالتك المشفرة هنا"></textarea>
               <button type="submit" class="btn btn-primary" data-i18n="send">ارسال</button>
             </form>
           </section>
 
-          <!-- تبويب الغرف والقنوات -->
+          <!-- تبويب الغرف والقنوات والمجموعات -->
           <section id="tab-channels" class="tab-panel is-hidden" data-i18n-aria="tab_channels">
             <div class="panel-header">
-              <h2 data-i18n="channels_title">الغرف الخاصة والقنوات</h2>
-              <button id="btn-create-channel" type="button" class="btn btn-primary btn-sm" data-i18n="create_channel">انشاء قناة او غرفة</button>
+              <h2 data-i18n="channels_title">الغرف الخاصة والقنوات والمجموعات</h2>
+              <div class="action-row">
+                <button id="btn-create-channel" type="button" class="btn btn-primary btn-sm" data-i18n="create_channel">انشاء قناة او غرفة</button>
+                <button id="btn-create-group-call" type="button" class="btn btn-secondary btn-sm" data-i18n="create_group_call">غرفة مكالمات جماعية</button>
+              </div>
             </div>
             <div id="channels-grid" class="cards-grid"></div>
           </section>
 
-          <!-- تبويب إصدار الأرقام -->
+          <!-- تبويب الأعمال (شريط البورصة العالمي + اشتراك تفاعلي + إصدار الأرقام) -->
           <section id="tab-numbers" class="tab-panel is-hidden" data-i18n-aria="tab_numbers">
-            <div class="panel-header">
-              <h2 data-i18n="numbers_title">بوابة اصدار الارقام 88XXXXXX</h2>
+            <div class="market-ticker" role="marquee" aria-label="شريط البورصة العالمي">
+              <div id="market-ticker-track" class="market-ticker-track">
+                <span class="ticker-item">NASDAQ +0.84%</span>
+                <span class="ticker-item">XAU/USD 2,742</span>
+                <span class="ticker-item">BRENT 76.40</span>
+                <span class="ticker-item">BTC/USD 94,810</span>
+                <span class="ticker-item">EUR/USD 1.084</span>
+                <span class="ticker-item">USD/SAR 3.750</span>
+              </div>
             </div>
-            <form id="number-issue-form" class="card form-card">
-              <div class="field-group">
-                <label for="profile-display-name" class="field-label" data-i18n="display_name">الاسم الظاهر</label>
-                <input id="profile-display-name" type="text" class="text-input">
+
+            <div class="panel-header">
+              <h2 data-i18n="numbers_title">بوابة الأعمال وإصدار الأرقام 88XXXXXX</h2>
+              <div class="subtabs-inline" role="tablist">
+                <button type="button" class="subtab-btn is-active" data-business-tab="cards">البطاقات والأرقام</button>
+                <button type="button" class="subtab-btn" data-business-tab="subscriptions">الاشتراك والباقات</button>
               </div>
-              <div class="field-group">
-                <label for="profile-region" class="field-label" data-i18n="region_label">المنطقة او الجهة</label>
-                <input id="profile-region" type="text" class="text-input">
+            </div>
+
+            <div id="business-panel-cards" class="business-panel is-active">
+              <div class="card promo-banner">
+                <strong>عرض ذكي للأرقام المميزة</strong>
+                <p id="smart-promo-copy" class="muted">اختر فئتك الرقمية المناسبة للتواصل الفوري، والترقية أو التفعيل لمرة واحدة متاحة في أي لحظة.</p>
               </div>
-              <div class="action-row">
-                <button type="submit" class="btn btn-primary" data-i18n="save_identity">حفظ بيانات الهوية</button>
-                <button id="btn-export-identity" type="button" class="btn btn-secondary" data-i18n="export_identity">حفظ بطاقة الهوية</button>
+
+              <form id="number-issue-form" class="card form-card">
+                <div class="field-group">
+                  <label for="profile-display-name" class="field-label" data-i18n="display_name">الاسم الظاهر</label>
+                  <input id="profile-display-name" type="text" class="text-input">
+                </div>
+                <div class="field-group">
+                  <label for="profile-region" class="field-label" data-i18n="region_label">المنطقة او الجهة</label>
+                  <input id="profile-region" type="text" class="text-input">
+                </div>
+                <div class="action-row">
+                  <button type="submit" class="btn btn-primary" data-i18n="save_identity">حفظ بيانات الهوية</button>
+                  <button id="btn-export-identity" type="button" class="btn btn-secondary" data-i18n="export_identity">حفظ بطاقة الهوية</button>
+                </div>
+              </form>
+              <div id="issued-numbers-list" class="cards-grid"></div>
+            </div>
+
+            <div id="business-panel-subscriptions" class="business-panel is-hidden">
+              <div class="grid-2">
+                <div class="card">
+                  <h3>باقات الأرقام والترقيات</h3>
+                  <p class="muted">فعّل أو رقّ رقمك مباشرة، أو استخدم رمز التفعيل المحفوظ في الإعدادات.</p>
+                  <div class="action-row">
+                    <button type="button" class="btn btn-secondary btn-sm" data-tier="T1">T1 - $1</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-tier="T3">T3 - $3</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-tier="T5">T5 - $5</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-tier="T10">T10 - $10</button>
+                  </div>
+                </div>
+                <div class="card">
+                  <h3>السحابة وحصص سند AI</h3>
+                  <p class="muted">ترقية فورية للمرفقات السحابية وزيادة الطلبات اليومية للمساعد الذكي.</p>
+                  <div class="action-row">
+                    <button type="button" class="btn btn-secondary btn-sm" data-cloud="CLOUD_5G">سحابة 5GB</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-ai="AI_BOOST_100">+100 AI</button>
+                  </div>
+                </div>
               </div>
-            </form>
-            <div id="issued-numbers-list" class="cards-grid"></div>
+            </div>
           </section>
 
-          <!-- تبويب المزامنة والتشفير -->
+          <!-- تبويب سند AI والمزامنة والتشفير -->
           <section id="tab-sync" class="tab-panel is-hidden" data-i18n-aria="tab_sync">
             <div class="panel-header">
-              <h2 data-i18n="sync_title">المزامنة المشفرة وتبادل الاشارات</h2>
+              <h2 data-i18n="sync_title">سند AI والمزامنة المشفرة</h2>
             </div>
+
+            <div class="card ai-panel">
+              <div class="biometric-head">
+                <strong>سند AI (المساعد الذكي الصناعي)</strong>
+                <span id="ai-quota-badge" class="badge">الحصة اليومية</span>
+              </div>
+              <div id="ai-chat-log" class="ai-chat-log" aria-live="polite"></div>
+              <form id="ai-chat-form" class="composer">
+                <textarea id="ai-prompt-input" class="composer-input" rows="1" placeholder="اسأل سند AI أو اطلب ترجمة أو صياغة..."></textarea>
+                <button type="submit" class="btn btn-primary btn-sm">إرسال</button>
+              </form>
+            </div>
+
             <div class="grid-2">
               <div class="card">
                 <h3 data-i18n="bundle_title">تصدير واستيراد حزمة مشفرة</h3>
@@ -223,46 +329,59 @@
         </button>
         <button class="dock-btn" type="button" role="tab" data-tab="numbers" aria-selected="false">
           <span class="dock-dot"></span>
-          <span data-i18n="tab_numbers_short">الأرقام</span>
+          <span data-i18n="tab_numbers_short">الأعمال</span>
         </button>
         <button class="dock-btn" type="button" role="tab" data-tab="sync" aria-selected="false">
           <span class="dock-dot"></span>
-          <span data-i18n="tab_sync_short">المزامنة</span>
+          <span data-i18n="tab_sync_short">سند AI</span>
         </button>
       </nav>
     </section>
 
-    <!-- نافذة المكالمة الصوتية والمرئية -->
-    <div id="call-modal" class="modal is-hidden" role="dialog" aria-modal="true">
+    <!-- نافذة المكالمة الصوتية والمرئية والجماعية -->
+    <div id="call-modal" class="modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="call-peer-label">
       <div class="modal-card call-card">
         <div class="call-header">
-          <strong id="call-peer-label">Sanad</strong>
+          <div class="call-identity">
+            <strong id="call-peer-label">Sanad</strong>
+            <span id="call-duration-label" class="mono-number muted">00:00</span>
+          </div>
           <span id="call-state-label" class="badge">...</span>
         </div>
+
         <div class="call-media">
           <video id="remote-video" autoplay playsinline class="remote-video"></video>
           <video id="local-video" autoplay playsinline muted class="local-video"></video>
           <audio id="remote-audio" autoplay playsinline></audio>
         </div>
-        <div class="action-row center">
+
+        <div id="incoming-call-controls" class="action-row center is-hidden">
+          <button id="btn-accept-call" type="button" class="btn btn-primary" data-i18n="accept_call">رد</button>
+          <button id="btn-reject-call" type="button" class="btn btn-danger" data-i18n="reject_call">رفض</button>
+        </div>
+
+        <div id="active-call-controls" class="action-row center">
           <button id="btn-toggle-mic" type="button" class="btn btn-secondary" data-i18n="mute">كتم الصوت</button>
           <button id="btn-toggle-cam" type="button" class="btn btn-secondary" data-i18n="cam_off">ايقاف الكاميرا</button>
+          <button id="btn-switch-cam" type="button" class="btn btn-ghost" data-i18n="switch_cam">تبديل الكاميرا</button>
+          <button id="btn-toggle-speaker" type="button" class="btn btn-ghost" data-i18n="speaker">مكبر الصوت</button>
           <button id="btn-hangup-call" type="button" class="btn btn-danger" data-i18n="hangup">انهاء المكالمة</button>
         </div>
       </div>
     </div>
 
-    <!-- نافذة الإعدادات واللغة والراديو -->
-    <div id="settings-modal" class="modal is-hidden" role="dialog" aria-modal="true">
+    <!-- نافذة الإعدادات واللغة وراديو سند الفيروزي والتفعيل لمرة واحدة -->
+    <div id="settings-modal" class="modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="settings-heading">
       <div class="modal-card settings-drawer">
         <div class="modal-head">
-          <h2 data-i18n="settings_title">اعدادات Sanad</h2>
+          <h2 id="settings-heading" data-i18n="settings_title">اعدادات Sanad</h2>
           <button id="btn-close-settings" type="button" class="icon-btn" data-i18n="close">اغلاق</button>
         </div>
 
         <div class="settings-subtabs" role="tablist">
           <button type="button" class="subtab-btn is-active" data-settings-tab="general" data-i18n="settings_general">العامة</button>
-          <button type="button" class="subtab-btn" data-settings-tab="radio" data-i18n="radio_sanad">Radio Sanad</button>
+          <button type="button" class="subtab-btn" data-settings-tab="radio" data-i18n="radio_sanad">راديو سند</button>
+          <button type="button" class="subtab-btn" data-settings-tab="activation">التفعيل لمرة واحدة</button>
         </div>
 
         <div id="settings-panel-general" class="settings-panel is-active">
@@ -308,6 +427,18 @@
             </div>
             <div class="field-group">
               <label class="checkbox-row">
+                <input id="setting-ringtone" type="checkbox" checked>
+                <span>تفعيل نغمة الرنين وإشعارات المكالمات باسم المتصل</span>
+              </label>
+            </div>
+            <div class="field-group">
+              <label class="checkbox-row">
+                <input id="setting-auto-update" type="checkbox" checked>
+                <span>تحديث الأيقونة والواجهة تلقائياً على جميع الأجهزة</span>
+              </label>
+            </div>
+            <div class="field-group">
+              <label class="checkbox-row">
                 <input id="setting-auto-collapse" type="checkbox" checked>
                 <span data-i18n="auto_collapse_tabs">إغلاق التبويبات واللوحات تلقائياً بعد الاستخدام</span>
               </label>
@@ -326,10 +457,10 @@
         </div>
 
         <div id="settings-panel-radio" class="settings-panel is-hidden">
-          <div class="radio-french-lamp">
-            <div class="lamp-halo" aria-hidden="true"></div>
-            <h3 data-i18n="radio_sanad">Radio Sanad</h3>
-            <p class="muted" data-i18n="radio_mood">إضاءة فرنسية هادئة وبث صوتي مباشر</p>
+          <div class="radio-turquoise-lamp">
+            <div class="lamp-halo turquoise" aria-hidden="true"></div>
+            <h3 data-i18n="radio_sanad">راديو سند</h3>
+            <p class="muted" data-i18n="radio_mood">إضاءة فيروزية هادئة وبث صوتي مباشر</p>
             <div class="field-group">
               <label for="radio-stream-url" class="field-label" data-i18n="radio_url">رابط البث الصوتي</label>
               <input id="radio-stream-url" type="url" class="text-input" placeholder="https://...">
@@ -340,6 +471,19 @@
             </div>
             <audio id="radio-audio" controls preload="none" class="full-width"></audio>
           </div>
+        </div>
+
+        <div id="settings-panel-activation" class="settings-panel is-hidden">
+          <form id="one-time-activation-form" class="form-card">
+            <div class="field-group">
+              <label for="activation-voucher-code" class="field-label">رمز التفعيل أو القسيمة (لمرة واحدة)</label>
+              <input id="activation-voucher-code" type="text" class="text-input" placeholder="SND-NUM-XXXX">
+            </div>
+            <div class="action-row">
+              <button id="btn-redeem-voucher" type="submit" class="btn btn-primary">تفعيل الرقم الآن</button>
+              <button id="btn-switch-active-number" type="button" class="btn btn-secondary">تبديل الرقم النشط</button>
+            </div>
+          </form>
         </div>
       </div>
     </div>

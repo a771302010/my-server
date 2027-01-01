@@ -43,7 +43,9 @@ function resolveAppRoot() {
 
 const APP_ROOT = resolveAppRoot();
 const PUBLIC_DIR = path.join(APP_ROOT, "public");
-const PREVIEW_DIR = path.join(PUBLIC_DIR, "sanad-v136-preview");
+const CLIENT_DIR = path.join(PUBLIC_DIR, "sanad-v136-preview");
+const ADMIN_DIR = path.join(PUBLIC_DIR, "admin");
+const SANAD_DIR = path.join(PUBLIC_DIR, "sanad");
 
 const DATA_FILE = process.env.SANAD_CORE_DATA_FILE
   ? path.isAbsolute(process.env.SANAD_CORE_DATA_FILE)
@@ -224,6 +226,38 @@ function sendJson(res, status, payload, isHead = false) {
   });
   if (isHead) return res.end();
   res.end(body);
+}
+
+function sendHtmlFallback(res, title, message, status = 200, isHead = false) {
+  const html = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${title}</title>
+  <style>
+    body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#050b18;color:#f6f2e9;font-family:system-ui,-apple-system,sans-serif;padding:24px}
+    .box{max-width:520px;width:100%;background:#0d1b36;border:1px solid rgba(212,166,74,.4);border-radius:16px;padding:24px}
+    h1{margin:0 0 8px;color:#f0c978;font-size:1.35rem}
+    p{margin:0 0 14px;color:#b7c2d6;line-height:1.6}
+    a{display:inline-block;padding:10px 16px;border-radius:10px;background:#9e1b2c;color:#fff;text-decoration:none;font-weight:700}
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>${title}</h1>
+    <p>${message}</p>
+    <a href="/">العودة إلى شاشة العملاء</a>
+  </div>
+</body>
+</html>`;
+  res.writeHead(status, {
+    "Content-Type": "text/html; charset=utf-8",
+    "Content-Length": Buffer.byteLength(html),
+    "Cache-Control": "no-store"
+  });
+  if (isHead) return res.end();
+  res.end(html);
 }
 
 function readBody(req, maxBytes = MAX_BODY_BYTES) {
@@ -478,13 +512,24 @@ function serveFromDir(baseDir, relPath, res, isHead = false) {
   return true;
 }
 
-function serveStaticFile(relPath, res, isHead = false) {
-  const cleanRel = String(relPath || "").replace(/^\/+/, "");
-  if (!cleanRel) return false;
-  if (serveFromDir(PREVIEW_DIR, cleanRel, res, isHead)) return true;
+function serveClientFile(relPath, res, isHead = false) {
+  const cleanRel = String(relPath || "index.html").replace(/^\/+/, "");
+  if (serveFromDir(CLIENT_DIR, cleanRel, res, isHead)) return true;
   if (serveFromDir(PUBLIC_DIR, cleanRel, res, isHead)) return true;
   if (serveFromDir(APP_ROOT, cleanRel, res, isHead)) return true;
   return false;
+}
+
+function serveAdminFile(relPath, res, isHead = false) {
+  const cleanRel = String(relPath || "index.html").replace(/^\/+/, "");
+  if (serveFromDir(ADMIN_DIR, cleanRel, res, isHead)) return true;
+  return false;
+}
+
+function serveSanadFile(relPath, res, isHead = false) {
+  const cleanRel = String(relPath || "index.html").replace(/^\/+/, "");
+  if (serveFromDir(SANAD_DIR, cleanRel, res, isHead)) return true;
+  return serveClientFile(cleanRel, res, isHead);
 }
 
 function isAuthorizedAdmin(req) {
@@ -740,16 +785,16 @@ const server = http.createServer(async (req, res) => {
     const rtc = buildIceServers();
     return sendJson(res, 200, {
       ok: true, service: "sanad-core-backend", epoch: db.meta?.epoch || "", resetCount: db.meta?.resetCount || 0,
-      reservedAdminCount: RESERVED_ADMIN_NUMBERS.size, appRoot: APP_ROOT, publicDirExists: fs.existsSync(PUBLIC_DIR),
-      uploadsDirExists: fs.existsSync(UPLOADS_DIR), previewDirExists: fs.existsSync(PREVIEW_DIR),
-      devVouchers: ALLOW_DEV_VOUCHERS, adminConfigured: Boolean(ADMIN_KEY), aiConfigured: Boolean(AI_API_URL && AI_API_KEY),
-      onlinePeers: peersSocketMap.size, activeSockets: activeSockets.size, turnConfigured: rtc.turnConfigured,
-      roomsCount: db.rooms.length, callRoomsCount: Object.keys(db.callRooms || {}).length, ordersCount: db.orders.length
+      reservedAdminCount: RESERVED_ADMIN_NUMBERS.size, appRoot: APP_ROOT,
+      clientDirExists: fs.existsSync(CLIENT_DIR), adminDirExists: fs.existsSync(ADMIN_DIR), sanadDirExists: fs.existsSync(SANAD_DIR),
+      uploadsDirExists: fs.existsSync(UPLOADS_DIR), devVouchers: ALLOW_DEV_VOUCHERS, adminConfigured: Boolean(ADMIN_KEY),
+      aiConfigured: Boolean(AI_API_URL && AI_API_KEY), onlinePeers: peersSocketMap.size, activeSockets: activeSockets.size,
+      turnConfigured: rtc.turnConfigured, roomsCount: db.rooms.length, callRoomsCount: Object.keys(db.callRooms || {}).length, ordersCount: db.orders.length
     }, isHead);
   }
 
   if ((req.method === "GET" || isHead) && pathname === "/rtc/config") return sendJson(res, 200, { ok: true, ...buildIceServers() }, isHead);
-  if ((req.method === "GET" || isHead) && pathname === "/radio/meta") return sendJson(res, 200, { ok: true, brand: "Sanad", lighting: "french-soft", supportsExternalStream: true }, isHead);
+  if ((req.method === "GET" || isHead) && pathname === "/radio/meta") return sendJson(res, 200, { ok: true, brand: "Sanad", lighting: "turquoise-soft", supportsExternalStream: true }, isHead);
 
   /* مسارات سند AI */
   if (req.method === "GET" && pathname === "/ai/quota") {
@@ -1254,10 +1299,36 @@ const server = http.createServer(async (req, res) => {
     } catch (err) { return sendJson(res, 400, { error: err.message || "فشل رفع الملف" }); }
   }
 
+  /* فصل المسارات المستقلة: العملاء / الإدارة / سند */
   if (req.method === "GET" || isHead) {
-    if (pathname === "/" || pathname === "/index.html") { if (serveStaticFile("index.html", res, isHead)) return; }
-    if (pathname.endsWith("/")) { if (serveStaticFile(path.join(pathname, "index.html"), res, isHead)) return; }
-    if (serveStaticFile(pathname, res, isHead)) return;
+    if (pathname === "/admin" || pathname === "/admin/") {
+      if (serveAdminFile("index.html", res, isHead)) return;
+      return sendHtmlFallback(res, "بوابة الإدارة المستقلة", "أضف ملف public/admin/index.html لتفعيل واجهة الإدارة المستقلة عن شاشة العملاء.", 200, isHead);
+    }
+    if (pathname.startsWith("/admin/")) {
+      if (serveAdminFile(pathname.slice("/admin/".length), res, isHead)) return;
+    }
+
+    if (pathname === "/sanad" || pathname === "/sanad/") {
+      if (serveSanadFile("index.html", res, isHead)) return;
+    }
+    if (pathname.startsWith("/sanad/")) {
+      if (serveSanadFile(pathname.slice("/sanad/".length), res, isHead)) return;
+    }
+
+    if (pathname === "/" || pathname === "/index.html" || pathname === "/client" || pathname === "/client/") {
+      if (serveClientFile("index.html", res, isHead)) return;
+      return sendHtmlFallback(res, "شاشة العملاء — Sanad", "تعذر العثور على index.html داخل public/sanad-v136-preview. تأكد من رفع ملفات الواجهة إلى المستودع.", 200, isHead);
+    }
+
+    if (pathname.startsWith("/sanad-v136-preview/")) {
+      if (serveClientFile(pathname.slice("/sanad-v136-preview/".length), res, isHead)) return;
+    }
+
+    if (pathname.endsWith("/")) {
+      if (serveClientFile(path.join(pathname, "index.html"), res, isHead)) return;
+    }
+    if (serveClientFile(pathname, res, isHead)) return;
   }
 
   return sendJson(res, 404, { error: "المسار غير موجود" }, isHead);
@@ -1333,5 +1404,5 @@ process.on("unhandledRejection", (reason) => { console.error("وعد مرفوض:
 
 server.listen(PORT, HOST, () => {
   console.log(`سيرفر سند الشامل يعمل على http://${HOST}:${PORT}`);
-  console.log(`جذر التطبيق: ${APP_ROOT} | البيانات: ${DATA_FILE}`);
+  console.log(`جذر التطبيق: ${APP_ROOT} | العملاء: ${CLIENT_DIR} | الإدارة: ${ADMIN_DIR}`);
 });

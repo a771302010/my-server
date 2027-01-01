@@ -36,8 +36,13 @@ function resolveAppRoot() {
     path.resolve(SERVER_DIR, "../../../..")
   ];
   for (const dir of candidates) {
+    const pub = path.join(dir, "public");
     if (
-      fs.existsSync(path.join(dir, "public")) ||
+      (fs.existsSync(pub) && (
+        fs.existsSync(path.join(pub, "index.html")) ||
+        fs.existsSync(path.join(pub, "sanad-v136-preview", "index.html")) ||
+        fs.existsSync(path.join(pub, "admin", "index.html"))
+      )) ||
       fs.existsSync(path.join(dir, "package.json")) ||
       fs.existsSync(path.join(dir, "index.html"))
     ) {
@@ -49,7 +54,9 @@ function resolveAppRoot() {
 
 const APP_ROOT = resolveAppRoot();
 const PUBLIC_DIR = path.join(APP_ROOT, "public");
-const CLIENT_DIR = path.join(PUBLIC_DIR, "sanad-v136-preview");
+const CLIENT_DIR = process.env.SANAD_CLIENT_DIR
+  ? (path.isAbsolute(process.env.SANAD_CLIENT_DIR) ? process.env.SANAD_CLIENT_DIR : path.join(APP_ROOT, process.env.SANAD_CLIENT_DIR))
+  : path.join(PUBLIC_DIR, "sanad-v136-preview");
 const ADMIN_DIR = path.join(PUBLIC_DIR, "admin");
 const SANAD_DIR = path.join(PUBLIC_DIR, "sanad");
 const STUDIO_DIR = path.join(PUBLIC_DIR, "studio");
@@ -893,6 +900,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   /* ==================== مسارات التوافق مع واجهة /api/* ==================== */
+  if ((req.method === "GET" || isHead) && pathname === "/api/health") {
+    return sendJson(res, 200, { ok: true, service: "sanad-core-backend", onlinePeers: peersSocketMap.size }, isHead);
+  }
+
   if (req.method === "POST" && pathname === "/api/auth/register") {
     try {
       const body = parseJsonBody(await readBody(req, 64 * 1024));

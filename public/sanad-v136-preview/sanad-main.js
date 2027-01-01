@@ -58,6 +58,14 @@
 
   const $ = (id) => document.getElementById(id);
 
+  function escapeHtml(str) {
+    return String(str || "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
+  }
+
   function cleanNumber(raw) {
     return String(raw || "")
       .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
@@ -102,7 +110,10 @@
   function getApiBase() {
     const custom = (state.apiUrl || "").trim().replace(/\/+$/, "");
     if (custom) return custom;
-    return window.location.origin;
+    if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+      return window.location.origin;
+    }
+    return "";
   }
 
   function readStorage() {
@@ -157,7 +168,10 @@
         pinHash: state.pinHash,
         token: state.token
       },
-      profile: state.profile,
+      profile: {
+        ...(current.profile || {}),
+        ...state.profile
+      },
       aiHistory: state.aiHistory.slice(-20),
       ...patch
     };
@@ -193,7 +207,16 @@
     state.pinHash = preservedPin;
     state.themeMode = preservedTheme;
     state.lang = preservedLang;
-    state.profile = { displayName: "", region: "", number: "", numbers: [], tierId: "", cloudPlan: "", cloudExpiry: "", cloudUsedMb: 0 };
+    state.profile = {
+      displayName: "",
+      region: "",
+      number: "",
+      numbers: [],
+      tierId: "",
+      cloudPlan: "",
+      cloudExpiry: "",
+      cloudUsedMb: 0
+    };
     state.aiQuota = null;
     state.aiHistory = [];
     disconnectWs();
@@ -208,20 +231,21 @@
   function migrateLegacyData() {
     let migrated = 0;
     const current = readStorage();
+    const mergedLegacy = { ...(current.legacy || {}) };
     for (const key of LEGACY_KEYS) {
       try {
         const raw = localStorage.getItem(key);
         if (!raw) continue;
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") {
-          current.legacy = { ...(current.legacy || {}), [key]: parsed };
+          mergedLegacy[key] = parsed;
           if (!current.settings?.language && parsed.language) state.lang = parsed.language;
           if (!current.settings?.radioUrl && parsed.radioUrl) state.radioUrl = parsed.radioUrl;
           migrated += 1;
         }
       } catch (_) {}
     }
-    writeStorage({ legacy: current.legacy });
+    writeStorage({ legacy: mergedLegacy });
     showToast(migrated ? `تم ترحيل ${migrated} سجل` : "لا توجد بيانات قديمة للترحيل", "info");
   }
 
@@ -266,10 +290,11 @@
   }
 
   function syncTabToServer(tabName) {
-    if (!state.token || state.locked) return;
+    const apiBase = getApiBase();
+    if (!apiBase || !state.token || state.locked) return;
     clearTimeout(tabSyncTimer);
     tabSyncTimer = setTimeout(() => {
-      fetch(`${getApiBase()}/tabs/sync`, {
+      fetch(`${apiBase}/tabs/sync`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -384,10 +409,10 @@
         const active = num === state.profile.number;
         return `
           <div class="card">
-            <div class="mono-number"><strong>${num}</strong></div>
+            <div class="mono-number"><strong>${escapeHtml(num)}</strong></div>
             <div class="muted">${active ? "الرقم النشط حالياً" : "رقم مرتبط بالجلسة"}</div>
             <div class="action-row">
-              <button type="button" class="btn btn-sm ${active ? "btn-primary" : "btn-secondary"}" data-switch-num="${num}">
+              <button type="button" class="btn btn-sm ${active ? "btn-primary" : "btn-secondary"}" data-switch-num="${escapeHtml(num)}">
                 ${active ? "نشط" : "تبديل"}
               </button>
             </div>
@@ -404,7 +429,7 @@
       badge.textContent = "الحصة اليومية";
       return;
     }
-    badge.textContent = `متبقي ${state.aiQuota.remaining} / ${state.aiQuota.dailyLimit}`;
+    badge.textContent = `متبقي ${Number(state.aiQuota.remaining || 0)} / ${Number(state.aiQuota.dailyLimit || 0)}`;
   }
 
   function renderAiLog() {
@@ -415,7 +440,7 @@
       return;
     }
     log.innerHTML = state.aiHistory
-      .map((m) => `<div class="ai-msg ai-${m.role}"><strong>${m.role === "user" ? "أنت" : "سند AI"}:</strong> ${String(m.content || "").replace(/</g, "&lt;")}</div>`)
+      .map((m) => `<div class="ai-msg ai-${m.role === "user" ? "user" : "assistant"}"><strong>${m.role === "user" ? "أنت" : "سند AI"}:</strong> ${escapeHtml(m.content || "")}</div>`)
       .join("");
     log.scrollTop = log.scrollHeight;
   }
@@ -473,9 +498,11 @@
   function connectWs() {
     disconnectWs();
     const num = cleanNumber(state.profile.number);
+    const apiBase = getApiBase();
     if (!num || isReservedAdminNumber(num) || !state.token || state.locked) return;
 
-    const baseWs = (state.wsUrl || "").trim() || getApiBase().replace(/^http/i, "ws");
+    const baseWs = (state.wsUrl || "").trim() || apiBase.replace(/^http/i, "ws");
+    if (!baseWs) return;
     const sep = baseWs.includes("?") ? "&" : "?";
     const url = `${baseWs}${sep}num=${encodeURIComponent(num)}&token=${encodeURIComponent(state.token)}`;
 
@@ -509,13 +536,13 @@
   }
 
   async function apiFetch(route, options = {}) {
-    const headers = {
-      ...(options.headers || {})
-    };
+    const apiBase = getApiBase();
+    if (!apiBase) throw new Error("لم يتم تحديد عنوان السيرفر");
+    const headers = { ...(options.headers || {}) };
     if (state.token && !headers.Authorization) {
       headers.Authorization = `Bearer ${state.token}`;
     }
-    const res = await fetch(`${getApiBase()}${route}`, {
+    const res = await fetch(`${apiBase}${route}`, {
       ...options,
       headers,
       cache: "no-store"
@@ -528,7 +555,7 @@
   }
 
   async function refreshAiQuota() {
-    if (!state.token || !state.profile.number) return;
+    if (!state.token || !state.profile.number || !getApiBase()) return;
     try {
       const data = await apiFetch("/ai/quota");
       state.aiQuota = data.quota || null;
@@ -538,15 +565,15 @@
 
   async function loadRooms() {
     const grid = $("channels-grid");
-    if (!grid) return;
+    if (!grid || !getApiBase()) return;
     try {
       const data = await apiFetch("/rooms");
       const rooms = Array.isArray(data.rooms) ? data.rooms : [];
       grid.innerHTML = rooms
         .map((r) => `
           <div class="card">
-            <strong>${String(r.title || "غرفة Sanad").replace(/</g, "&lt;")}</strong>
-            <div class="mono-number muted">${String(r.code || "")}</div>
+            <strong>${escapeHtml(r.title || "غرفة Sanad")}</strong>
+            <div class="mono-number muted">${escapeHtml(r.code || "")}</div>
           </div>
         `)
         .join("");
@@ -696,8 +723,10 @@
       profile: state.profile,
       token: state.token
     });
-    const encoded = btoa(unescape(encodeURIComponent(`${pass}::${payload}`)));
-    if ($("bundle-io")) $("bundle-io").value = encoded;
+    const bytes = new TextEncoder().encode(`${pass}::${payload}`);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+    if ($("bundle-io")) $("bundle-io").value = btoa(bin);
     showToast("تم تصدير الحزمة", "success");
   }
 
@@ -706,7 +735,10 @@
     const raw = ($("bundle-io")?.value || "").trim();
     if (!pass || !raw) return showToast("أدخل كلمة المرور ونص الحزمة", "warn");
     try {
-      const decoded = decodeURIComponent(escape(atob(raw)));
+      const bin = atob(raw);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+      const decoded = new TextDecoder().decode(bytes);
       const prefix = `${pass}::`;
       if (!decoded.startsWith(prefix)) return showToast("كلمة مرور الحزمة غير صحيحة", "warn");
       const parsed = JSON.parse(decoded.slice(prefix.length));
@@ -730,8 +762,10 @@
   }
 
   async function checkServerEpochAndSync() {
+    const apiBase = getApiBase();
+    if (!apiBase) return;
     try {
-      const res = await fetch(`${getApiBase()}/health`, { cache: "no-store" });
+      const res = await fetch(`${apiBase}/health`, { cache: "no-store" });
       if (!res.ok) return;
       const info = await res.json();
       const remoteEpoch = String(info.epoch || "");
@@ -753,7 +787,7 @@
       }
 
       if (state.token) {
-        const meRes = await fetch(`${getApiBase()}/session/me`, {
+        const meRes = await fetch(`${apiBase}/session/me`, {
           headers: { Authorization: `Bearer ${state.token}` }
         });
         if (meRes.status === 401 || meRes.status === 403) {
@@ -929,6 +963,13 @@
       if (!state.locked) connectWs();
     });
     window.addEventListener("offline", () => syncNetworkBadge(false));
+    window.addEventListener("beforeunload", () => {
+      clearTimeout(wsReconnectTimer);
+      clearTimeout(tabSyncTimer);
+      clearInterval(themeTimer);
+      clearTimeout(idleTimer);
+      disconnectWs();
+    });
   }
 
   function init() {

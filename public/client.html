@@ -243,17 +243,27 @@
 
   <nav class="dock"><div class="dock-in" id="dock"></div></nav>
 
-  <script src="/sanad-sync-api.js" defer></script>
-  <script src="/sanad-server-bridge.js" defer></script>
-  <script src="/sanad-rtc-fix.js" defer></script>
-  <script src="/sanad-audio-engine.js" defer></script>
+  <script src="/sanad-sync-api.js"></script>
+  <script src="/sanad-server-bridge.js"></script>
+  <script src="/sanad-rtc-fix.js"></script>
+  <script src="/sanad-audio-engine.js"></script>
   <script>
     "use strict";
 
     const KEY = "sanad_clean_v2";
+    const UNIFIED_KEY = "sanad_global_unified_v87";
+    const LEGACY_UNIFIED_KEY = "sanad_global_unified_v76";
     const E2EE_PREFIX = "ENC:v1:";
-    const SUPPORT_LINE = "88885059";
+    const SUPPORT_LINE = "88888888";
+    const SUPPORT_CONTACT = {
+      code: SUPPORT_LINE,
+      sanadCode: SUPPORT_LINE,
+      name: "دعم سند المباشر",
+      pinned: true,
+      source: "system_support"
+    };
     const API_BASES = ["", "https://my-server-t0s5.onrender.com"];
+    const FETCH_TIMEOUT_MS = 9000;
     let ICE = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }];
     const PLANS = [
       { id: "vip10", prefix: "8888", label: "VIP Sovereign", price: "$10" },
@@ -267,6 +277,7 @@
       tab: "chats",
       chatView: "list",
       myNum: "",
+      supportNumber: SUPPORT_LINE,
       sessionToken: "",
       verification: null,
       holderName: "حساب Sanad",
@@ -281,7 +292,7 @@
       addOpen: false,
       newName: "",
       newNum: "",
-      contacts: [],
+      contacts: [Object.assign({}, SUPPORT_CONTACT)],
       messages: [],
       pendingQueue: [],
       radioOn: false,
@@ -296,7 +307,7 @@
     };
 
     const PERSIST_KEYS = [
-      "myNum", "sessionToken", "verification", "holderName", "holderCountry", "holderEmail", "plan",
+      "myNum", "supportNumber", "sessionToken", "verification", "holderName", "holderCountry", "holderEmail", "plan",
       "voucherCode", "contacts", "messages", "pendingQueue", "stationId", "theme"
     ];
 
@@ -310,8 +321,10 @@
         .replace(/[٠-٩]/g, d => String.fromCharCode(d.charCodeAt(0) - 1632))
         .replace(/[۰-۹]/g, d => String.fromCharCode(d.charCodeAt(0) - 1776))
         .replace(/[^\d]/g, "");
-      if (window.SanadHotfix && typeof window.SanadHotfix.normalizePeer === "function") {
-        return window.SanadHotfix.normalizePeer(s);
+      if (s === SUPPORT_LINE) return SUPPORT_LINE;
+      if (window.SanadHotfix && typeof window.SanadHotfix.normalizePeer === "function" && s.length > 0) {
+        const normalized = window.SanadHotfix.normalizePeer(s);
+        if (/^88\d{4,12}$/.test(normalized)) return normalized;
       }
       return s;
     };
@@ -319,6 +332,29 @@
     const safeId = (v) => String(v || "").replace(/[^A-Za-z0-9_-]/g, "");
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     const nowTime = () => new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+    function ensureSupportContact() {
+      S.supportNumber = SUPPORT_LINE;
+      const list = Array.isArray(S.contacts) ? S.contacts.slice() : [];
+      const idx = list.findIndex(c => clean(c?.code || c?.sanadCode || c?.cardNumber || "") === SUPPORT_LINE);
+      const entry = Object.assign({}, SUPPORT_CONTACT, idx >= 0 ? list[idx] : {}, {
+        code: SUPPORT_LINE,
+        sanadCode: SUPPORT_LINE,
+        name: (idx >= 0 && list[idx]?.name) || SUPPORT_CONTACT.name,
+        pinned: true
+      });
+      if (idx >= 0) list.splice(idx, 1);
+      list.unshift(entry);
+      S.contacts = list;
+    }
+
+    function fetchWithTimeout(url, init = {}) {
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS) : null;
+      return fetch(url, Object.assign({}, init, {
+        signal: init.signal || (controller ? controller.signal : undefined)
+      })).finally(() => { if (timer) clearTimeout(timer); });
+    }
 
     function syncArrows() {
       if (window.SanadHotfix && typeof window.SanadHotfix.applyDirectionArrows === "function") {
@@ -336,12 +372,14 @@
 
     function syncSessionBridge() {
       try {
+        localStorage.setItem("sanad_support_number", SUPPORT_LINE);
         if (window.SanadSyncApi && typeof window.SanadSyncApi.saveSession === "function") {
           window.SanadSyncApi.saveSession({
             activated: Boolean(S.myNum),
             subscriberName: S.holderName,
             cardNumber: clean(S.myNum),
             sanadCode: clean(S.myNum),
+            supportNumber: SUPPORT_LINE,
             sessionToken: S.sessionToken,
             tier: S.plan,
             email: S.holderEmail,
@@ -349,18 +387,27 @@
           });
         }
         window.dispatchEvent(new CustomEvent("sanad:session-synced", {
-          detail: { cardNumber: clean(S.myNum), sessionToken: S.sessionToken }
+          detail: { cardNumber: clean(S.myNum), supportNumber: SUPPORT_LINE, sessionToken: S.sessionToken }
         }));
       } catch (_) {}
     }
 
     function save() {
       try {
+        ensureSupportContact();
         const snap = {};
         for (const k of PERSIST_KEYS) snap[k] = S[k];
         snap.messages = (S.messages || []).slice(-300);
         snap.pendingQueue = (S.pendingQueue || []).slice(-100);
         localStorage.setItem(KEY, JSON.stringify(snap));
+
+        const rawUni = localStorage.getItem(UNIFIED_KEY) || localStorage.getItem(LEGACY_UNIFIED_KEY);
+        const uni = rawUni ? JSON.parse(rawUni) : {};
+        uni.supportNumber = SUPPORT_LINE;
+        uni.contacts = S.contacts;
+        if (S.myNum) uni.myNum = clean(S.myNum);
+        localStorage.setItem(UNIFIED_KEY, JSON.stringify(uni));
+        localStorage.setItem(LEGACY_UNIFIED_KEY, JSON.stringify(uni));
         syncSessionBridge();
       } catch (_) {}
     }
@@ -374,9 +421,11 @@
           }
         }
       } catch (_) {}
+      ensureSupportContact();
       document.body.classList.toggle("light", S.theme === "light");
       if (window.SanadHotfix && typeof window.SanadHotfix.scrubStore === "function") {
         window.SanadHotfix.scrubStore(S);
+        ensureSupportContact();
       }
       syncSessionBridge();
     }
@@ -385,7 +434,7 @@
       const c = clean(code);
       if (!c) return "Sanad";
       if (c === SUPPORT_LINE) return "دعم سند المباشر";
-      const hit = S.contacts.find(x => clean(x.code) === c);
+      const hit = S.contacts.find(x => clean(x.code || x.sanadCode || x.cardNumber) === c);
       return hit ? hit.name : c;
     }
 
@@ -399,7 +448,10 @@
     async function apiGet(path) {
       for (const base of API_BASES) {
         try {
-          const r = await fetch(base + path, { headers: S.sessionToken ? { Authorization: `Bearer ${S.sessionToken}` } : {} });
+          const isSameOrigin = base === "" || base === location.origin;
+          const r = await fetchWithTimeout(base + path, {
+            headers: (isSameOrigin && S.sessionToken) ? { Authorization: `Bearer ${S.sessionToken}` } : {}
+          });
           if (r.ok) return await r.json().catch(() => null);
         } catch (_) {}
       }
@@ -409,9 +461,12 @@
     async function apiPost(path, body, queue = false) {
       for (const base of API_BASES) {
         try {
-          const r = await fetch(base + path, {
+          const isSameOrigin = base === "" || base === location.origin;
+          const headers = Object.assign({}, authHeaders());
+          if (!isSameOrigin) delete headers["Authorization"];
+          const r = await fetchWithTimeout(base + path, {
             method: "POST",
-            headers: authHeaders(),
+            headers,
             body: JSON.stringify(body)
           });
           if (r.ok) return await r.json().catch(() => ({ ok: true }));
@@ -445,12 +500,13 @@
       try {
         const dir = await apiGet("/api/contacts/directory");
         if (Array.isArray(dir?.contacts) && dir.contacts.length) {
-          const map = new Map(S.contacts.map(c => [clean(c.code), c]));
+          const map = new Map(S.contacts.map(c => [clean(c.code || c.sanadCode), c]));
           for (const c of dir.contacts) {
             const code = clean(c.code || c.sanadCode);
             if (code) map.set(code, { code, name: c.name || code });
           }
           S.contacts = Array.from(map.values());
+          ensureSupportContact();
         }
         if (S.myNum) {
           const sync = await apiGet(`/api/messages/sync?sanadId=${encodeURIComponent(clean(S.myNum))}`);
@@ -620,11 +676,11 @@
     async function sendSupportTicket() {
       const msg = (S.ticketMsg || "").trim();
       if (!msg) return toast("اكتب نص البلاغ أولاً");
-      const r = await apiPost("/api/support/ticket", { from: S.myNum || S.holderEmail || "guest", message: msg }, true);
+      const r = await apiPost("/api/support/ticket", { from: S.myNum || S.holderEmail || "guest", to: SUPPORT_LINE, message: msg }, true);
       if (r?.ok) {
         S.ticketMsg = "";
         render();
-        toast("تم إرسال البلاغ إلى سنترال سند");
+        toast(`تم إرسال البلاغ إلى خط الدعم ${SUPPORT_LINE}`);
       }
     }
 
@@ -633,9 +689,10 @@
       const code = clean(numVal);
       if (!valid88(code)) return toast("أدخل رقم 88 صحيحاً");
       const name = String(nameVal || "").trim() || code;
-      const idx = S.contacts.findIndex(c => clean(c.code) === code);
-      const item = { code, name };
+      const idx = S.contacts.findIndex(c => clean(c.code || c.sanadCode) === code);
+      const item = { code, sanadCode: code, name, pinned: code === SUPPORT_LINE };
       if (idx >= 0) S.contacts[idx] = item; else S.contacts.unshift(item);
+      ensureSupportContact();
       S.peerNum = code; S.addOpen = false; S.newName = ""; S.newNum = "";
       await apiPost("/api/contacts/upsert", { sanadCode: code, name, source: "clean_contacts" }, true);
       save(); render();
@@ -659,10 +716,9 @@
       S.messages.push(msg); save(); render();
       if (window.SanadRtcDiag && typeof window.SanadRtcDiag.sendMessageSafe === "function") {
         const res = await window.SanadRtcDiag.sendMessageSafe(ws, msg, async (m) => {
-          const r = await apiPost("/api/messages/send", {
+          return apiPost("/api/messages/send", {
             id: m.id, threadId: to, from: m.from, to, text: m.text, encrypted: true
           }, true);
-          return r;
         });
         if (res?.ok) { msg.synced = true; save(); render(); }
         return;
@@ -992,8 +1048,11 @@
       } else {
         const map = { chats: "Sanad", contacts: "جهات الاتصال", calls: "المكالمات", radio: "راديو سند", account: "الحساب" };
         t.textContent = map[S.tab] || "Sanad";
-        sub.textContent = S.myNum ? `رقمي: ${S.myNum}` : "غير مفعّل";
-        r.innerHTML = `<button type="button" class="icon-btn pri" aria-label="إضافة جهة اتصال" onclick="S.addOpen=!S.addOpen;S.tab='contacts';render();">+</button>`;
+        sub.textContent = S.myNum ? `رقمي: ${S.myNum} · الدعم ${SUPPORT_LINE}` : `الدعم ${SUPPORT_LINE}`;
+        r.innerHTML = `
+          <button type="button" class="icon-btn" title="الدعم ${SUPPORT_LINE}" aria-label="الدعم المباشر" onclick="S.peerNum='${SUPPORT_LINE}';S.tab='chats';S.chatView='thread';render();">🛟</button>
+          <button type="button" class="icon-btn pri" aria-label="إضافة جهة اتصال" onclick="S.addOpen=!S.addOpen;S.tab='contacts';render();">+</button>
+        `;
       }
       syncArrows();
     }
@@ -1012,6 +1071,7 @@
     }
 
     function render() {
+      ensureSupportContact();
       renderHdr(); renderDock();
       const view = document.getElementById("view");
       document.getElementById("composer").style.display = (S.tab === "chats" && S.chatView === "thread") ? "block" : "none";
@@ -1065,7 +1125,7 @@
         view.innerHTML = `<div class="group-box">${
           S.contacts.length
             ? S.contacts.map(c => {
-                const code = clean(c.code);
+                const code = clean(c.code || c.sanadCode);
                 return `<div class="item-row" onclick="S.peerNum='${code}';S.chatView='thread';render();"><div class="item-left"><span class="avatar">${esc((c.name || "8")[0])}</span><div style="min-width:0;"><div class="item-title">${esc(c.name)}</div><div class="item-sub">${esc(code)}</div></div></div><span class="nav-chevron" data-nav="enter" data-arrow-base="right">›</span></div>`;
               }).join("")
             : `<div class="group-pad muted">لا توجد محادثات بعد. أضف جهة اتصال من تبويب «الجهات».</div>`
@@ -1080,7 +1140,7 @@
           <div class="group-box">${
             S.contacts.length
               ? S.contacts.map(c => {
-                  const code = clean(c.code);
+                  const code = clean(c.code || c.sanadCode);
                   return `<div class="item-row" onclick="S.peerNum='${code}';S.tab='chats';S.chatView='thread';render();"><div class="item-left"><span class="avatar">${esc((c.name || "8")[0])}</span><div style="min-width:0;"><div class="item-title">${esc(c.name)}</div><div class="item-sub">${esc(code)}</div></div></div><button type="button" class="icon-btn" aria-label="اتصال" onclick="event.stopPropagation();startCall('audio','${code}')">📞</button></div>`;
                 }).join("")
               : `<div class="group-pad muted">اضغط + لإضافة رقم 88.</div>`
@@ -1149,7 +1209,7 @@
             <span class="muted" style="color:#e2e8f0;">${esc(S.plan)}</span>
           </div>
           <div class="card-num">${esc(S.myNum || "غير مفعّل")}</div>
-          <div class="muted" style="color:#cbd5e1;">${esc(S.holderName)} · ${esc(S.holderCountry)}</div>
+          <div class="muted" style="color:#cbd5e1;">${esc(S.holderName)} · ${esc(S.holderCountry)} · الدعم: ${SUPPORT_LINE}</div>
         </div>
 
         <div class="group-box"><div class="group-pad">
@@ -1173,10 +1233,13 @@
         </div></div>
 
         <div class="group-box"><div class="group-pad">
-          <strong>الدعم وسنترال سند</strong>
+          <strong>الدعم وسنترال سند (${SUPPORT_LINE})</strong>
           <textarea class="inp" rows="2" placeholder="اكتب ملاحظتك أو بلاغك..." oninput="S.ticketMsg=this.value;">${esc(S.ticketMsg)}</textarea>
           <div class="row" style="justify-content:space-between;">
-            <button type="button" class="btn pri mini" onclick="sendSupportTicket()">إرسال بلاغ</button>
+            <div class="row">
+              <button type="button" class="btn pri mini" onclick="sendSupportTicket()">إرسال بلاغ</button>
+              <button type="button" class="btn sec mini" onclick="S.peerNum='${SUPPORT_LINE}';S.tab='chats';S.chatView='thread';render();">فتح محادثة الدعم</button>
+            </div>
             <button type="button" class="btn sec mini" onclick="S.theme=S.theme==='dark'?'light':'dark';document.body.classList.toggle('light',S.theme==='light');save();render();">تبديل المظهر</button>
           </div>
         </div></div>
@@ -1195,6 +1258,11 @@
     });
     msgInp.addEventListener("focus", () => document.body.classList.add("kb-open"));
     msgInp.addEventListener("blur", () => document.body.classList.remove("kb-open"));
+
+    window.addEventListener("sanad:support-ready", () => {
+      ensureSupportContact();
+      render();
+    });
 
     if (window.visualViewport) {
       const updateKbOffset = () => {
@@ -1235,6 +1303,15 @@
     });
 
     load();
+    try {
+      const params = new URLSearchParams(location.search);
+      const supportParam = clean(params.get("support") || "");
+      if (supportParam === SUPPORT_LINE) {
+        S.peerNum = SUPPORT_LINE;
+        S.tab = "chats";
+        S.chatView = "thread";
+      }
+    } catch (_) {}
     apiGet("/api/rtc/config").then(d => {
       if (Array.isArray(d?.iceServers) && d.iceServers.length) ICE = d.iceServers;
     });
@@ -1245,6 +1322,6 @@
     render();
     initWs();
   </script>
-  <script src="/sanad-hotfix.js" defer></script>
+  <script src="/sanad-hotfix.js"></script>
 </body>
 </html>

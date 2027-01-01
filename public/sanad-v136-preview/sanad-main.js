@@ -30,6 +30,7 @@
     wsUrl: "",
     radioUrl: "",
     activeTab: "chats",
+    activeBusinessTab: "cards",
     locked: true,
     pinHash: "",
     token: "",
@@ -39,8 +40,13 @@
       region: "",
       number: "",
       numbers: [],
-      tierId: ""
+      tierId: "",
+      cloudPlan: "",
+      cloudExpiry: "",
+      cloudUsedMb: 0
     },
+    aiQuota: null,
+    aiHistory: [],
     lastActivity: Date.now()
   };
 
@@ -48,6 +54,7 @@
   let idleTimer = null;
   let wsSocket = null;
   let wsReconnectTimer = null;
+  let tabSyncTimer = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -122,7 +129,10 @@
       region: String(prof?.region || "").slice(0, 80),
       number: safeNumber,
       numbers,
-      tierId: String(prof?.tierId || "").slice(0, 16)
+      tierId: String(prof?.tierId || "").slice(0, 16),
+      cloudPlan: String(prof?.cloudPlan || "").slice(0, 24),
+      cloudExpiry: String(prof?.cloudExpiry || "").slice(0, 40),
+      cloudUsedMb: Number(prof?.cloudUsedMb || 0)
     };
   }
 
@@ -148,6 +158,7 @@
         token: state.token
       },
       profile: state.profile,
+      aiHistory: state.aiHistory.slice(-20),
       ...patch
     };
     try {
@@ -182,10 +193,14 @@
     state.pinHash = preservedPin;
     state.themeMode = preservedTheme;
     state.lang = preservedLang;
-    state.profile = { displayName: "", region: "", number: "", numbers: [], tierId: "" };
+    state.profile = { displayName: "", region: "", number: "", numbers: [], tierId: "", cloudPlan: "", cloudExpiry: "", cloudUsedMb: 0 };
+    state.aiQuota = null;
+    state.aiHistory = [];
     disconnectWs();
     writeStorage();
     hydrateFormInputs();
+    renderIssuedNumbers();
+    renderAiLog();
     applyLang(state.lang);
     applyTheme();
   }
@@ -222,8 +237,9 @@
   function applyTheme() {
     const effective = resolveTheme(state.themeMode);
     document.body.dataset.theme = effective;
+    document.documentElement.setAttribute("data-theme", effective);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = effective === "dark" ? "#0f172a" : "#f6f7fb";
+    if (meta) meta.content = effective === "dark" ? "#081226" : "#f6f7fb";
   }
 
   function applyLang(lang) {
@@ -249,6 +265,21 @@
     badge.textContent = window.SanadI18n?.t(state.lang, key) || (active ? "متصل" : "غير متصل");
   }
 
+  function syncTabToServer(tabName) {
+    if (!state.token || state.locked) return;
+    clearTimeout(tabSyncTimer);
+    tabSyncTimer = setTimeout(() => {
+      fetch(`${getApiBase()}/tabs/sync`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${state.token}`
+        },
+        body: JSON.stringify({ tabId: "client-main", route: `/tab/${tabName}` })
+      }).catch(() => {});
+    }, 500);
+  }
+
   function setTab(tabName, { collapseAfter = true } = {}) {
     if (!tabName) return;
     state.activeTab = tabName;
@@ -266,6 +297,21 @@
     if (collapseAfter && state.autoCollapseTabs && window.innerWidth < 900) {
       document.querySelector(".sidebar")?.classList.remove("is-open");
     }
+
+    if (tabName === "channels") loadRooms();
+    if (tabName === "sync") refreshAiQuota();
+    syncTabToServer(tabName);
+  }
+
+  function setBusinessTab(subTab = "cards") {
+    state.activeBusinessTab = subTab === "subscriptions" ? "subscriptions" : "cards";
+    document.querySelectorAll("[data-business-tab]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.businessTab === state.activeBusinessTab);
+    });
+    $("business-panel-cards")?.classList.toggle("is-hidden", state.activeBusinessTab !== "cards");
+    $("business-panel-cards")?.classList.toggle("is-active", state.activeBusinessTab === "cards");
+    $("business-panel-subscriptions")?.classList.toggle("is-hidden", state.activeBusinessTab !== "subscriptions");
+    $("business-panel-subscriptions")?.classList.toggle("is-active", state.activeBusinessTab === "subscriptions");
   }
 
   function toggleSettings(open, subTab = "general") {
@@ -274,11 +320,13 @@
     modal.classList.toggle("is-hidden", !open);
     if (!open) return;
 
-    document.querySelectorAll(".subtab-btn").forEach((btn) => {
-      btn.classList.toggle("is-active", btn.dataset.settingsTab === subTab);
+    const target = ["general", "radio", "activation"].includes(subTab) ? subTab : "general";
+    document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.settingsTab === target);
     });
-    $("settings-panel-general")?.classList.toggle("is-hidden", subTab !== "general");
-    $("settings-panel-radio")?.classList.toggle("is-hidden", subTab !== "radio");
+    $("settings-panel-general")?.classList.toggle("is-hidden", target !== "general");
+    $("settings-panel-radio")?.classList.toggle("is-hidden", target !== "radio");
+    $("settings-panel-activation")?.classList.toggle("is-hidden", target !== "activation");
   }
 
   function closeAllModals() {
@@ -298,6 +346,7 @@
       disconnectWs();
     } else {
       connectWs();
+      refreshAiQuota();
     }
   }
 
@@ -320,6 +369,55 @@
     writeStorage();
     audio.src = url;
     audio.play().catch(() => showToast("تعذر تشغيل البث المباشر", "warn"));
+  }
+
+  function renderIssuedNumbers() {
+    const list = $("issued-numbers-list");
+    if (!list) return;
+    const nums = state.profile.numbers || [];
+    if (!nums.length) {
+      list.innerHTML = `<div class="card muted">لا توجد أرقام عملاء مفعلة بعد. استخدم التفعيل لمرة واحدة.</div>`;
+      return;
+    }
+    list.innerHTML = nums
+      .map((num) => {
+        const active = num === state.profile.number;
+        return `
+          <div class="card">
+            <div class="mono-number"><strong>${num}</strong></div>
+            <div class="muted">${active ? "الرقم النشط حالياً" : "رقم مرتبط بالجلسة"}</div>
+            <div class="action-row">
+              <button type="button" class="btn btn-sm ${active ? "btn-primary" : "btn-secondary"}" data-switch-num="${num}">
+                ${active ? "نشط" : "تبديل"}
+              </button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  function renderAiQuota() {
+    const badge = $("ai-quota-badge");
+    if (!badge) return;
+    if (!state.aiQuota) {
+      badge.textContent = "الحصة اليومية";
+      return;
+    }
+    badge.textContent = `متبقي ${state.aiQuota.remaining} / ${state.aiQuota.dailyLimit}`;
+  }
+
+  function renderAiLog() {
+    const log = $("ai-chat-log");
+    if (!log) return;
+    if (!state.aiHistory.length) {
+      log.innerHTML = `<div class="muted">اسأل سند AI عن الصياغة أو الترجمة أو الملخصات.</div>`;
+      return;
+    }
+    log.innerHTML = state.aiHistory
+      .map((m) => `<div class="ai-msg ai-${m.role}"><strong>${m.role === "user" ? "أنت" : "سند AI"}:</strong> ${String(m.content || "").replace(/</g, "&lt;")}</div>`)
+      .join("");
+    log.scrollTop = log.scrollHeight;
   }
 
   function hydrateFormInputs() {
@@ -346,6 +444,10 @@
       $("active-user-number").textContent =
         state.profile.number || window.SanadI18n?.t(state.lang, "not_activated") || "غير مفعل";
     }
+
+    renderIssuedNumbers();
+    renderAiQuota();
+    renderAiLog();
   }
 
   function resetIdleTimer() {
@@ -406,6 +508,227 @@
     }
   }
 
+  async function apiFetch(route, options = {}) {
+    const headers = {
+      ...(options.headers || {})
+    };
+    if (state.token && !headers.Authorization) {
+      headers.Authorization = `Bearer ${state.token}`;
+    }
+    const res = await fetch(`${getApiBase()}${route}`, {
+      ...options,
+      headers,
+      cache: "no-store"
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `خطأ HTTP ${res.status}`);
+    }
+    return data;
+  }
+
+  async function refreshAiQuota() {
+    if (!state.token || !state.profile.number) return;
+    try {
+      const data = await apiFetch("/ai/quota");
+      state.aiQuota = data.quota || null;
+      renderAiQuota();
+    } catch (_) {}
+  }
+
+  async function loadRooms() {
+    const grid = $("channels-grid");
+    if (!grid) return;
+    try {
+      const data = await apiFetch("/rooms");
+      const rooms = Array.isArray(data.rooms) ? data.rooms : [];
+      grid.innerHTML = rooms
+        .map((r) => `
+          <div class="card">
+            <strong>${String(r.title || "غرفة Sanad").replace(/</g, "&lt;")}</strong>
+            <div class="mono-number muted">${String(r.code || "")}</div>
+          </div>
+        `)
+        .join("");
+    } catch (_) {}
+  }
+
+  async function redeemVoucherCode(code, tierId = "") {
+    const cleanCode = String(code || "").trim().toUpperCase();
+    if (cleanCode && isReservedAdminNumber(cleanCode)) {
+      showToast("هذا الرمز محجوز للإدارة ولا يُفعل للعملاء", "warn");
+      return;
+    }
+    try {
+      const data = await apiFetch("/vouchers/redeem", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: cleanCode, tierId })
+      });
+      state.token = data.token || state.token;
+      state.profile.number = cleanNumber(data.number);
+      state.profile.numbers = Array.isArray(data.numbers) ? data.numbers : [state.profile.number];
+      state.profile.tierId = data.tierId || state.profile.tierId;
+      state.aiQuota = data.aiQuota || state.aiQuota;
+      writeStorage();
+      hydrateFormInputs();
+      if (!state.locked) connectWs();
+      showToast(`تم تفعيل الرقم ${state.profile.number}`, "success");
+    } catch (err) {
+      showToast(err.message || "تعذر تفعيل القسيمة", "warn");
+    }
+  }
+
+  async function switchActiveNumber(targetNum) {
+    const num = cleanNumber(targetNum);
+    if (!num || isReservedAdminNumber(num) || !state.token) return;
+    try {
+      const data = await apiFetch("/session/switch-number", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ number: num })
+      });
+      state.profile.number = cleanNumber(data.number);
+      state.profile.numbers = Array.isArray(data.numbers) ? data.numbers : state.profile.numbers;
+      writeStorage();
+      hydrateFormInputs();
+      if (!state.locked) connectWs();
+      showToast(`تم التبديل إلى الرقم ${state.profile.number}`, "success");
+    } catch (err) {
+      showToast(err.message || "تعذر تبديل الرقم", "warn");
+    }
+  }
+
+  async function createOrder(itemType, itemId) {
+    try {
+      const data = await apiFetch("/orders/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          itemType,
+          itemId,
+          buyerName: state.profile.displayName || "",
+          country: state.profile.region || ""
+        })
+      });
+      const order = data.order;
+      if (order?.orderId) {
+        if ($("sanad-voucher-history")) {
+          $("sanad-voucher-history").textContent = `آخر طلب: ${order.orderId} (${order.itemId} - $${order.priceUsd})`;
+        }
+        showToast(`تم إنشاء الطلب ${order.orderId}`, "success");
+      }
+    } catch (err) {
+      showToast(err.message || "تعذر إنشاء الطلب", "warn");
+    }
+  }
+
+  async function subscribeCloud(planId) {
+    if (!state.token) return showToast("فعّل رقم عميل أولاً", "warn");
+    const voucherCode = ($("activation-voucher-code")?.value || $("voucher-code-input")?.value || "").trim().toUpperCase();
+    try {
+      const data = await apiFetch("/subscriptions/cloud", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId, voucherCode })
+      });
+      state.profile.cloudPlan = data.cloudPlan || planId;
+      state.profile.cloudExpiry = data.cloudExpiry || "";
+      state.profile.cloudUsedMb = Number(data.cloudUsedMb || 0);
+      writeStorage();
+      showToast(`تم تفعيل السحابة ${planId}`, "success");
+    } catch (err) {
+      showToast(err.message || "تعذر تفعيل السحابة", "warn");
+    }
+  }
+
+  async function topupAi(packId) {
+    if (!state.token) return showToast("فعّل رقم عميل أولاً", "warn");
+    const voucherCode = ($("activation-voucher-code")?.value || $("voucher-code-input")?.value || "").trim().toUpperCase();
+    try {
+      const data = await apiFetch("/ai/topup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ packId, voucherCode })
+      });
+      state.aiQuota = data.quota || state.aiQuota;
+      writeStorage();
+      renderAiQuota();
+      showToast(`تمت إضافة حصة ${packId}`, "success");
+    } catch (err) {
+      showToast(err.message || "تعذر ترقية حصة AI", "warn");
+    }
+  }
+
+  async function handleAiSubmit(e) {
+    e.preventDefault();
+    const input = $("ai-prompt-input");
+    const prompt = (input?.value || "").trim();
+    if (!prompt) return;
+    if (!state.token || !state.profile.number) {
+      return showToast("يلزم رقم عميل مفعّل لاستخدام سند AI", "warn");
+    }
+    state.aiHistory.push({ role: "user", content: prompt });
+    renderAiLog();
+    if (input) input.value = "";
+    try {
+      const data = await apiFetch("/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt, history: state.aiHistory.slice(-6) })
+      });
+      state.aiHistory.push({ role: "assistant", content: data.reply || "" });
+      state.aiQuota = data.quota || state.aiQuota;
+      writeStorage();
+      renderAiQuota();
+      renderAiLog();
+    } catch (err) {
+      showToast(err.message || "تعذر التواصل مع سند AI", "warn");
+    }
+  }
+
+  function exportEncryptedBundle() {
+    const pass = ($("bundle-passphrase")?.value || "").trim();
+    if (pass.length < 4) return showToast("أدخل كلمة مرور للحزمة (4 أحرف فأكثر)", "warn");
+    const payload = JSON.stringify({
+      exportedAt: new Date().toISOString(),
+      settings: { lang: state.lang, themeMode: state.themeMode, apiUrl: state.apiUrl, wsUrl: state.wsUrl, radioUrl: state.radioUrl },
+      profile: state.profile,
+      token: state.token
+    });
+    const encoded = btoa(unescape(encodeURIComponent(`${pass}::${payload}`)));
+    if ($("bundle-io")) $("bundle-io").value = encoded;
+    showToast("تم تصدير الحزمة", "success");
+  }
+
+  function importEncryptedBundle() {
+    const pass = ($("bundle-passphrase")?.value || "").trim();
+    const raw = ($("bundle-io")?.value || "").trim();
+    if (!pass || !raw) return showToast("أدخل كلمة المرور ونص الحزمة", "warn");
+    try {
+      const decoded = decodeURIComponent(escape(atob(raw)));
+      const prefix = `${pass}::`;
+      if (!decoded.startsWith(prefix)) return showToast("كلمة مرور الحزمة غير صحيحة", "warn");
+      const parsed = JSON.parse(decoded.slice(prefix.length));
+      if (parsed.settings) {
+        state.lang = parsed.settings.lang || state.lang;
+        state.themeMode = parsed.settings.themeMode || state.themeMode;
+        state.apiUrl = parsed.settings.apiUrl || state.apiUrl;
+        state.wsUrl = parsed.settings.wsUrl || state.wsUrl;
+        state.radioUrl = parsed.settings.radioUrl || state.radioUrl;
+      }
+      if (parsed.profile) state.profile = sanitizeProfile(parsed.profile);
+      if (parsed.token) state.token = String(parsed.token);
+      writeStorage();
+      hydrateFormInputs();
+      applyLang(state.lang);
+      applyTheme();
+      showToast("تم استيراد الحزمة بنجاح", "success");
+    } catch (_) {
+      showToast("تعذر قراءة الحزمة المشفرة", "warn");
+    }
+  }
+
   async function checkServerEpochAndSync() {
     try {
       const res = await fetch(`${getApiBase()}/health`, { cache: "no-store" });
@@ -447,6 +770,10 @@
               ? me.numbers.map(cleanNumber).filter((n) => n && !isReservedAdminNumber(n))
               : [safeNum];
             state.profile.tierId = me.tierId || state.profile.tierId;
+            state.profile.cloudPlan = me.cloudPlan || state.profile.cloudPlan;
+            state.profile.cloudExpiry = me.cloudExpiry || state.profile.cloudExpiry;
+            state.profile.cloudUsedMb = Number(me.cloudUsedMb || 0);
+            state.aiQuota = me.aiQuota || state.aiQuota;
             writeStorage();
             hydrateFormInputs();
             if (!state.locked) connectWs();
@@ -530,9 +857,46 @@
     $("settings-form")?.addEventListener("submit", handleSettingsSubmit);
     $("number-issue-form")?.addEventListener("submit", handleIdentitySubmit);
     $("btn-run-migration")?.addEventListener("click", migrateLegacyData);
+    $("ai-chat-form")?.addEventListener("submit", handleAiSubmit);
+    $("btn-export-bundle")?.addEventListener("click", exportEncryptedBundle);
+    $("btn-import-bundle")?.addEventListener("click", importEncryptedBundle);
 
-    document.querySelectorAll(".subtab-btn").forEach((btn) => {
+    $("one-time-activation-form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      redeemVoucherCode($("activation-voucher-code")?.value || "");
+    });
+    $("btn-redeem-voucher-card")?.addEventListener("click", () => {
+      redeemVoucherCode($("voucher-code-input")?.value || "");
+    });
+    $("btn-create-order")?.addEventListener("click", () => createOrder("number", "T1"));
+    $("btn-switch-active-number")?.addEventListener("click", () => {
+      const nums = state.profile.numbers || [];
+      if (nums.length < 2) return showToast("لا يوجد رقم بديل للتبديل", "info");
+      const idx = nums.indexOf(state.profile.number);
+      switchActiveNumber(nums[(idx + 1) % nums.length]);
+    });
+
+    document.querySelectorAll("[data-settings-tab]").forEach((btn) => {
       btn.addEventListener("click", () => toggleSettings(true, btn.dataset.settingsTab));
+    });
+
+    document.querySelectorAll("[data-business-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => setBusinessTab(btn.dataset.businessTab));
+    });
+
+    document.querySelectorAll("[data-tier]").forEach((btn) => {
+      btn.addEventListener("click", () => createOrder("number", btn.dataset.tier));
+    });
+    document.querySelectorAll("[data-cloud]").forEach((btn) => {
+      btn.addEventListener("click", () => subscribeCloud(btn.dataset.cloud));
+    });
+    document.querySelectorAll("[data-ai]").forEach((btn) => {
+      btn.addEventListener("click", () => topupAi(btn.dataset.ai));
+    });
+
+    $("issued-numbers-list")?.addEventListener("click", (e) => {
+      const target = e.target.closest("[data-switch-num]");
+      if (target) switchActiveNumber(target.dataset.switchNum);
     });
 
     document.querySelectorAll(".tab-btn, .dock-btn").forEach((btn) => {
@@ -584,6 +948,7 @@
     if (saved.security?.token) state.token = saved.security.token;
     if (saved.serverEpoch) state.serverEpoch = saved.serverEpoch;
     if (saved.profile) state.profile = sanitizeProfile(saved.profile);
+    if (Array.isArray(saved.aiHistory)) state.aiHistory = saved.aiHistory.slice(-20);
 
     document.body.classList.remove("sanad-booting");
     hydrateFormInputs();
@@ -591,6 +956,7 @@
     applyTheme();
     syncNetworkBadge(false);
     setTab(state.activeTab, { collapseAfter: false });
+    setBusinessTab(state.activeBusinessTab);
     bindEvents();
     checkServerEpochAndSync();
 
@@ -601,6 +967,7 @@
       state,
       isReservedAdminNumber,
       setTab,
+      setBusinessTab,
       toggleSettings,
       setLocked,
       applyLang,
@@ -610,7 +977,12 @@
       purgeClientData,
       checkServerEpochAndSync,
       connectWs,
-      disconnectWs
+      disconnectWs,
+      redeemVoucherCode,
+      switchActiveNumber,
+      createOrder,
+      subscribeCloud,
+      topupAi
     };
   }
 

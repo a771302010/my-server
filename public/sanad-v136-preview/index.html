@@ -14,10 +14,31 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css?v=2027.2">
   <link rel="stylesheet" href="sanad-theme.css?v=2027.2">
+  <style>
+    .is-hidden,
+    .tab-panel.is-hidden,
+    .settings-panel.is-hidden,
+    .business-panel.is-hidden,
+    .modal.is-hidden,
+    .screen.is-hidden {
+      display: none !important;
+    }
+
+    .call-stage[data-call-active="false"] .call-media,
+    .call-stage[data-call-active="false"] video {
+      display: none !important;
+    }
+
+    .diag-ltr {
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+  </style>
   <script>
     (function () {
       try {
         var savedTheme = localStorage.getItem("sanad_theme_mode") || "auto";
+        if (savedTheme === "green") savedTheme = "auto";
         var effectiveTheme = savedTheme;
         if (savedTheme === "auto" && window.matchMedia) {
           effectiveTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
@@ -26,24 +47,42 @@
         document.documentElement.setAttribute("data-effective-theme", effectiveTheme);
       } catch (e) {}
 
-      window.addEventListener("DOMContentLoaded", function () {
+      function normalizeScreensAndTabs() {
         try {
-          if (document.body) {
-            var mode = document.documentElement.getAttribute("data-theme") || "auto";
-            document.body.setAttribute("data-theme", mode);
+          document.body.classList.remove("sanad-booting");
+          var mode = document.documentElement.getAttribute("data-theme") || "auto";
+          document.body.setAttribute("data-theme", mode);
+
+          var lockScreen = document.getElementById("lock-screen");
+          var mainShell = document.getElementById("main-shell");
+          var mainVisible = mainShell && !mainShell.classList.contains("is-hidden");
+          if (lockScreen) {
+            lockScreen.classList.toggle("is-active", !mainVisible);
+          }
+          if (mainShell) {
+            mainShell.classList.toggle("is-active", Boolean(mainVisible));
+          }
+
+          var panels = document.querySelectorAll(".tab-panel");
+          var hasActivePanel = false;
+          panels.forEach(function (p) {
+            if (!p.classList.contains("is-hidden") && p.classList.contains("is-active")) {
+              hasActivePanel = true;
+            }
+          });
+          if (!hasActivePanel && panels.length > 0) {
+            panels.forEach(function (p, idx) {
+              var isFirst = idx === 0;
+              p.classList.toggle("is-hidden", !isFirst);
+              p.classList.toggle("is-active", isFirst);
+            });
           }
         } catch (e) {}
+      }
 
-        setTimeout(function () {
-          document.body.classList.remove("sanad-booting");
-          var mainShell = document.getElementById("main-shell");
-          var lockScreen = document.getElementById("lock-screen");
-          var mainHidden = !mainShell || mainShell.classList.contains("is-hidden");
-          if (mainHidden && lockScreen) {
-            lockScreen.classList.remove("is-hidden");
-            lockScreen.classList.add("is-active");
-          }
-        }, 900);
+      window.addEventListener("DOMContentLoaded", function () {
+        normalizeScreensAndTabs();
+        setTimeout(normalizeScreensAndTabs, 900);
       });
     })();
   </script>
@@ -72,10 +111,10 @@
 
         <form id="pin-form" class="pin-form" autocomplete="off">
           <label for="pin-input" class="field-label" data-i18n="pin_label">رمز المرور الشخصي</label>
-          <input id="pin-input" name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" class="text-input pin-input" data-i18n-placeholder="pin_placeholder" placeholder="أدخل رمز القفل" required>
+          <input id="pin-input" name="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" class="text-input pin-input diag-ltr" data-i18n-placeholder="pin_placeholder" placeholder="أدخل رمز القفل" required>
           <div id="pin-confirm-wrap" class="field-group is-hidden">
             <label for="pin-confirm-input" class="field-label" data-i18n="pin_confirm_label">تأكيد رمز المرور</label>
-            <input id="pin-confirm-input" name="pinConfirm" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" class="text-input pin-input" data-i18n-placeholder="pin_confirm_placeholder" placeholder="أعد إدخال رمز القفل">
+            <input id="pin-confirm-input" name="pinConfirm" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" class="text-input pin-input diag-ltr" data-i18n-placeholder="pin_confirm_placeholder" placeholder="أعد إدخال رمز القفل">
           </div>
           <div class="action-row">
             <button id="pin-submit-btn" type="submit" class="btn btn-primary" data-i18n="unlock_btn">دخول</button>
@@ -107,7 +146,7 @@
           <span class="brand-badge">سند</span>
           <div class="identity-meta">
             <strong id="active-user-name" data-i18n="default_user">مستخدم سند</strong>
-            <span id="active-user-number" class="mono-number" data-i18n="not_activated">غير مفعل</span>
+            <span id="active-user-number" class="mono-number diag-ltr" data-i18n="not_activated">غير مفعل</span>
           </div>
         </div>
 
@@ -150,7 +189,7 @@
         </aside>
 
         <main class="content-area">
-          <section id="tab-chats" class="tab-panel is-active" data-i18n-aria="tab_chats">
+          <section id="tab-chats" class="tab-panel is-active" role="tabpanel" data-tab-panel="chats" data-i18n-aria="tab_chats">
             <div class="thread-header">
               <div class="thread-peer">
                 <strong id="thread-title" data-i18n="pick_chat">اختر محادثة</strong>
@@ -196,7 +235,7 @@
             <div id="messages-list" class="messages-list chat-bubbles" role="log" aria-live="polite"></div>
 
             <div id="attachments-preview-bar" class="attachments-bar is-hidden" aria-live="polite">
-              <span id="attachments-count-label" class="mono-number muted">0 / 15</span>
+              <span id="attachments-count-label" class="mono-number muted diag-ltr">0 / 15</span>
               <div id="attachments-thumbs" class="attachments-thumbs"></div>
               <button id="btn-clear-attachments" type="button" class="icon-btn btn-sm" aria-label="إزالة المرفقات">✕</button>
             </div>
@@ -211,7 +250,7 @@
 
             <div id="voice-recorder-bar" class="voice-bar is-hidden">
               <span class="rec-dot" aria-hidden="true"></span>
-              <span id="voice-timer" class="mono-number">00:00</span>
+              <span id="voice-timer" class="mono-number diag-ltr">00:00</span>
               <canvas id="voice-wave-canvas" class="wave-canvas" width="220" height="32"></canvas>
               <button id="btn-voice-stop" type="button" class="btn btn-primary btn-sm" data-i18n="send_voice">إرسال الصوت</button>
               <button id="btn-voice-cancel" type="button" class="btn btn-ghost btn-sm" data-i18n="cancel">إلغاء</button>
@@ -226,7 +265,7 @@
             </form>
           </section>
 
-          <section id="tab-channels" class="tab-panel is-hidden" data-i18n-aria="tab_channels">
+          <section id="tab-channels" class="tab-panel is-hidden" role="tabpanel" data-tab-panel="channels" data-i18n-aria="tab_channels">
             <div class="panel-header">
               <h2 data-i18n="channels_title">الغرف الخاصة والقنوات والمجموعات</h2>
               <div class="action-row">
@@ -238,7 +277,7 @@
             <div id="channels-grid" class="cards-grid"></div>
           </section>
 
-          <section id="tab-contacts" class="tab-panel is-hidden" data-i18n-aria="tab_contacts">
+          <section id="tab-contacts" class="tab-panel is-hidden" role="tabpanel" data-tab-panel="contacts" data-i18n-aria="tab_contacts">
             <div class="panel-header">
               <h2 data-i18n="contacts_title">جهات الاتصال</h2>
               <div class="action-row">
@@ -252,7 +291,7 @@
             <div id="contacts-list" class="cards-grid" role="list"></div>
           </section>
 
-          <section id="tab-numbers" class="tab-panel is-hidden" data-i18n-aria="tab_numbers">
+          <section id="tab-numbers" class="tab-panel is-hidden" role="tabpanel" data-tab-panel="numbers" data-i18n-aria="tab_numbers">
             <div class="market-ticker" role="marquee" aria-label="شريط الأسواق العالمي">
               <div id="market-ticker-track" class="market-ticker-track">
                 <span class="ticker-item">الذهب 2,742</span>
@@ -296,7 +335,7 @@
                 <h3>تفعيل وإصدار رقم عميل</h3>
                 <div class="field-group">
                   <label for="voucher-code-input" class="field-label">رمز القسيمة أو التفعيل</label>
-                  <input id="voucher-code-input" type="text" class="text-input" placeholder="رمز التفعيل">
+                  <input id="voucher-code-input" type="text" class="text-input diag-ltr" placeholder="رمز التفعيل">
                 </div>
                 <div class="action-row">
                   <button id="btn-redeem-voucher-card" type="button" class="btn btn-primary btn-sm">تفعيل الرقم</button>
@@ -332,7 +371,7 @@
             </div>
           </section>
 
-          <section id="tab-sync" class="tab-panel is-hidden" data-i18n-aria="tab_sync">
+          <section id="tab-sync" class="tab-panel is-hidden" role="tabpanel" data-tab-panel="sync" data-i18n-aria="tab_sync">
             <div class="panel-header">
               <h2 data-i18n="sync_title">مساعد سند والمزامنة المشفرة</h2>
               <div class="action-row">
@@ -366,7 +405,7 @@
                   <button id="btn-export-bundle" type="button" class="btn btn-primary" data-i18n="export_bundle">تصدير الحزمة</button>
                   <button id="btn-import-bundle" type="button" class="btn btn-secondary" data-i18n="import_bundle">استيراد الحزمة</button>
                 </div>
-                <textarea id="bundle-io" class="code-box" rows="6"></textarea>
+                <textarea id="bundle-io" class="code-box diag-ltr" rows="6"></textarea>
               </div>
 
               <div class="card">
@@ -376,7 +415,7 @@
                   <button id="btn-create-offer" type="button" class="btn btn-secondary" data-i18n="create_offer">إنشاء عرض اتصال</button>
                   <button id="btn-apply-sdp" type="button" class="btn btn-primary" data-i18n="apply_sdp">تطبيق البيان</button>
                 </div>
-                <textarea id="sdp-io" class="code-box" rows="6"></textarea>
+                <textarea id="sdp-io" class="code-box diag-ltr" rows="6"></textarea>
               </div>
             </div>
           </section>
@@ -408,11 +447,11 @@
     </section>
 
     <div id="call-modal" class="modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="call-peer-label">
-      <div class="modal-card call-card">
+      <div class="modal-card call-card call-stage" data-call-active="false">
         <div class="call-header">
           <div class="call-identity">
             <strong id="call-peer-label">سند</strong>
-            <span id="call-duration-label" class="mono-number muted">00:00</span>
+            <span id="call-duration-label" class="mono-number muted diag-ltr">00:00</span>
           </div>
           <span id="call-state-label" class="badge">...</span>
           <span id="call-quality-label" class="badge">تشفير عالي</span>
@@ -457,11 +496,11 @@
           <form id="settings-form" class="form-card">
             <div class="field-group">
               <label for="setting-api-url" class="field-label" data-i18n="api_url">عنوان خادم المزامنة</label>
-              <input id="setting-api-url" type="url" class="text-input">
+              <input id="setting-api-url" type="url" class="text-input diag-ltr">
             </div>
             <div class="field-group">
               <label for="setting-ws-url" class="field-label" data-i18n="ws_url">عنوان قناة الاتصال الفوري</label>
-              <input id="setting-ws-url" type="text" class="text-input">
+              <input id="setting-ws-url" type="text" class="text-input diag-ltr">
             </div>
             <div class="field-group">
               <label for="setting-theme-mode" class="field-label" data-i18n="theme_mode">الوضع الليلي والنهاري</label>
@@ -563,7 +602,7 @@
             <p class="muted" data-i18n="radio_mood">إضاءة ملكية هادئة وبث صوتي مباشر</p>
             <div class="field-group">
               <label for="radio-stream-url" class="field-label" data-i18n="radio_url">رابط البث الصوتي</label>
-              <input id="radio-stream-url" type="url" class="text-input" placeholder="رابط البث المباشر">
+              <input id="radio-stream-url" type="url" class="text-input diag-ltr" placeholder="رابط البث المباشر">
             </div>
             <div class="action-row">
               <button id="btn-radio-play" type="button" class="btn btn-primary" data-i18n="radio_play">تشغيل البث</button>
@@ -577,7 +616,7 @@
           <form id="one-time-activation-form" class="form-card">
             <div class="field-group">
               <label for="activation-voucher-code" class="field-label">رمز التفعيل أو القسيمة (لمرة واحدة)</label>
-              <input id="activation-voucher-code" type="text" class="text-input" placeholder="رمز التفعيل">
+              <input id="activation-voucher-code" type="text" class="text-input diag-ltr" placeholder="رمز التفعيل">
             </div>
             <div class="action-row">
               <button id="btn-redeem-voucher" type="submit" class="btn btn-primary">تفعيل الرقم الآن</button>

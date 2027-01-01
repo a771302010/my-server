@@ -51,7 +51,10 @@
       relayOnly: false,
       radioUrl: "",
       presenceMode: "online",
-      shareReceipts: true
+      shareReceipts: true,
+      ringtone: true,
+      autoUpdate: true,
+      autoCollapseTabs: true
     },
     session: {
       token: "",
@@ -67,6 +70,8 @@
       region: "الساحل الغربي",
       activated: false
     },
+    aiQuota: null,
+    aiHistory: [],
     orders: [],
     usedVouchers: [],
     voucherHistory: [],
@@ -121,8 +126,9 @@
     syncIndicator: document.getElementById("sync-indicator"),
     btnLockNow: document.getElementById("btn-lock-now"),
     btnOpenSettings: document.getElementById("btn-open-settings"),
+    btnShareApp: document.getElementById("btn-share-app"),
 
-    tabButtons: Array.from(document.querySelectorAll(".tab-btn")),
+    tabButtons: Array.from(document.querySelectorAll(".tab-btn, .dock-btn")),
     tabPanels: Array.from(document.querySelectorAll(".tab-panel")),
     searchConversations: document.getElementById("search-conversations"),
     btnNewChat: document.getElementById("btn-new-chat"),
@@ -130,7 +136,17 @@
 
     threadTitle: document.getElementById("thread-title"),
     threadSubtitle: document.getElementById("thread-subtitle"),
+    chatTranslateLang: document.getElementById("chat-translate-lang"),
     messagesList: document.getElementById("messages-list"),
+    attachmentsPreviewBar: document.getElementById("attachments-preview-bar"),
+    attachmentsCountLabel: document.getElementById("attachments-count-label"),
+    attachmentsThumbs: document.getElementById("attachments-thumbs"),
+    btnClearAttachments: document.getElementById("btn-clear-attachments"),
+    replyPreviewBar: document.getElementById("reply-preview-bar"),
+    replyAuthorLabel: document.getElementById("reply-author-label"),
+    replySnippetLabel: document.getElementById("reply-snippet-label"),
+    btnCancelReply: document.getElementById("btn-cancel-reply"),
+
     messageForm: document.getElementById("message-form"),
     messageInput: document.getElementById("message-input"),
     btnAttachFile: document.getElementById("btn-attach-file"),
@@ -145,24 +161,37 @@
 
     btnAudioCall: document.getElementById("btn-audio-call"),
     btnVideoCall: document.getElementById("btn-video-call"),
+    btnGroupCall: document.getElementById("btn-group-call"),
     callModal: document.getElementById("call-modal"),
     callPeerLabel: document.getElementById("call-peer-label"),
+    callDurationLabel: document.getElementById("call-duration-label"),
     callStateLabel: document.getElementById("call-state-label"),
     remoteVideo: document.getElementById("remote-video"),
     localVideo: document.getElementById("local-video"),
     remoteAudio: document.getElementById("remote-audio"),
+    incomingCallControls: document.getElementById("incoming-call-controls"),
+    btnAcceptCall: document.getElementById("btn-accept-call"),
+    btnRejectCall: document.getElementById("btn-reject-call"),
     btnToggleMic: document.getElementById("btn-toggle-mic"),
     btnToggleCam: document.getElementById("btn-toggle-cam"),
+    btnSwitchCam: document.getElementById("btn-switch-cam"),
+    btnToggleSpeaker: document.getElementById("btn-toggle-speaker"),
     btnHangupCall: document.getElementById("btn-hangup-call"),
 
     channelsGrid: document.getElementById("channels-grid"),
     btnCreateChannel: document.getElementById("btn-create-channel"),
+    btnCreateGroupCall: document.getElementById("btn-create-group-call"),
 
     numberIssueForm: document.getElementById("number-issue-form"),
     profileDisplayName: document.getElementById("profile-display-name"),
     profileRegion: document.getElementById("profile-region"),
     btnExportIdentity: document.getElementById("btn-export-identity"),
     issuedNumbersList: document.getElementById("issued-numbers-list"),
+
+    aiQuotaBadge: document.getElementById("ai-quota-badge"),
+    aiChatLog: document.getElementById("ai-chat-log"),
+    aiChatForm: document.getElementById("ai-chat-form"),
+    aiPromptInput: document.getElementById("ai-prompt-input"),
 
     radioStreamUrl: document.getElementById("radio-stream-url"),
     btnRadioPlay: document.getElementById("btn-radio-play"),
@@ -186,6 +215,10 @@
     settingRelayOnly: document.getElementById("setting-relay-only"),
     btnRunMigration: document.getElementById("btn-run-migration"),
 
+    oneTimeActivationForm: document.getElementById("one-time-activation-form"),
+    activationVoucherCode: document.getElementById("activation-voucher-code"),
+    btnSwitchActiveNumber: document.getElementById("btn-switch-active-number"),
+
     toastContainer: document.getElementById("toast-container")
   };
 
@@ -197,6 +230,9 @@
   let heartbeatTimer = null;
   let reconnectTimer = null;
   let reconnectAttempt = 0;
+
+  let pendingAttachments = [];
+  let replyTarget = null;
 
   let presenceSelect = null;
   let shareReceiptsCheckbox = null;
@@ -234,6 +270,11 @@
   let callWithVideo = false;
   let micMuted = false;
   let camDisabled = false;
+  let speakerBoost = false;
+  let cameraFacing = "user";
+  let pendingIncomingSignal = null;
+  let callDurationTimer = null;
+  let callSeconds = 0;
   let pendingIceCandidates = [];
   let rtcIceServers = [{ urls: "stun:stun.l.google.com:19302" }];
 
@@ -361,6 +402,8 @@
     const out = { ...target };
 
     if (typeof legacy.serverEpoch === "string") out.serverEpoch = legacy.serverEpoch;
+    if (Array.isArray(legacy.aiHistory)) out.aiHistory = legacy.aiHistory.slice(-20);
+    if (legacy.aiQuota && typeof legacy.aiQuota === "object") out.aiQuota = legacy.aiQuota;
 
     if (legacy.profile && typeof legacy.profile === "object") {
       const cleanedNum = sanitizeLegacyNumber(legacy.profile.number);
@@ -547,6 +590,8 @@
     window.SanadCore.state.profile.number = state.profile.number || "";
     window.SanadCore.state.profile.numbers = Array.isArray(state.session.numbers) ? [...state.session.numbers] : [];
     window.SanadCore.state.profile.tierId = state.session.tierId || "";
+    window.SanadCore.state.aiQuota = state.aiQuota || null;
+    window.SanadCore.state.aiHistory = Array.isArray(state.aiHistory) ? [...state.aiHistory] : [];
   }
 
   function unlockApp() {
@@ -562,6 +607,7 @@
     fetchRtcConfig();
     connectSignaling();
     syncInboxFromServer();
+    refreshAiQuota();
     syncTabRoute(state.activeTab || "chats");
   }
 
@@ -695,6 +741,7 @@
         issuedNumber = cleanNumber(data.number || "");
         issuedToken = String(data.token || issuedToken);
         if (Array.isArray(data.numbers)) serverNumbers = data.numbers;
+        if (data.aiQuota) state.aiQuota = data.aiQuota;
       } catch (_) {
         return showToast("تعذر الاتصال بالسيرفر لتفعيل القسيمة");
       }
@@ -775,11 +822,11 @@
     showToast(`تم التبديل إلى الرقم ${clean}`);
   }
 
-  async function createOrderRequest() {
+  async function createOrderRequest(forcedType = "", forcedItem = "") {
     const apiBase = getApiBase();
     if (!apiBase) return showToast("اربط عنوان السيرفر أولاً");
-    const itemType = orderTypeSelect?.value === "cloud" ? "cloud" : "number";
-    const itemId = orderItemSelect?.value || (itemType === "cloud" ? "CLOUD_5G" : "T1");
+    const itemType = forcedType || (orderTypeSelect?.value === "cloud" ? "cloud" : "number");
+    const itemId = forcedItem || orderItemSelect?.value || (itemType === "cloud" ? "CLOUD_5G" : "T1");
     const contactEmail = orderEmailInput?.value.trim() || "";
     try {
       const resp = await fetch(`${apiBase}/orders/create`, {
@@ -949,7 +996,7 @@
           orderItemSelect.innerHTML = `<option value="T1">T1 - $1</option><option value="T2">T2 - $2</option><option value="T3">T3 - $3</option><option value="T5">T5 - $5</option><option value="T10">T10 - $10</option>`;
         }
       });
-      document.getElementById("sanad-order-create-btn").addEventListener("click", createOrderRequest);
+      document.getElementById("sanad-order-create-btn").addEventListener("click", () => createOrderRequest());
       document.getElementById("sanad-order-proof-btn").addEventListener("click", submitOrderProof);
       document.getElementById("sanad-order-check-btn").addEventListener("click", checkOrderStatus);
     }
@@ -1025,27 +1072,89 @@
     cloudActivateBtn.addEventListener("click", activateCloudSubscription);
   }
 
-  async function activateCloudSubscription() {
+  async function activateCloudSubscription(forcedPlan = "") {
     const apiBase = getApiBase();
     if (!apiBase || !state.session.token) return showToast("يلزم رقم مفعل وربط خادم");
+    const planId = forcedPlan || cloudPlanSelect?.value || "CLOUD_5G";
+    const voucherCode = (cloudVoucherInput?.value || dom.activationVoucherCode?.value || "").trim().toUpperCase();
     try {
       const resp = await fetch(`${apiBase}/subscriptions/cloud`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${state.session.token}` },
-        body: JSON.stringify({ planId: cloudPlanSelect.value, voucherCode: cloudVoucherInput.value.trim().toUpperCase() })
+        body: JSON.stringify({ planId, voucherCode })
       });
       const data = await resp.json();
       if (!resp.ok || !data.ok) return showToast(data.error || "تعذر تفعيل السحابة");
       state.session.cloudPlan = data.cloudPlan;
       state.session.cloudExpiry = data.cloudExpiry;
       state.session.cloudUsedMb = data.cloudUsedMb || 0;
-      cloudVoucherInput.value = "";
+      if (cloudVoucherInput) cloudVoucherInput.value = "";
       saveState();
       renderCloudStatus();
       showToast("تم تفعيل الاشتراك السحابي");
     } catch (_) {
       showToast("تعذر الاتصال بخادم السحابة");
     }
+  }
+
+  async function topupAiQuota(packId = "AI_BOOST_100") {
+    const apiBase = getApiBase();
+    if (!apiBase || !state.session.token) return showToast("يلزم رقم مفعل وربط خادم");
+    const voucherCode = (dom.activationVoucherCode?.value || voucherCodeInput?.value || "").trim().toUpperCase();
+    try {
+      const resp = await fetch(`${apiBase}/ai/topup`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${state.session.token}` },
+        body: JSON.stringify({ packId, voucherCode })
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) return showToast(data.error || "تعذر ترقية حصة سند AI");
+      state.aiQuota = data.quota || state.aiQuota;
+      saveState();
+      syncCoreBridge();
+      renderAiQuota();
+      showToast("تمت إضافة حصة سند AI");
+    } catch (_) {
+      showToast("تعذر الاتصال بخادم سند AI");
+    }
+  }
+
+  async function refreshAiQuota() {
+    const apiBase = getApiBase();
+    if (!apiBase || !state.session.token || !state.profile.number) return;
+    try {
+      const resp = await fetch(`${apiBase}/ai/quota`, {
+        headers: { Authorization: `Bearer ${state.session.token}` }
+      });
+      const data = await resp.json();
+      if (resp.ok && data.ok && data.quota) {
+        state.aiQuota = data.quota;
+        saveState();
+        syncCoreBridge();
+        renderAiQuota();
+      }
+    } catch (_) {}
+  }
+
+  function renderAiQuota() {
+    if (!dom.aiQuotaBadge) return;
+    if (!state.aiQuota) {
+      dom.aiQuotaBadge.textContent = "الحصة اليومية";
+      return;
+    }
+    dom.aiQuotaBadge.textContent = `متبقي ${state.aiQuota.remaining} / ${state.aiQuota.dailyLimit}`;
+  }
+
+  function renderAiLog() {
+    if (!dom.aiChatLog) return;
+    if (!state.aiHistory.length) {
+      dom.aiChatLog.innerHTML = `<div class="muted">اسأل سند AI عن الصياغة أو الترجمة أو الملخصات.</div>`;
+      return;
+    }
+    dom.aiChatLog.innerHTML = state.aiHistory
+      .map((m) => `<div class="ai-msg ai-${m.role}"><strong>${m.role === "user" ? "أنت" : "سند AI"}:</strong> ${escapeHtml(m.content || "")}</div>`)
+      .join("");
+    dom.aiChatLog.scrollTop = dom.aiChatLog.scrollHeight;
   }
 
   async function uploadFileToCloud(file) {
@@ -1243,11 +1352,37 @@
     });
     dom.tabPanels.forEach((panel) => panel.classList.toggle("is-hidden", panel.id !== `tab-${tabName}`));
     saveState();
+    if (tabName === "sync") refreshAiQuota();
     if (isUnlocked) syncTabRoute(tabName);
   }
 
   function getActiveConversation() {
     return state.conversations.find((c) => c.id === state.activeConversationId) || state.conversations[0] || null;
+  }
+
+  function renderAttachmentsBar() {
+    if (!dom.attachmentsPreviewBar || !dom.attachmentsThumbs) return;
+    const count = pendingAttachments.length;
+    dom.attachmentsPreviewBar.classList.toggle("is-hidden", count === 0);
+    if (dom.attachmentsCountLabel) dom.attachmentsCountLabel.textContent = `${count} / 15`;
+    dom.attachmentsThumbs.innerHTML = pendingAttachments
+      .map((f, idx) => `<span class="badge">${escapeHtml(f.name)} <button type="button" data-rm-att="${idx}">✕</button></span>`)
+      .join("");
+    dom.attachmentsThumbs.querySelectorAll("[data-rm-att]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.rmAtt);
+        pendingAttachments.splice(idx, 1);
+        renderAttachmentsBar();
+      });
+    });
+  }
+
+  function renderReplyBar() {
+    if (!dom.replyPreviewBar) return;
+    dom.replyPreviewBar.classList.toggle("is-hidden", !replyTarget);
+    if (!replyTarget) return;
+    if (dom.replyAuthorLabel) dom.replyAuthorLabel.textContent = replyTarget.sender || "رسالة";
+    if (dom.replySnippetLabel) dom.replySnippetLabel.textContent = replyTarget.text || "";
   }
 
   function renderConversations() {
@@ -1315,10 +1450,25 @@
       item.className = "card";
       const timeText = new Date(msg.timestamp || Date.now()).toLocaleTimeString("ar", { hour: "2-digit", minute: "2-digit" });
       const statusText = msg.queued ? "بانتظار الارسال" : msg.status === "read" ? "تمت القراءة" : msg.status === "delivered" ? "تم التسليم" : "";
-      let bodyHtml = `<p style="margin:4px 0 0">${escapeHtml(msg.text || "")}</p>`;
+      const replyHtml = msg.replyTo ? `<div class="muted" style="border-right:2px solid #d4af37;padding-right:6px;margin-bottom:4px">رد على ${escapeHtml(msg.replyTo.sender || "")}: ${escapeHtml(msg.replyTo.text || "")}</div>` : "";
+      let bodyHtml = `${replyHtml}<p style="margin:4px 0 0">${escapeHtml(msg.text || "")}</p>`;
       if (msg.kind === "audio" && msg.audioDataUrl) bodyHtml += `<audio controls data-msg-id="${escapeHtml(msg.id)}" src="${msg.audioDataUrl}" style="width:100%;margin-top:8px"></audio>`;
       else if (msg.kind === "file" && msg.fileName) bodyHtml += `<div class="muted" style="margin-top:6px">مرفق: ${escapeHtml(msg.fileName)}${msg.fileUrl ? ` - ${escapeHtml(msg.fileUrl)}` : ""}</div>`;
-      item.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>${escapeHtml(msg.sender || "مستخدم")}</strong><span class="muted">${timeText} ${statusText} <button type="button" class="btn btn-ghost" data-del-msg="${escapeHtml(msg.id)}" style="padding:2px 6px;font-size:12px">حذف</button></span></div>${bodyHtml}`;
+      item.innerHTML = `
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+          <strong>${escapeHtml(msg.sender || "مستخدم")}</strong>
+          <span class="muted">
+            ${timeText} ${statusText}
+            <button type="button" class="btn btn-ghost" data-reply-msg="${escapeHtml(msg.id)}" style="padding:2px 6px;font-size:12px">رد</button>
+            <button type="button" class="btn btn-ghost" data-del-msg="${escapeHtml(msg.id)}" style="padding:2px 6px;font-size:12px">حذف</button>
+          </span>
+        </div>
+        ${bodyHtml}
+      `;
+      item.querySelector("[data-reply-msg]")?.addEventListener("click", () => {
+        replyTarget = { id: msg.id, sender: msg.sender, text: (msg.text || "").slice(0, 80) };
+        renderReplyBar();
+      });
       item.querySelector("[data-del-msg]")?.addEventListener("click", () => {
         conv.messages = (conv.messages || []).filter((m) => m.id !== msg.id);
         saveState();
@@ -1412,9 +1562,13 @@
     updateNetworkStatus();
     renderConversations();
     renderMessages();
+    renderAttachmentsBar();
+    renderReplyBar();
     renderChannels();
     renderIssuedNumbers();
     renderCloudStatus();
+    renderAiQuota();
+    renderAiLog();
     setActiveTab(state.activeTab || "chats");
   }
 
@@ -1486,6 +1640,7 @@
         audioDataUrl: pkt.msg.audioDataUrl || "",
         fileName: pkt.msg.fileName || "",
         fileUrl: pkt.msg.fileUrl || "",
+        replyTo: pkt.msg.replyTo || null,
         timestamp: Number(pkt.msg.timestamp || Date.now()),
         kind: pkt.msg.kind || "text",
         status: "delivered"
@@ -1582,7 +1737,9 @@
         reader.onload = () => {
           const conv = getActiveConversation();
           if (conv && audioChunks.length) {
-            const msg = { id: `msg_${Date.now()}`, sender: state.profile.name, text: `رسالة صوتية (${dom.voiceTimer?.textContent || "00:00"})`, audioDataUrl: reader.result, timestamp: Date.now(), kind: "audio", status: "sent" };
+            const msg = { id: `msg_${Date.now()}`, sender: state.profile.name, text: `رسالة صوتية (${dom.voiceTimer?.textContent || "00:00"})`, audioDataUrl: reader.result, replyTo: replyTarget, timestamp: Date.now(), kind: "audio", status: "sent" };
+            replyTarget = null;
+            renderReplyBar();
             conv.messages.push(msg); saveState(); renderMessages();
             if (wsClient?.readyState === WebSocket.OPEN && conv.peerNumber && !isReservedAdminNumber(conv.peerNumber)) {
               try { wsClient.send(JSON.stringify({ type: "msg", to: conv.peerNumber, msg })); } catch (_) {}
@@ -1644,9 +1801,26 @@
     try { wsClient.send(JSON.stringify({ type: "webrtc", to, signal: payload })); } catch (_) {}
   }
 
+  function startCallTimer() {
+    stopCallTimer();
+    callSeconds = 0;
+    if (dom.callDurationLabel) dom.callDurationLabel.textContent = "00:00";
+    callDurationTimer = setInterval(() => {
+      callSeconds += 1;
+      if (dom.callDurationLabel) {
+        dom.callDurationLabel.textContent = `${String(Math.floor(callSeconds / 60)).padStart(2, "0")}:${String(callSeconds % 60).padStart(2, "0")}`;
+      }
+    }, 1000);
+  }
+
+  function stopCallTimer() {
+    if (callDurationTimer) clearInterval(callDurationTimer);
+    callDurationTimer = null;
+  }
+
   async function initPeerConnection(withVideo, peerNum) {
     peerConnection = new RTCPeerConnection({ iceServers: rtcIceServers, iceTransportPolicy: state.settings.relayOnly ? "relay" : "all" });
-    callLocalStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo });
+    callLocalStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo ? { facingMode: cameraFacing } : false });
     if (dom.localVideo) { dom.localVideo.srcObject = withVideo ? callLocalStream : null; dom.localVideo.classList.toggle("is-hidden", !withVideo); }
     callLocalStream.getTracks().forEach((t) => peerConnection.addTrack(t, callLocalStream));
     peerConnection.ontrack = (event) => {
@@ -1660,7 +1834,26 @@
     };
     peerConnection.onconnectionstatechange = () => {
       if (peerConnection && dom.callStateLabel) dom.callStateLabel.textContent = peerConnection.connectionState;
+      if (peerConnection?.connectionState === "connected") startCallTimer();
     };
+  }
+
+  async function acceptIncomingCall() {
+    if (!pendingIncomingSignal) return;
+    const { fromNum, sig } = pendingIncomingSignal;
+    pendingIncomingSignal = null;
+    dom.incomingCallControls?.classList.add("is-hidden");
+    callPeerNumber = fromNum;
+    callWithVideo = Boolean(sig.withVideo);
+    if (dom.callStateLabel) dom.callStateLabel.textContent = "جاري الربط...";
+    await initPeerConnection(callWithVideo, fromNum);
+    await peerConnection.setRemoteDescription(sig.sdp);
+    for (const c of pendingIceCandidates) await peerConnection.addIceCandidate(c).catch(() => {});
+    pendingIceCandidates = [];
+    const answer = await peerConnection.createAnswer();
+    await peerConnection.setLocalDescription(answer);
+    sendWebRtcSignal(fromNum, { kind: "answer", sdp: peerConnection.localDescription });
+    if (dom.callStateLabel) dom.callStateLabel.textContent = "متصل";
   }
 
   async function handleIncomingWebRtcSignal(pkt) {
@@ -1668,23 +1861,19 @@
     if (!sig) return;
     const fromNum = String(pkt.from || "");
     if (sig.kind === "offer" && sig.sdp) {
-      callPeerNumber = fromNum; callWithVideo = Boolean(sig.withVideo);
+      pendingIncomingSignal = { fromNum, sig };
+      callPeerNumber = fromNum;
+      callWithVideo = Boolean(sig.withVideo);
       dom.callModal?.classList.remove("is-hidden");
+      dom.incomingCallControls?.classList.remove("is-hidden");
       if (dom.callPeerLabel) dom.callPeerLabel.textContent = `رقم ${fromNum}`;
       if (dom.callStateLabel) dom.callStateLabel.textContent = "مكالمة واردة";
-      await initPeerConnection(callWithVideo, fromNum);
-      await peerConnection.setRemoteDescription(sig.sdp);
-      for (const c of pendingIceCandidates) await peerConnection.addIceCandidate(c).catch(() => {});
-      pendingIceCandidates = [];
-      const answer = await peerConnection.createAnswer();
-      await peerConnection.setLocalDescription(answer);
-      sendWebRtcSignal(fromNum, { kind: "answer", sdp: peerConnection.localDescription });
-      if (dom.callStateLabel) dom.callStateLabel.textContent = "متصل";
     } else if (sig.kind === "answer" && sig.sdp && peerConnection) {
       await peerConnection.setRemoteDescription(sig.sdp);
       for (const c of pendingIceCandidates) await peerConnection.addIceCandidate(c).catch(() => {});
       pendingIceCandidates = [];
       if (dom.callStateLabel) dom.callStateLabel.textContent = "متصل";
+      startCallTimer();
     } else if (sig.kind === "candidate" && sig.candidate) {
       if (peerConnection?.remoteDescription) await peerConnection.addIceCandidate(sig.candidate).catch(() => {});
       else pendingIceCandidates.push(sig.candidate);
@@ -1699,6 +1888,7 @@
     hangupCall(false);
     callPeerNumber = peerNum; callWithVideo = withVideo;
     dom.callModal?.classList.remove("is-hidden");
+    dom.incomingCallControls?.classList.add("is-hidden");
     if (dom.callPeerLabel) dom.callPeerLabel.textContent = conv.title;
     if (dom.callStateLabel) dom.callStateLabel.textContent = "جاري التهيئة";
     micMuted = false; camDisabled = !withVideo;
@@ -1715,6 +1905,9 @@
   }
 
   function hangupCall(notifyPeer = true) {
+    stopCallTimer();
+    pendingIncomingSignal = null;
+    dom.incomingCallControls?.classList.add("is-hidden");
     if (notifyPeer && callPeerNumber) sendWebRtcSignal(callPeerNumber, { kind: "hangup" });
     callPeerNumber = ""; pendingIceCandidates = [];
     if (peerConnection) { peerConnection.close(); peerConnection = null; }
@@ -1723,6 +1916,34 @@
     if (dom.remoteVideo) dom.remoteVideo.srcObject = null;
     if (dom.remoteAudio) dom.remoteAudio.srcObject = null;
     dom.callModal?.classList.add("is-hidden");
+  }
+
+  async function handleAiChatSubmit(e) {
+    e.preventDefault();
+    const prompt = (dom.aiPromptInput?.value || "").trim();
+    if (!prompt) return;
+    const apiBase = getApiBase();
+    if (!apiBase || !state.session.token) return showToast("يلزم رقم عميل مفعّل لاستخدام سند AI");
+    state.aiHistory.push({ role: "user", content: prompt });
+    renderAiLog();
+    if (dom.aiPromptInput) dom.aiPromptInput.value = "";
+    try {
+      const resp = await fetch(`${apiBase}/ai/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${state.session.token}` },
+        body: JSON.stringify({ prompt, history: state.aiHistory.slice(-6) })
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.ok) return showToast(data.error || "تعذر التواصل مع سند AI");
+      state.aiHistory.push({ role: "assistant", content: data.reply || "" });
+      if (data.quota) state.aiQuota = data.quota;
+      saveState();
+      syncCoreBridge();
+      renderAiQuota();
+      renderAiLog();
+    } catch (_) {
+      showToast("تعذر الاتصال بخادم سند AI");
+    }
   }
 
   function bindEvents() {
@@ -1760,6 +1981,14 @@
     dom.faceStopBtn?.addEventListener("click", stopFaceCamera);
     dom.btnLockNow?.addEventListener("click", lockApp);
 
+    dom.btnShareApp?.addEventListener("click", async () => {
+      const shareData = { title: "Sanad", text: "تطبيق سند للمراسلة والاتصال المشفر", url: window.location.href };
+      if (navigator.share) {
+        try { await navigator.share(shareData); return; } catch (_) {}
+      }
+      try { await navigator.clipboard.writeText(window.location.href); showToast("تم نسخ رابط سند"); } catch (_) {}
+    });
+
     dom.tabButtons.forEach((btn) => btn.addEventListener("click", () => setActiveTab(btn.dataset.tab)));
     dom.searchConversations?.addEventListener("input", renderConversations);
 
@@ -1788,36 +2017,73 @@
       if (input) input.value = "";
     });
 
+    dom.oneTimeActivationForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const code = dom.activationVoucherCode?.value || "";
+      await redeemVoucher(code, state.session.tierId || "T1", dom.profileDisplayName?.value, dom.profileRegion?.value);
+      if (dom.activationVoucherCode) dom.activationVoucherCode.value = "";
+    });
+
+    dom.btnSwitchActiveNumber?.addEventListener("click", () => {
+      const nums = Array.from(new Set([...(state.session.numbers || []), ...(state.issuedNumbers || []).map((x) => x.number)].map(sanitizeLegacyNumber).filter(Boolean)));
+      if (nums.length < 2) return showToast("لا يوجد رقم بديل للتبديل");
+      const idx = nums.indexOf(cleanNumber(state.profile.number));
+      switchActiveNumber(nums[(idx + 1) % nums.length]);
+    });
+
+    document.querySelectorAll("[data-tier]").forEach((btn) => btn.addEventListener("click", () => createOrderRequest("number", btn.dataset.tier)));
+    document.querySelectorAll("[data-cloud]").forEach((btn) => btn.addEventListener("click", () => activateCloudSubscription(btn.dataset.cloud)));
+    document.querySelectorAll("[data-ai]").forEach((btn) => btn.addEventListener("click", () => topupAiQuota(btn.dataset.ai)));
+
+    dom.aiChatForm?.addEventListener("submit", handleAiChatSubmit);
+    dom.btnCancelReply?.addEventListener("click", () => { replyTarget = null; renderReplyBar(); });
+    dom.btnClearAttachments?.addEventListener("click", () => { pendingAttachments = []; renderAttachmentsBar(); });
+
     dom.messageInput?.addEventListener("input", () => { if (dom.messageInput.value.trim()) triggerTypingActivity(); else sendActivity("idle", ""); });
 
-    dom.messageForm?.addEventListener("submit", (e) => {
+    dom.messageForm?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const text = dom.messageInput?.value.trim() || "";
       const conv = getActiveConversation();
-      if (!text || !conv) return;
+      if ((!text && !pendingAttachments.length) || !conv) return;
       const peerNum = cleanNumber(conv.peerNumber);
       if (peerNum && isReservedAdminNumber(peerNum)) return showToast("لا يمكن إرسال رسائل لرقم إداري محجوز");
+
       const sentRealtime = Boolean(wsClient?.readyState === WebSocket.OPEN && peerNum);
-      const msg = { id: `msg_${Date.now()}`, sender: state.profile.name, text, timestamp: Date.now(), kind: "text", status: sentRealtime ? "sent" : "queued", queued: !sentRealtime && Boolean(peerNum) };
-      conv.messages.push(msg);
+      if (text) {
+        const msg = { id: `msg_${Date.now()}`, sender: state.profile.name, text, replyTo: replyTarget, timestamp: Date.now(), kind: "text", status: sentRealtime ? "sent" : "queued", queued: !sentRealtime && Boolean(peerNum) };
+        conv.messages.push(msg);
+        if (sentRealtime) {
+          try { wsClient.send(JSON.stringify({ type: "msg", to: peerNum, msg })); } catch (_) { msg.queued = true; queueOutboxMessage(conv.id, peerNum, msg); }
+        } else if (peerNum) queueOutboxMessage(conv.id, peerNum, msg);
+      }
+
+      for (const file of pendingAttachments) {
+        const fileUrl = await uploadFileToCloud(file);
+        const fMsg = { id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, sender: state.profile.name, text: `تم ارفاق ملف (${Math.ceil(file.size / 1024)} ك.ب)`, fileName: file.name, fileUrl: fileUrl || "", replyTo: replyTarget, timestamp: Date.now(), kind: "file", status: sentRealtime ? "sent" : "queued" };
+        conv.messages.push(fMsg);
+        if (sentRealtime) {
+          try { wsClient.send(JSON.stringify({ type: "msg", to: peerNum, msg: fMsg })); } catch (_) {}
+        }
+      }
+
+      pendingAttachments = [];
+      replyTarget = null;
       if (dom.messageInput) dom.messageInput.value = "";
-      sendActivity("idle", ""); saveState(); renderMessages();
-      if (sentRealtime) {
-        try { wsClient.send(JSON.stringify({ type: "msg", to: peerNum, msg })); } catch (_) { msg.queued = true; queueOutboxMessage(conv.id, peerNum, msg); }
-      } else if (peerNum) queueOutboxMessage(conv.id, peerNum, msg);
+      sendActivity("idle", "");
+      saveState();
+      renderAttachmentsBar();
+      renderReplyBar();
+      renderMessages();
     });
 
     dom.btnAttachFile?.addEventListener("click", () => dom.fileInput?.click());
-    dom.fileInput?.addEventListener("change", async () => {
-      const file = dom.fileInput.files?.[0];
-      const conv = getActiveConversation();
-      if (!file || !conv) return;
-      const fileUrl = await uploadFileToCloud(file);
-      const msg = { id: `msg_${Date.now()}`, sender: state.profile.name, text: `تم ارفاق ملف (${Math.ceil(file.size / 1024)} ك.ب)`, fileName: file.name, fileUrl: fileUrl || "", timestamp: Date.now(), kind: "file", status: "sent" };
-      conv.messages.push(msg); dom.fileInput.value = ""; saveState(); renderMessages();
-      if (wsClient?.readyState === WebSocket.OPEN && conv.peerNumber && !isReservedAdminNumber(conv.peerNumber)) {
-        try { wsClient.send(JSON.stringify({ type: "msg", to: conv.peerNumber, msg })); } catch (_) {}
-      }
+    dom.fileInput?.addEventListener("change", () => {
+      const files = Array.from(dom.fileInput.files || []);
+      if (!files.length) return;
+      pendingAttachments = [...pendingAttachments, ...files].slice(0, 15);
+      dom.fileInput.value = "";
+      renderAttachmentsBar();
     });
 
     dom.btnVoiceRecord?.addEventListener("click", startVoiceRecording);
@@ -1827,9 +2093,28 @@
 
     dom.btnAudioCall?.addEventListener("click", () => startCall(false));
     dom.btnVideoCall?.addEventListener("click", () => startCall(true));
+    dom.btnGroupCall?.addEventListener("click", () => { setActiveTab("channels"); showToast("اختر غرفة مكالمات جماعية أو أنشئ واحدة"); });
+    dom.btnCreateGroupCall?.addEventListener("click", () => {
+      const name = prompt("اسم غرفة المكالمات الجماعية:");
+      if (!name) return;
+      state.channels.unshift({ id: `gc_${Date.now()}`, name: name.trim(), kind: "مكالمة جماعية", members: 1 });
+      saveState(); renderChannels();
+    });
+    dom.btnAcceptCall?.addEventListener("click", acceptIncomingCall);
+    dom.btnRejectCall?.addEventListener("click", () => hangupCall(true));
     dom.btnHangupCall?.addEventListener("click", () => hangupCall(true));
     dom.btnToggleMic?.addEventListener("click", () => { if (!callLocalStream) return; micMuted = !micMuted; callLocalStream.getAudioTracks().forEach((t) => (t.enabled = !micMuted)); dom.btnToggleMic.textContent = micMuted ? "الغاء الكتم" : "كتم الصوت"; });
     dom.btnToggleCam?.addEventListener("click", () => { if (!callLocalStream) return; camDisabled = !camDisabled; callLocalStream.getVideoTracks().forEach((t) => (t.enabled = !camDisabled)); dom.btnToggleCam.textContent = camDisabled ? "تشغيل الكاميرا" : "ايقاف الكاميرا"; });
+    dom.btnSwitchCam?.addEventListener("click", async () => {
+      if (!callWithVideo) return;
+      cameraFacing = cameraFacing === "user" ? "environment" : "user";
+      if (callPeerNumber) await startCall(true);
+    });
+    dom.btnToggleSpeaker?.addEventListener("click", () => {
+      speakerBoost = !speakerBoost;
+      if (dom.remoteAudio) dom.remoteAudio.volume = speakerBoost ? 1.0 : 0.7;
+      showToast(speakerBoost ? "تم تفعيل مكبر الصوت" : "الوضع العادي للسماعة");
+    });
 
     dom.btnCreateChannel?.addEventListener("click", () => {
       const name = prompt("اسم القناة او الغرفة الخاصة:");
@@ -1894,7 +2179,7 @@
       state.settings.language = dom.settingLanguage?.value || "ar";
       state.settings.relayOnly = Boolean(dom.settingRelayOnly?.checked);
       if (presenceSelect) state.settings.presenceMode = presenceSelect.value || "online";
-      if (shareReceiptsCheckbox) shareReceiptsCheckbox.checked = Boolean(shareReceiptsCheckbox.checked);
+      if (shareReceiptsCheckbox) state.settings.shareReceipts = Boolean(shareReceiptsCheckbox.checked);
       saveState(); syncCoreBridge(); renderAll(); fetchRtcConfig(); syncPresenceModeToServer(); connectSignaling();
       dom.settingsModal?.classList.add("is-hidden"); showToast("تم حفظ الاعدادات");
     });
@@ -1921,6 +2206,7 @@
     syncCoreBridge();
     bindEvents();
     syncPinModeUi();
+    document.body.classList.remove("sanad-booting");
     if (state.security.faceSignature && dom.faceStatus) dom.faceStatus.textContent = "مسجل";
     updateNetworkStatus();
     checkServerEpoch();
@@ -1931,7 +2217,9 @@
       redeemVoucher,
       openVerifiedPeer,
       switchActiveNumber,
-      resetForNewEpoch
+      resetForNewEpoch,
+      topupAiQuota,
+      activateCloudSubscription
     };
   }
 

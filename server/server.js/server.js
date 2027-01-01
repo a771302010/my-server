@@ -141,6 +141,7 @@ function createFreshDB() {
     orders: [],
     sessions: {},
     numbers: {},
+    devices: {},
     offlineInbox: {},
     callSignals: {},
     callHistory: {},
@@ -149,7 +150,14 @@ function createFreshDB() {
     storiesBook: [],
     aiUsage: {},
     aiTelemetry: { requests: 0, tokensEstimated: 0, providerCostUsd: 0 },
-    rooms: [{ code: "ROOM-8801", title: "غرفة Sanad المغلقة", createdAt: new Date().toISOString() }],
+    rooms: [
+      { id: "room_general", code: "ROOM-8801", title: "المجلس العام", type: "group", description: "غرفة النقاش الرئيسية", createdAt: new Date().toISOString() },
+      { id: "room_alerts", code: "ROOM-8802", title: "قناة التنبيهات", type: "channel", description: "بث الإعلانات", createdAt: new Date().toISOString() }
+    ],
+    roomMessages: {
+      room_general: [],
+      room_alerts: []
+    },
     callRooms: {},
     deletedMessageIds: []
   };
@@ -176,6 +184,7 @@ function loadDB() {
         orders: Array.isArray(parsed.orders) ? parsed.orders : [],
         sessions: parsed.sessions && typeof parsed.sessions === "object" ? parsed.sessions : {},
         numbers: parsed.numbers && typeof parsed.numbers === "object" ? parsed.numbers : {},
+        devices: parsed.devices && typeof parsed.devices === "object" ? parsed.devices : {},
         offlineInbox: parsed.offlineInbox && typeof parsed.offlineInbox === "object" ? parsed.offlineInbox : {},
         callSignals: parsed.callSignals && typeof parsed.callSignals === "object" ? parsed.callSignals : {},
         callHistory: parsed.callHistory && typeof parsed.callHistory === "object" ? parsed.callHistory : {},
@@ -185,6 +194,7 @@ function loadDB() {
         aiUsage: parsed.aiUsage && typeof parsed.aiUsage === "object" ? parsed.aiUsage : {},
         aiTelemetry: parsed.aiTelemetry && typeof parsed.aiTelemetry === "object" ? { ...fresh.aiTelemetry, ...parsed.aiTelemetry } : fresh.aiTelemetry,
         rooms: Array.isArray(parsed.rooms) && parsed.rooms.length ? parsed.rooms : fresh.rooms,
+        roomMessages: parsed.roomMessages && typeof parsed.roomMessages === "object" ? parsed.roomMessages : fresh.roomMessages,
         callRooms: parsed.callRooms && typeof parsed.callRooms === "object" ? parsed.callRooms : {},
         deletedMessageIds: Array.isArray(parsed.deletedMessageIds) ? parsed.deletedMessageIds.slice(-1000) : []
       };
@@ -236,8 +246,8 @@ function sendJson(res, status, payload, isHead = false) {
     "Cache-Control": "no-store",
     "Vary": "Origin",
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET,HEAD,POST,OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name,X-Admin-Key"
+    "Access-Control-Allow-Methods": "GET,HEAD,POST,PATCH,OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name,X-Admin-Key,X-Sanad-Device"
   });
   if (isHead) return res.end();
   res.end(body);
@@ -538,11 +548,10 @@ function serveClientFile(relPath, res, isHead = false) {
   const cleanRel = String(relPath || "index.html").replace(/^\/+/, "");
   if (serveFromDir(CLIENT_DIR, cleanRel, res, isHead)) return true;
   if (cleanRel === "index.html") {
-    if (serveFromDir(PUBLIC_DIR, "client.html", res, isHead)) return true;
     if (serveFromDir(PUBLIC_DIR, "index.html", res, isHead)) return true;
+    if (serveFromDir(PUBLIC_DIR, "client.html", res, isHead)) return true;
   }
   if (serveFromDir(PUBLIC_DIR, cleanRel, res, isHead)) return true;
-  if (serveFromDir(APP_ROOT, cleanRel, res, isHead)) return true;
   return false;
 }
 
@@ -679,6 +688,12 @@ function sendWsJson(socket, obj) {
   try { socket.write(encodeWsFrame(JSON.stringify(obj), 0x81)); } catch (_) {}
 }
 
+function broadcastWs(obj) {
+  for (const [, set] of peersSocketMap.entries()) {
+    for (const sock of set) sendWsJson(sock, obj);
+  }
+}
+
 function enqueueOfflineMessage(targetNum, packet) {
   const key = cleanNumber(targetNum);
   if (!key || isReservedAdminNumber(key)) return;
@@ -732,6 +747,35 @@ function handleActivityPacket(fromNum, fromSocket, pkt) {
 function routeWsPacket(fromNum, fromSocket, pkt) {
   if (!pkt || typeof pkt !== "object") return;
   if (pkt.type === "activity") return handleActivityPacket(fromNum, fromSocket, pkt);
+
+  if (pkt.type === "typing") {
+    const roomId = String(pkt.roomId || "room_general");
+    const sender = Object.values(db.devices || {}).find((d) => d.number === fromNum);
+    broadcastWs({
+      type: "typing",
+      roomId,
+      userName: sender?.displayName || fromNum,
+      isTyping: Boolean(pkt.isTyping)
+    });
+    return;
+  }
+
+  if (pkt.type === "webrtc:signal" || pkt.type === "call:event") {
+    const targetId = String(pkt.targetUserId || "");
+    const targetDevice = Object.values(db.devices || {}).find((d) => d.id === targetId || d.number === cleanNumber(targetId));
+    const targetNum = cleanNumber(targetDevice?.number || targetId);
+    const fromDevice = Object.values(db.devices || {}).find((d) => d.number === fromNum);
+    if (targetNum && peersSocketMap.has(targetNum)) {
+      for (const sock of peersSocketMap.get(targetNum)) {
+        sendWsJson(sock, {
+          ...pkt,
+          fromUserId: fromDevice?.id || fromNum,
+          fromName: fromDevice?.displayName || fromNum
+        });
+      }
+    }
+    return;
+  }
 
   const targetNum = cleanNumber(pkt.to);
   if (!targetNum || isReservedAdminNumber(targetNum)) return;
@@ -788,6 +832,29 @@ function parseWsFrames(buffer, onMessage, onPing) {
   return { close: false, rest: buffer.subarray(offset) };
 }
 
+function getSessionFromReq(req) {
+  const token = getBearerToken(req);
+  if (token && db.sessions[token]) return { token, session: db.sessions[token] };
+  const devId = String(req.headers["x-sanad-device"] || "").trim();
+  if (devId && db.devices[devId]) {
+    const dev = db.devices[devId];
+    const s = db.sessions[dev.token];
+    if (s) return { token: dev.token, session: s, device: dev };
+  }
+  return null;
+}
+
+function listUsersSnapshot() {
+  return Object.values(db.devices || {}).map((d) => ({
+    id: d.id,
+    displayName: d.displayName || d.number,
+    handle: d.handle || `sanad_${d.number}`,
+    bio: d.bio || "",
+    number: d.number,
+    online: peersSocketMap.has(d.number) && getPresenceMode(d.number).mode === "online"
+  }));
+}
+
 setInterval(() => {
   const now = Date.now();
   for (const [k, v] of activityMap.entries()) if (now - v.updatedAt > ACTIVITY_TTL_MS * 2) activityMap.delete(k);
@@ -808,16 +875,261 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(204, {
       "Vary": "Origin",
       "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET,HEAD,POST,OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name,X-Admin-Key"
+      "Access-Control-Allow-Methods": "GET,HEAD,POST,PATCH,OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name,X-Admin-Key,X-Sanad-Device"
     });
     return res.end();
   }
 
-  if (req.method === "POST" && isRateLimited(clientIp, "post", 90, 60000)) {
+  if ((req.method === "POST" || req.method === "PATCH") && isRateLimited(clientIp, "post", 120, 60000)) {
     return sendJson(res, 429, { error: "تم تجاوز حد الطلبات المؤقت" }, isHead);
   }
 
+  /* ==================== مسارات التوافق مع واجهة /api/* ==================== */
+  if (req.method === "POST" && pathname === "/api/auth/register") {
+    try {
+      const body = parseJsonBody(await readBody(req, 64 * 1024));
+      const deviceId = String(body.deviceId || `dev_${crypto.randomBytes(4).toString("hex")}`).slice(0, 80);
+      let dev = db.devices[deviceId];
+      let token = dev?.token;
+      let session = token ? db.sessions[token] : null;
+
+      if (!session) {
+        const number = generateUniqueNumber(TIERS.T1.prefix, "T1");
+        token = crypto.randomBytes(24).toString("hex");
+        session = {
+          number,
+          numbers: [number],
+          tierId: "T1",
+          cloudPlan: "",
+          cloudExpiry: "",
+          cloudUsedMb: 0,
+          createdAt: new Date().toISOString()
+        };
+        db.sessions[token] = session;
+        db.numbers[number] = { token, tierId: "T1" };
+      }
+
+      const displayName = String(body.displayName || dev?.displayName || `مستخدم_${session.number.slice(-4)}`).slice(0, 80);
+      const handle = String(body.handle || dev?.handle || `sanad_${session.number}`).slice(0, 60);
+      const bio = String(body.bio || dev?.bio || "متصل عبر مسار سند").slice(0, 200);
+
+      dev = {
+        id: deviceId,
+        token,
+        number: session.number,
+        displayName,
+        handle,
+        bio,
+        updatedAt: Date.now()
+      };
+      db.devices[deviceId] = dev;
+      persistDB();
+
+      return sendJson(res, 200, {
+        ok: true,
+        token,
+        user: { id: dev.id, displayName: dev.displayName, handle: dev.handle, bio: dev.bio, number: session.number },
+        rooms: db.rooms.map((r) => ({ ...r, memberCount: Object.keys(db.devices || {}).length || 1 }))
+      });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "تعذر تسجيل الجلسة" });
+    }
+  }
+
+  if (req.method === "GET" && pathname === "/api/session") {
+    const auth = getSessionFromReq(req);
+    if (!auth) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+    const dev = auth.device || Object.values(db.devices || {}).find((d) => d.token === auth.token) || {
+      id: `u_${auth.session.number}`,
+      displayName: auth.session.number,
+      handle: `sanad_${auth.session.number}`,
+      bio: "",
+      number: auth.session.number
+    };
+    return sendJson(res, 200, {
+      ok: true,
+      user: { id: dev.id, displayName: dev.displayName, handle: dev.handle, bio: dev.bio, number: auth.session.number },
+      users: listUsersSnapshot(),
+      rooms: db.rooms.map((r) => ({
+        ...r,
+        memberCount: Object.keys(db.devices || {}).length || 1,
+        lastMessage: (db.roomMessages[r.id] || []).slice(-1)[0] || null
+      })),
+      callLogs: (db.callHistory[auth.session.number] || []).slice(0, 50).map((c) => ({
+        callerName: c.peer || "مكالمة",
+        mode: c.kind || "audio",
+        durationSec: c.durationSec || 0,
+        outcome: c.outcome || "مكتملة"
+      }))
+    });
+  }
+
+  if (req.method === "PATCH" && pathname === "/api/profile") {
+    try {
+      const auth = getSessionFromReq(req);
+      if (!auth) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+      const body = parseJsonBody(await readBody(req, 64 * 1024));
+      const dev = auth.device || Object.values(db.devices || {}).find((d) => d.token === auth.token);
+      if (dev) {
+        if (body.displayName !== undefined) dev.displayName = String(body.displayName).trim().slice(0, 80);
+        if (body.bio !== undefined) dev.bio = String(body.bio).trim().slice(0, 200);
+        persistDB();
+      }
+      return sendJson(res, 200, {
+        ok: true,
+        user: {
+          id: dev?.id || `u_${auth.session.number}`,
+          displayName: dev?.displayName || auth.session.number,
+          handle: dev?.handle || `sanad_${auth.session.number}`,
+          bio: dev?.bio || "",
+          number: auth.session.number
+        }
+      });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "تعذر تحديث الملف" });
+    }
+  }
+
+  if (req.method === "POST" && pathname === "/api/rooms") {
+    try {
+      const auth = getSessionFromReq(req);
+      if (!auth) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+      const body = parseJsonBody(await readBody(req, 64 * 1024));
+      const id = `room_${crypto.randomBytes(4).toString("hex")}`;
+      const room = {
+        id,
+        code: `ROOM-${crypto.randomInt(1000, 9999)}`,
+        title: String(body.title || "غرفة جديدة").trim().slice(0, 80),
+        type: body.type === "channel" ? "channel" : "group",
+        description: String(body.description || "").trim().slice(0, 160),
+        owner: auth.session.number,
+        createdAt: new Date().toISOString()
+      };
+      db.rooms.push(room);
+      db.roomMessages[id] = [];
+      persistDB();
+      broadcastWs({ type: "room:created", room });
+      return sendJson(res, 200, { ok: true, room });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "تعذر إنشاء الغرفة" });
+    }
+  }
+
+  if (req.method === "POST" && pathname === "/api/dm") {
+    try {
+      const auth = getSessionFromReq(req);
+      if (!auth) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+      const body = parseJsonBody(await readBody(req, 64 * 1024));
+      const targetId = String(body.targetUserId || "");
+      const targetDev = Object.values(db.devices || {}).find((d) => d.id === targetId || d.number === cleanNumber(targetId));
+      const roomId = `dm_${[auth.session.number, targetDev?.number || targetId].sort().join("_")}`;
+      let room = db.rooms.find((r) => r.id === roomId);
+      if (!room) {
+        room = {
+          id: roomId,
+          code: roomId.toUpperCase(),
+          title: targetDev?.displayName || "محادثة مباشرة",
+          type: "dm",
+          description: "محادثة مباشرة",
+          createdAt: new Date().toISOString()
+        };
+        db.rooms.push(room);
+        db.roomMessages[roomId] = [];
+        persistDB();
+      }
+      return sendJson(res, 200, { ok: true, room });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "تعذر فتح المحادثة" });
+    }
+  }
+
+  if (req.method === "GET" && /^\/api\/rooms\/[^/]+\/messages$/.test(pathname)) {
+    const auth = getSessionFromReq(req);
+    if (!auth) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+    const roomId = pathname.split("/")[3];
+    const after = Number(urlObj.searchParams.get("after") || 0);
+    const list = Array.isArray(db.roomMessages[roomId]) ? db.roomMessages[roomId] : [];
+    return sendJson(res, 200, { ok: true, messages: list.filter((m) => (m.seq || 0) > after) });
+  }
+
+  if (req.method === "POST" && /^\/api\/rooms\/[^/]+\/messages$/.test(pathname)) {
+    try {
+      const auth = getSessionFromReq(req);
+      if (!auth) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+      const roomId = pathname.split("/")[3];
+      const body = parseJsonBody(await readBody(req, 2 * 1024 * 1024));
+      const dev = auth.device || Object.values(db.devices || {}).find((d) => d.token === auth.token);
+      if (!Array.isArray(db.roomMessages[roomId])) db.roomMessages[roomId] = [];
+      const list = db.roomMessages[roomId];
+      const seq = (list.slice(-1)[0]?.seq || 0) + 1;
+      const message = {
+        id: `msg_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
+        roomId,
+        senderId: dev?.id || auth.session.number,
+        senderName: dev?.displayName || auth.session.number,
+        kind: body.kind === "voice" ? "voice" : "text",
+        text: String(body.text || "").slice(0, 4000),
+        audioData: body.audioData || null,
+        audioMime: body.audioMime || null,
+        audioDuration: Number(body.audioDuration || 0),
+        replyToId: body.replyToId || null,
+        seq,
+        createdAt: Date.now(),
+        status: "sent"
+      };
+      list.push(message);
+      db.roomMessages[roomId] = list.slice(-500);
+      persistDB();
+      broadcastWs({ type: "message:new", roomId, message });
+      return sendJson(res, 200, { ok: true, message });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "تعذر إرسال الرسالة" });
+    }
+  }
+
+  if (req.method === "POST" && pathname === "/api/messages/receipt") {
+    try {
+      const auth = getSessionFromReq(req);
+      if (!auth) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+      const body = parseJsonBody(await readBody(req, 64 * 1024));
+      const roomId = String(body.roomId || "room_general");
+      const ids = new Set(Array.isArray(body.messageIds) ? body.messageIds.map(String) : []);
+      const status = body.receiptType === "read" ? "read" : "delivered";
+      const list = Array.isArray(db.roomMessages[roomId]) ? db.roomMessages[roomId] : [];
+      const items = [];
+      for (const m of list) {
+        if (ids.has(String(m.id))) {
+          m.status = status;
+          items.push({ id: m.id, status });
+        }
+      }
+      persistDB();
+      if (items.length) broadcastWs({ type: "message:receipt", roomId, items });
+      return sendJson(res, 200, { ok: true, items });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "تعذر تحديث الحالة" });
+    }
+  }
+
+  if (req.method === "POST" && pathname === "/api/calls/log") {
+    try {
+      const auth = getSessionFromReq(req);
+      if (!auth) return sendJson(res, 401, { error: "جلسة غير صالحة" });
+      const body = parseJsonBody(await readBody(req, 64 * 1024));
+      recordCallLog(auth.session.number, {
+        peer: String(body.roomId || "غرفة"),
+        kind: body.mode === "video" ? "video" : "audio",
+        durationSec: Number(body.durationSec || 0),
+        outcome: String(body.outcome || "completed")
+      });
+      return sendJson(res, 200, { ok: true });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || "تعذر تسجيل المكالمة" });
+    }
+  }
+
+  /* ==================== المسارات الأساسية للسيرفر ==================== */
   if ((req.method === "GET" || isHead) && pathname === "/health") {
     const rtc = buildIceServers();
     return sendJson(res, 200, {
@@ -835,7 +1147,6 @@ const server = http.createServer(async (req, res) => {
   if ((req.method === "GET" || isHead) && pathname === "/rtc/config") return sendJson(res, 200, { ok: true, ...buildIceServers() }, isHead);
   if ((req.method === "GET" || isHead) && pathname === "/radio/meta") return sendJson(res, 200, { ok: true, brand: "Sanad", lighting: "royal-gold-soft", supportsExternalStream: true }, isHead);
 
-  /* الحالات اليومية وجهات الاتصال */
   if (req.method === "GET" && pathname === "/stories") {
     const session = db.sessions[getBearerToken(req)];
     if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
@@ -891,7 +1202,6 @@ const server = http.createServer(async (req, res) => {
     } catch (err) { return sendJson(res, 400, { error: err.message || "تعذر مزامنة جهات الاتصال" }); }
   }
 
-  /* مسارات سند AI */
   if (req.method === "GET" && pathname === "/ai/quota") {
     const session = db.sessions[getBearerToken(req)];
     if (!session || !session.number || isReservedAdminNumber(session.number)) return sendJson(res, 401, { ok: false, error: "يلزم رقم عميل مفعّل" });
@@ -942,7 +1252,6 @@ const server = http.createServer(async (req, res) => {
     } catch (err) { return sendJson(res, 400, { error: err.message || "تعذر ترقية حصة AI" }); }
   }
 
-  /* إدارة مجموعات المكالمات الجماعية */
   if (req.method === "GET" && pathname === "/call-rooms") {
     const session = db.sessions[getBearerToken(req)];
     if (!session || !session.number) return sendJson(res, 401, { error: "جلسة غير صالحة" });
@@ -1033,7 +1342,6 @@ const server = http.createServer(async (req, res) => {
     } catch (err) { return sendJson(res, 400, { error: err.message || "تعذر إرسال إشارة الغرفة" }); }
   }
 
-  /* تقرير الإيرادات وتصفير النظام */
   if (req.method === "GET" && pathname === "/admin/revenue") {
     if (!isAuthorizedAdmin(req)) return sendJson(res, 403, { error: "غير مصرح" });
     const paidOrders = db.orders.filter((o) => o.status === "paid");
@@ -1056,7 +1364,6 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, reset: true, meta: db.meta });
   }
 
-  /* الجلسة والحضور والرسائل والمكالمات */
   if (req.method === "GET" && pathname === "/session/me") {
     const session = db.sessions[getBearerToken(req)];
     if (!session) return sendJson(res, 401, { ok: false, error: "جلسة غير صالحة" });
@@ -1083,13 +1390,9 @@ const server = http.createServer(async (req, res) => {
       .filter(([k]) => k.startsWith(`${session.number}:`))
       .map(([, v]) => v);
     return sendJson(res, 200, {
-      ok: true,
-      number: session.number,
-      presence: pref,
-      aiQuota: getAiQuotaForSession(session),
-      pendingInbox: (db.offlineInbox[session.number] || []).length,
-      storiesCount: db.storiesBook.length,
-      tabs
+      ok: true, number: session.number, presence: pref,
+      aiQuota: getAiQuotaForSession(session), pendingInbox: (db.offlineInbox[session.number] || []).length,
+      storiesCount: db.storiesBook.length, tabs
     });
   }
 
@@ -1227,7 +1530,7 @@ const server = http.createServer(async (req, res) => {
       const code = String(body.code || `ROOM-${crypto.randomInt(1000, 9999)}`).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") || `ROOM-${crypto.randomInt(1000, 9999)}`;
       const title = String(body.title || "غرفة Sanad").trim().slice(0, 80);
       if (!db.rooms.some((r) => r.code === code)) {
-        db.rooms.unshift({ code, title, owner: session.number, createdAt: new Date().toISOString() });
+        db.rooms.unshift({ id: code.toLowerCase(), code, title, owner: session.number, createdAt: new Date().toISOString() });
         db.rooms = db.rooms.slice(-200);
         persistDB();
       }
@@ -1255,7 +1558,6 @@ const server = http.createServer(async (req, res) => {
     } catch (err) { return sendJson(res, 400, { error: err.message || "طلب غير صالح" }); }
   }
 
-  /* الطلبات والقسائم */
   if (req.method === "POST" && pathname === "/orders/create") {
     try {
       const body = parseJsonBody(await readBody(req, 64 * 1024));
@@ -1397,7 +1699,6 @@ const server = http.createServer(async (req, res) => {
     } catch (err) { return sendJson(res, 400, { error: err.message || "تعذر تفعيل السحابة" }); }
   }
 
-  /* رفع الملفات والتسجيلات الصوتية */
   if (req.method === "POST" && pathname === "/cloud/upload") {
     try {
       const session = db.sessions[getBearerToken(req)];
@@ -1465,11 +1766,12 @@ const server = http.createServer(async (req, res) => {
 
 server.on("upgrade", (req, socket) => {
   const urlObj = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
-  const num = cleanNumber(urlObj.searchParams.get("num") || "");
   const token = String(urlObj.searchParams.get("token") || "").trim();
-  const key = String(req.headers["sec-websocket-key"] || "");
   const session = db.sessions[token];
   const sessionNumbers = session ? normalizeSessionNumbers(session) : [];
+  const num = cleanNumber(urlObj.searchParams.get("num") || session?.number || "");
+  const key = String(req.headers["sec-websocket-key"] || "");
+
   if (!key || !num || isReservedAdminNumber(num) || !session || !sessionNumbers.includes(num)) {
     socket.write("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
     return socket.destroy();
@@ -1501,7 +1803,7 @@ server.on("upgrade", (req, socket) => {
           sendWsJson(socket, { type: "presence_mode", ...pref });
           return;
         }
-        if (["msg", "activity", "presence", "webrtc", "call_signal", "read_receipt", "delete_msg"].includes(pkt.type)) {
+        if (["msg", "activity", "presence", "webrtc", "call_signal", "read_receipt", "delete_msg", "typing", "webrtc:signal", "call:event"].includes(pkt.type)) {
           routeWsPacket(num, socket, pkt);
         }
       } catch (_) {}

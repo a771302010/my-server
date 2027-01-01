@@ -26,7 +26,8 @@ function resolveAppRoot() {
     SERVER_DIR,
     path.resolve(SERVER_DIR, ".."),
     path.resolve(SERVER_DIR, "../.."),
-    path.resolve(SERVER_DIR, "../../..")
+    path.resolve(SERVER_DIR, "../../.."),
+    path.resolve(SERVER_DIR, "../../../..")
   ];
   for (const dir of candidates) {
     if (
@@ -121,10 +122,7 @@ const AI_PACKS = {
 
 function createFreshDB() {
   return {
-    meta: {
-      epoch: new Date().toISOString(),
-      resetCount: 1
-    },
+    meta: { epoch: new Date().toISOString(), resetCount: 1 },
     usedVouchers: [],
     issuedVouchers: {},
     orders: [],
@@ -132,13 +130,10 @@ function createFreshDB() {
     numbers: {},
     offlineInbox: {},
     callSignals: {},
+    callHistory: {},
     presencePrefs: {},
     aiUsage: {},
-    aiTelemetry: {
-      requests: 0,
-      tokensEstimated: 0,
-      providerCostUsd: 0
-    },
+    aiTelemetry: { requests: 0, tokensEstimated: 0, providerCostUsd: 0 },
     rooms: [{ code: "ROOM-8801", title: "غرفة Sanad المغلقة", createdAt: new Date().toISOString() }],
     callRooms: {},
     deletedMessageIds: []
@@ -168,6 +163,7 @@ function loadDB() {
         numbers: parsed.numbers && typeof parsed.numbers === "object" ? parsed.numbers : {},
         offlineInbox: parsed.offlineInbox && typeof parsed.offlineInbox === "object" ? parsed.offlineInbox : {},
         callSignals: parsed.callSignals && typeof parsed.callSignals === "object" ? parsed.callSignals : {},
+        callHistory: parsed.callHistory && typeof parsed.callHistory === "object" ? parsed.callHistory : {},
         presencePrefs: parsed.presencePrefs && typeof parsed.presencePrefs === "object" ? parsed.presencePrefs : {},
         aiUsage: parsed.aiUsage && typeof parsed.aiUsage === "object" ? parsed.aiUsage : {},
         aiTelemetry: parsed.aiTelemetry && typeof parsed.aiTelemetry === "object" ? { ...fresh.aiTelemetry, ...parsed.aiTelemetry } : fresh.aiTelemetry,
@@ -221,6 +217,7 @@ function sendJson(res, status, payload, isHead = false) {
     "Content-Length": Buffer.byteLength(body),
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "no-store",
+    "Vary": "Origin",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET,HEAD,POST,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name,X-Admin-Key"
@@ -356,26 +353,14 @@ function getAiQuotaForSession(session) {
   const bonusRequests = Math.max(0, Number(usage.bonusRequests || 0));
   const dailyLimit = Number(tier.aiDailyLimit || 15) + bonusRequests;
   const remaining = Math.max(0, dailyLimit - countToday);
-  return {
-    number: num,
-    tierId: tier.id,
-    day,
-    usedToday: countToday,
-    bonusRequests,
-    dailyLimit,
-    remaining
-  };
+  return { number: num, tierId: tier.id, day, usedToday: countToday, bonusRequests, dailyLimit, remaining };
 }
 
 function consumeAiQuota(session) {
   const num = cleanNumber(session?.number);
   const quota = getAiQuotaForSession(session);
   if (quota.remaining <= 0) return { ok: false, quota };
-  db.aiUsage[num] = {
-    day: quota.day,
-    count: quota.usedToday + 1,
-    bonusRequests: quota.bonusRequests
-  };
+  db.aiUsage[num] = { day: quota.day, count: quota.usedToday + 1, bonusRequests: quota.bonusRequests };
   persistDB();
   return { ok: true, quota: getAiQuotaForSession(session) };
 }
@@ -418,9 +403,7 @@ async function generateSanadAiReply(prompt, history = []) {
         }
       }
     } catch (_) {}
-    finally {
-      clearTimeout(timer);
-    }
+    finally { clearTimeout(timer); }
   }
 
   const reply = `سند AI: تم استلام طلبك (${prompt.slice(0, 180)}). لربط النموذج السحابي الفعلي اضبط SANAD_AI_API_URL و SANAD_AI_API_KEY في متغيرات البيئة.`;
@@ -432,9 +415,7 @@ function isCloudVoucherValid(code, planId) {
   const normalized = String(code || "").trim().toUpperCase();
   if (!normalized) return ALLOW_DEV_VOUCHERS;
   const issued = db.issuedVouchers[normalized];
-  if (issued) {
-    return !issued.used && issued.itemType === "cloud" && (!issued.itemId || issued.itemId === planId);
-  }
+  if (issued) return !issued.used && issued.itemType === "cloud" && (!issued.itemId || issued.itemId === planId);
   if (ALLOW_DEV_VOUCHERS) return true;
   if (normalized.startsWith("SND-CLD")) return true;
   if (planId === "CLOUD_5G" && normalized.includes("5")) return true;
@@ -447,9 +428,7 @@ function isAiVoucherValid(code, packId) {
   const normalized = String(code || "").trim().toUpperCase();
   if (!normalized) return ALLOW_DEV_VOUCHERS;
   const issued = db.issuedVouchers[normalized];
-  if (issued) {
-    return !issued.used && issued.itemType === "ai" && (!issued.itemId || issued.itemId === packId);
-  }
+  if (issued) return !issued.used && issued.itemType === "ai" && (!issued.itemId || issued.itemId === packId);
   if (ALLOW_DEV_VOUCHERS) return true;
   return normalized.startsWith("SND-AI");
 }
@@ -485,9 +464,7 @@ function serveFromDir(baseDir, relPath, res, isHead = false) {
     sendJson(res, 403, { error: "وصول غير مسموح" }, isHead);
     return true;
   }
-  if (!fs.existsSync(resolved) || fs.statSync(resolved).isDirectory()) {
-    return false;
-  }
+  if (!fs.existsSync(resolved) || fs.statSync(resolved).isDirectory()) return false;
   const ext = path.extname(resolved).toLowerCase();
   const stat = fs.statSync(resolved);
   res.writeHead(200, {
@@ -496,10 +473,7 @@ function serveFromDir(baseDir, relPath, res, isHead = false) {
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": ext === ".html" ? "no-cache" : "public, max-age=300"
   });
-  if (isHead) {
-    res.end();
-    return true;
-  }
+  if (isHead) { res.end(); return true; }
   fs.createReadStream(resolved).pipe(res);
   return true;
 }
@@ -553,51 +527,38 @@ function markSeen(num, ts = Date.now()) {
   if (clean && !isReservedAdminNumber(clean)) lastSeenMap.set(clean, ts);
 }
 
+function recordCallLog(num, entry) {
+  const key = cleanNumber(num);
+  if (!key || isReservedAdminNumber(key)) return;
+  const list = Array.isArray(db.callHistory[key]) ? db.callHistory[key] : [];
+  list.unshift({ ...entry, ts: Date.now() });
+  db.callHistory[key] = list.slice(0, 100);
+  persistDB();
+}
+
 function getPeerPresenceSnapshot(targetNum, viewerNum = "") {
   const clean = cleanNumber(targetNum);
   if (isReservedAdminNumber(clean)) {
-    return {
-      number: clean,
-      state: "offline",
-      mode: "offline",
-      online: false,
-      callReady: false,
-      lastSeen: null,
-      activity: null
-    };
+    return { number: clean, state: "offline", mode: "offline", online: false, callReady: false, lastSeen: null, activity: null };
   }
   const pref = getPresenceMode(clean);
   const hasSocket = peersSocketMap.has(clean);
   const isStealth = pref.mode === "stealth";
   const isForcedOffline = pref.mode === "offline";
-
   let state = "offline";
-  if (!isForcedOffline && hasSocket) {
-    state = isStealth ? "stealth" : "online";
-  }
+  if (!isForcedOffline && hasSocket) state = isStealth ? "stealth" : "online";
 
   let activeActivity = null;
   if (viewerNum && !isStealth && !isForcedOffline) {
     const entry = activityMap.get(`${clean}:${cleanNumber(viewerNum)}`);
     if (entry && Date.now() - entry.updatedAt <= ACTIVITY_TTL_MS && entry.activity !== "idle") {
-      activeActivity = {
-        activity: entry.activity,
-        mediaId: entry.mediaId || "",
-        updatedAt: entry.updatedAt
-      };
+      activeActivity = { activity: entry.activity, mediaId: entry.mediaId || "", updatedAt: entry.updatedAt };
     }
   }
-
   const callReady = !isForcedOffline && hasSocket;
-
   return {
-    number: clean,
-    state,
-    mode: pref.mode,
-    online: state === "online",
-    callReady,
-    supportsAudio: callReady,
-    supportsVideo: callReady,
+    number: clean, state, mode: pref.mode, online: state === "online",
+    callReady, supportsAudio: callReady, supportsVideo: callReady,
     lastSeen: isStealth || isForcedOffline ? null : (lastSeenMap.get(clean) || null),
     activity: activeActivity
   };
@@ -623,28 +584,20 @@ function unregisterSocket(num, socket) {
 function encodeWsFrame(payloadText, opcode = 0x81) {
   const payload = Buffer.from(payloadText, "utf8");
   const len = payload.length;
-  if (len < 126) {
-    return Buffer.concat([Buffer.from([opcode, len]), payload]);
-  }
+  if (len < 126) return Buffer.concat([Buffer.from([opcode, len]), payload]);
   if (len < 65536) {
     const header = Buffer.alloc(4);
-    header[0] = opcode;
-    header[1] = 126;
-    header.writeUInt16BE(len, 2);
+    header[0] = opcode; header[1] = 126; header.writeUInt16BE(len, 2);
     return Buffer.concat([header, payload]);
   }
   const header = Buffer.alloc(10);
-  header[0] = opcode;
-  header[1] = 127;
-  header.writeBigUInt64BE(BigInt(len), 2);
+  header[0] = opcode; header[1] = 127; header.writeBigUInt64BE(BigInt(len), 2);
   return Buffer.concat([header, payload]);
 }
 
 function sendWsJson(socket, obj) {
   if (!socket || socket.destroyed || !socket.writable) return;
-  try {
-    socket.write(encodeWsFrame(JSON.stringify(obj), 0x81));
-  } catch (_) {}
+  try { socket.write(encodeWsFrame(JSON.stringify(obj), 0x81)); } catch (_) {}
 }
 
 function enqueueOfflineMessage(targetNum, packet) {
@@ -676,9 +629,7 @@ function flushOfflineInboxToSocket(num, socket) {
   const key = cleanNumber(num);
   const queue = Array.isArray(db.offlineInbox[key]) ? db.offlineInbox[key] : [];
   if (!queue.length) return;
-  for (const item of queue) {
-    sendWsJson(socket, { ...item.packet, queuedDelivery: true });
-  }
+  for (const item of queue) sendWsJson(socket, { ...item.packet, queuedDelivery: true });
   db.offlineInbox[key] = [];
   persistDB();
 }
@@ -689,49 +640,23 @@ function handleActivityPacket(fromNum, fromSocket, pkt) {
   const activity = VALID_ACTIVITIES.has(pkt.activity) ? pkt.activity : "idle";
   const pref = getPresenceMode(fromNum);
   const key = `${fromNum}:${targetNum}`;
-
-  if (pref.mode !== "online" || activity === "idle") {
-    activityMap.delete(key);
-  } else {
-    activityMap.set(key, {
-      activity,
-      mediaId: String(pkt.mediaId || "").slice(0, 120),
-      updatedAt: Date.now()
-    });
-  }
+  if (pref.mode !== "online" || activity === "idle") activityMap.delete(key);
+  else activityMap.set(key, { activity, mediaId: String(pkt.mediaId || "").slice(0, 120), updatedAt: Date.now() });
 
   const targets = peersSocketMap.get(targetNum);
   if (!targets || targets.size === 0) return;
-
-  const payload = {
-    type: "activity",
-    from: fromNum,
-    to: targetNum,
-    activity: pref.mode === "online" ? activity : "idle",
-    mediaId: String(pkt.mediaId || "").slice(0, 120),
-    ts: Date.now()
-  };
-  for (const sock of targets) {
-    sendWsJson(sock, payload);
-  }
-  if (fromSocket && pref.mode !== "online") {
-    sendWsJson(fromSocket, { type: "presence_mode", mode: pref.mode, note: "activities_suppressed_in_stealth" });
-  }
+  const payload = { type: "activity", from: fromNum, to: targetNum, activity: pref.mode === "online" ? activity : "idle", mediaId: String(pkt.mediaId || "").slice(0, 120), ts: Date.now() };
+  for (const sock of targets) sendWsJson(sock, payload);
+  if (fromSocket && pref.mode !== "online") sendWsJson(fromSocket, { type: "presence_mode", mode: pref.mode, note: "activities_suppressed_in_stealth" });
 }
 
 function routeWsPacket(fromNum, fromSocket, pkt) {
   if (!pkt || typeof pkt !== "object") return;
-  if (pkt.type === "activity") {
-    return handleActivityPacket(fromNum, fromSocket, pkt);
-  }
+  if (pkt.type === "activity") return handleActivityPacket(fromNum, fromSocket, pkt);
 
   const targetNum = cleanNumber(pkt.to);
   if (!targetNum || isReservedAdminNumber(targetNum)) return;
-
-  if (pkt.type === "read_receipt") {
-    const pref = getPresenceMode(fromNum);
-    if (!pref.shareReceipts) return;
-  }
+  if (pkt.type === "read_receipt" && !getPresenceMode(fromNum).shareReceipts) return;
 
   const outgoing = { ...pkt, from: fromNum, ts: Date.now() };
   if (outgoing.msg && typeof outgoing.msg === "object") {
@@ -752,52 +677,30 @@ function routeWsPacket(fromNum, fromSocket, pkt) {
     return;
   }
 
-  for (const sock of targets) {
-    sendWsJson(sock, outgoing);
-  }
-  if (pkt.type === "msg") {
-    sendWsJson(fromSocket, { type: "delivery_receipt", to: targetNum, id: pkt.msg?.id, status: "delivered" });
-  }
+  for (const sock of targets) sendWsJson(sock, outgoing);
+  if (pkt.type === "msg") sendWsJson(fromSocket, { type: "delivery_receipt", to: targetNum, id: pkt.msg?.id, status: "delivered" });
 }
 
 function parseWsFrames(buffer, onMessage, onPing) {
   let offset = 0;
   while (offset + 2 <= buffer.length) {
-    const b0 = buffer[offset];
-    const b1 = buffer[offset + 1];
+    const b0 = buffer[offset], b1 = buffer[offset + 1];
     const opcode = b0 & 0x0f;
     const masked = (b1 & 0x80) !== 0;
-    let payloadLen = b1 & 0x7f;
-    let headerLen = 2;
-
-    if (payloadLen === 126) {
-      if (offset + 4 > buffer.length) break;
-      payloadLen = buffer.readUInt16BE(offset + 2);
-      headerLen = 4;
-    } else if (payloadLen === 127) {
-      if (offset + 10 > buffer.length) break;
-      payloadLen = Number(buffer.readBigUInt64BE(offset + 2));
-      headerLen = 10;
-    }
-
-    if (!Number.isFinite(payloadLen) || payloadLen < 0 || payloadLen > 4 * 1024 * 1024) {
-      return { close: true, rest: Buffer.alloc(0) };
-    }
-
+    let payloadLen = b1 & 0x7f, headerLen = 2;
+    if (payloadLen === 126) { if (offset + 4 > buffer.length) break; payloadLen = buffer.readUInt16BE(offset + 2); headerLen = 4; }
+    else if (payloadLen === 127) { if (offset + 10 > buffer.length) break; payloadLen = Number(buffer.readBigUInt64BE(offset + 2)); headerLen = 10; }
+    if (!Number.isFinite(payloadLen) || payloadLen < 0 || payloadLen > 4 * 1024 * 1024) return { close: true, rest: Buffer.alloc(0) };
     const maskLen = masked ? 4 : 0;
     const frameEnd = offset + headerLen + maskLen + payloadLen;
     if (frameEnd > buffer.length) break;
-
     let data = buffer.subarray(offset + headerLen + maskLen, frameEnd);
     if (masked) {
       const maskKey = buffer.subarray(offset + headerLen, offset + headerLen + 4);
       const unmasked = Buffer.alloc(data.length);
-      for (let i = 0; i < data.length; i++) {
-        unmasked[i] = data[i] ^ maskKey[i % 4];
-      }
+      for (let i = 0; i < data.length; i++) unmasked[i] = data[i] ^ maskKey[i % 4];
       data = unmasked;
     }
-
     if (opcode === 0x8) return { close: true, rest: Buffer.alloc(0) };
     if (opcode === 0x9 && onPing) onPing(data);
     if (opcode === 0x1 || opcode === 0x2) onMessage(data.toString("utf8"));
@@ -808,15 +711,9 @@ function parseWsFrames(buffer, onMessage, onPing) {
 
 setInterval(() => {
   const now = Date.now();
-  for (const [k, v] of activityMap.entries()) {
-    if (now - v.updatedAt > ACTIVITY_TTL_MS * 2) activityMap.delete(k);
-  }
-  for (const [k, v] of tabRegistry.entries()) {
-    if (now - v.updatedAt > TAB_TTL_MS) tabRegistry.delete(k);
-  }
-  for (const [k, v] of rateBuckets.entries()) {
-    if (now - v.start > 120000) rateBuckets.delete(k);
-  }
+  for (const [k, v] of activityMap.entries()) if (now - v.updatedAt > ACTIVITY_TTL_MS * 2) activityMap.delete(k);
+  for (const [k, v] of tabRegistry.entries()) if (now - v.updatedAt > TAB_TTL_MS) tabRegistry.delete(k);
+  for (const [k, v] of rateBuckets.entries()) if (now - v.start > 120000) rateBuckets.delete(k);
 }, 60000).unref();
 
 const server = http.createServer(async (req, res) => {
@@ -827,6 +724,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "OPTIONS") {
     res.writeHead(204, {
+      "Vary": "Origin",
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET,HEAD,POST,OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name,X-Admin-Key"
@@ -841,168 +739,105 @@ const server = http.createServer(async (req, res) => {
   if ((req.method === "GET" || isHead) && pathname === "/health") {
     const rtc = buildIceServers();
     return sendJson(res, 200, {
-      ok: true,
-      service: "sanad-core-backend",
-      epoch: db.meta?.epoch || "",
-      resetCount: db.meta?.resetCount || 0,
-      reservedAdminCount: RESERVED_ADMIN_NUMBERS.size,
-      appRoot: APP_ROOT,
-      publicDirExists: fs.existsSync(PUBLIC_DIR),
-      uploadsDirExists: fs.existsSync(UPLOADS_DIR),
-      previewDirExists: fs.existsSync(PREVIEW_DIR),
-      devVouchers: ALLOW_DEV_VOUCHERS,
-      adminConfigured: Boolean(ADMIN_KEY),
-      aiConfigured: Boolean(AI_API_URL && AI_API_KEY),
-      onlinePeers: peersSocketMap.size,
-      activeSockets: activeSockets.size,
-      turnConfigured: rtc.turnConfigured,
-      roomsCount: db.rooms.length,
-      callRoomsCount: Object.keys(db.callRooms || {}).length,
-      ordersCount: db.orders.length
+      ok: true, service: "sanad-core-backend", epoch: db.meta?.epoch || "", resetCount: db.meta?.resetCount || 0,
+      reservedAdminCount: RESERVED_ADMIN_NUMBERS.size, appRoot: APP_ROOT, publicDirExists: fs.existsSync(PUBLIC_DIR),
+      uploadsDirExists: fs.existsSync(UPLOADS_DIR), previewDirExists: fs.existsSync(PREVIEW_DIR),
+      devVouchers: ALLOW_DEV_VOUCHERS, adminConfigured: Boolean(ADMIN_KEY), aiConfigured: Boolean(AI_API_URL && AI_API_KEY),
+      onlinePeers: peersSocketMap.size, activeSockets: activeSockets.size, turnConfigured: rtc.turnConfigured,
+      roomsCount: db.rooms.length, callRoomsCount: Object.keys(db.callRooms || {}).length, ordersCount: db.orders.length
     }, isHead);
   }
 
-  if (req.method === "GET" && pathname === "/rtc/config") {
-    return sendJson(res, 200, { ok: true, ...buildIceServers() }, isHead);
-  }
-
-  if (req.method === "GET" && pathname === "/radio/meta") {
-    return sendJson(res, 200, {
-      ok: true,
-      brand: "Sanad",
-      lighting: "french-soft",
-      supportsExternalStream: true
-    }, isHead);
-  }
+  if ((req.method === "GET" || isHead) && pathname === "/rtc/config") return sendJson(res, 200, { ok: true, ...buildIceServers() }, isHead);
+  if ((req.method === "GET" || isHead) && pathname === "/radio/meta") return sendJson(res, 200, { ok: true, brand: "Sanad", lighting: "french-soft", supportsExternalStream: true }, isHead);
 
   /* مسارات سند AI */
   if (req.method === "GET" && pathname === "/ai/quota") {
-    const token = getBearerToken(req);
-    const session = db.sessions[token];
-    if (!session || !session.number || isReservedAdminNumber(session.number)) {
-      return sendJson(res, 401, { ok: false, error: "يلزم رقم عميل مفعّل" });
-    }
+    const session = db.sessions[getBearerToken(req)];
+    if (!session || !session.number || isReservedAdminNumber(session.number)) return sendJson(res, 401, { ok: false, error: "يلزم رقم عميل مفعّل" });
     return sendJson(res, 200, { ok: true, quota: getAiQuotaForSession(session), model: AI_MODEL });
   }
 
   if (req.method === "POST" && pathname === "/ai/chat") {
     try {
-      const token = getBearerToken(req);
-      const session = db.sessions[token];
-      if (!session || !session.number || isReservedAdminNumber(session.number)) {
-        return sendJson(res, 401, { ok: false, error: "يلزم رقم عميل مفعّل لاستخدام سند AI" });
-      }
+      const session = db.sessions[getBearerToken(req)];
+      if (!session || !session.number || isReservedAdminNumber(session.number)) return sendJson(res, 401, { ok: false, error: "يلزم رقم عميل مفعّل لاستخدام سند AI" });
       const body = parseJsonBody(await readBody(req, 128 * 1024));
       const prompt = String(body.prompt || body.message || "").trim();
-      if (!prompt || prompt.length > 4000) {
-        return sendJson(res, 400, { ok: false, error: "أدخل نصاً صالحاً للمساعد الذكي" });
-      }
-
+      if (!prompt || prompt.length > 4000) return sendJson(res, 400, { ok: false, error: "أدخل نصاً صالحاً للمساعد الذكي" });
       const quotaCheck = consumeAiQuota(session);
-      if (!quotaCheck.ok) {
-        return sendJson(res, 429, {
-          ok: false,
-          error: "تم استنفاد الحصة اليومية لسند AI لهذا الرقم",
-          quota: quotaCheck.quota
-        });
-      }
-
+      if (!quotaCheck.ok) return sendJson(res, 429, { ok: false, error: "تم استنفاد الحصة اليومية لسند AI لهذا الرقم", quota: quotaCheck.quota });
       const aiResult = await generateSanadAiReply(prompt, body.history);
       const costUsd = Number(((aiResult.estTokens / 1000) * AI_COST_PER_1K_TOKENS_USD).toFixed(6));
       db.aiTelemetry.requests = Number(db.aiTelemetry.requests || 0) + 1;
       db.aiTelemetry.tokensEstimated = Number(db.aiTelemetry.tokensEstimated || 0) + aiResult.estTokens;
       db.aiTelemetry.providerCostUsd = Number((Number(db.aiTelemetry.providerCostUsd || 0) + costUsd).toFixed(6));
       persistDB();
-
-      return sendJson(res, 200, {
-        ok: true,
-        reply: aiResult.reply,
-        provider: aiResult.provider,
-        model: aiResult.model,
-        quota: quotaCheck.quota
-      });
-    } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err.message || "تعذر معالجة طلب الذكاء الاصطناعي" });
-    }
+      return sendJson(res, 200, { ok: true, reply: aiResult.reply, provider: aiResult.provider, model: aiResult.model, quota: quotaCheck.quota });
+    } catch (err) { return sendJson(res, 400, { ok: false, error: err.message || "تعذر معالجة طلب الذكاء الاصطناعي" }); }
   }
 
   if (req.method === "POST" && pathname === "/ai/topup") {
     try {
-      const token = getBearerToken(req);
-      const session = db.sessions[token];
-      if (!session || !session.number || isReservedAdminNumber(session.number)) {
-        return sendJson(res, 401, { error: "يلزم رقم عميل مفعّل" });
-      }
+      const session = db.sessions[getBearerToken(req)];
+      if (!session || !session.number || isReservedAdminNumber(session.number)) return sendJson(res, 401, { error: "يلزم رقم عميل مفعّل" });
       const body = parseJsonBody(await readBody(req, 64 * 1024));
       const packId = String(body.packId || "AI_BOOST_100").trim().toUpperCase();
       const voucherCode = String(body.voucherCode || "").trim().toUpperCase();
       const pack = AI_PACKS[packId];
       if (!pack) return sendJson(res, 400, { error: "باقة AI غير معروفة" });
-
       const issuedMeta = voucherCode ? db.issuedVouchers[voucherCode] : null;
       if (issuedMeta && issuedMeta.used) return sendJson(res, 409, { error: "تم استخدام هذه القسيمة مسبقاً" });
-      if (!ALLOW_DEV_VOUCHERS && !issuedMeta && voucherCode && db.usedVouchers.includes(voucherCode)) {
-        return sendJson(res, 409, { error: "تم استخدام هذه القسيمة مسبقاً" });
-      }
-      if (!isAiVoucherValid(voucherCode, packId)) {
-        return sendJson(res, 400, { error: "رمز قسيمة AI غير مطابق" });
-      }
+      if (!ALLOW_DEV_VOUCHERS && !issuedMeta && voucherCode && db.usedVouchers.includes(voucherCode)) return sendJson(res, 409, { error: "تم استخدام هذه القسيمة مسبقاً" });
+      if (!isAiVoucherValid(voucherCode, packId)) return sendJson(res, 400, { error: "رمز قسيمة AI غير مطابق" });
 
       const num = cleanNumber(session.number);
       const day = getTodayKey();
       const prev = db.aiUsage[num] || { day, count: 0, bonusRequests: 0 };
-      db.aiUsage[num] = {
-        day,
-        count: prev.day === day ? Number(prev.count || 0) : 0,
-        bonusRequests: Number(prev.bonusRequests || 0) + pack.bonusRequests
-      };
+      db.aiUsage[num] = { day, count: prev.day === day ? Number(prev.count || 0) : 0, bonusRequests: Number(prev.bonusRequests || 0) + pack.bonusRequests };
       if (issuedMeta) issuedMeta.used = true;
-      if (voucherCode) {
-        db.usedVouchers.push(ALLOW_DEV_VOUCHERS && !issuedMeta ? `${voucherCode}_${Date.now()}` : voucherCode);
-      }
+      if (voucherCode) db.usedVouchers.push(ALLOW_DEV_VOUCHERS && !issuedMeta ? `${voucherCode}_${Date.now()}` : voucherCode);
       persistDB();
-
       return sendJson(res, 200, { ok: true, packId, quota: getAiQuotaForSession(session) });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message || "تعذر ترقية حصة AI" });
-    }
+    } catch (err) { return sendJson(res, 400, { error: err.message || "تعذر ترقية حصة AI" }); }
   }
 
   /* إدارة مجموعات المكالمات الجماعية */
   if (req.method === "GET" && pathname === "/call-rooms") {
-    const token = getBearerToken(req);
-    const session = db.sessions[token];
+    const session = db.sessions[getBearerToken(req)];
     if (!session || !session.number) return sendJson(res, 401, { error: "جلسة غير صالحة" });
-    const list = Object.values(db.callRooms || {}).filter((r) => r && r.active !== false);
-    return sendJson(res, 200, { ok: true, rooms: list });
+    return sendJson(res, 200, { ok: true, rooms: Object.values(db.callRooms || {}).filter((r) => r && r.active !== false) });
   }
 
   if (req.method === "POST" && pathname === "/call-rooms/create") {
     try {
-      const token = getBearerToken(req);
-      const session = db.sessions[token];
-      if (!session || !session.number || isReservedAdminNumber(session.number)) {
-        return sendJson(res, 401, { error: "يلزم رقم عميل مفعّل" });
-      }
+      const session = db.sessions[getBearerToken(req)];
+      if (!session || !session.number || isReservedAdminNumber(session.number)) return sendJson(res, 401, { error: "يلزم رقم عميل مفعّل" });
       const body = parseJsonBody(await readBody(req, 64 * 1024));
       const roomId = `CALL-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
       const room = {
-        roomId,
-        title: String(body.title || "مجموعة مكالمات سند").trim().slice(0, 80),
-        kind: body.kind === "video" ? "video" : "audio",
-        owner: session.number,
-        locked: false,
-        active: true,
-        participants: [session.number],
-        mutedNumbers: [],
-        createdAt: new Date().toISOString()
+        roomId, title: String(body.title || "مجموعة مكالمات سند").trim().slice(0, 80),
+        kind: body.kind === "video" ? "video" : "audio", owner: session.number,
+        locked: false, active: true, participants: [session.number], mutedNumbers: [], createdAt: new Date().toISOString()
       };
       db.callRooms[roomId] = room;
       persistDB();
       return sendJson(res, 200, { ok: true, room });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message || "تعذر إنشاء غرفة المكالمة" });
-    }
+    } catch (err) { return sendJson(res, 400, { error: err.message || "تعذر إنشاء غرفة المكالمة" }); }
+  }
+
+  if (req.method === "POST" && pathname === "/call-rooms/join") {
+    try {
+      const session = db.sessions[getBearerToken(req)];
+      if (!session || !session.number || isReservedAdminNumber(session.number)) return sendJson(res, 401, { error: "يلزم رقم عميل مفعّل" });
+      const body = parseJsonBody(await readBody(req, 64 * 1024));
+      const roomId = String(body.roomId || "").trim().toUpperCase();
+      const room = db.callRooms[roomId];
+      if (!room || room.active === false) return sendJson(res, 404, { error: "الغرفة غير نشطة" });
+      if (room.locked && !room.participants.includes(session.number) && room.owner !== session.number) return sendJson(res, 403, { error: "الغرفة مغلقة إدارياً" });
+      if (!room.participants.includes(session.number)) { room.participants.push(session.number); persistDB(); }
+      return sendJson(res, 200, { ok: true, room });
+    } catch (err) { return sendJson(res, 400, { error: err.message || "تعذر الانضمام للغرفة" }); }
   }
 
   if (req.method === "POST" && pathname === "/call-rooms/moderate") {
@@ -1010,110 +845,64 @@ const server = http.createServer(async (req, res) => {
       const token = getBearerToken(req);
       const session = db.sessions[token];
       const adminOk = isAuthorizedAdmin(req);
-      if (!adminOk && (!session || !session.number)) {
-        return sendJson(res, 401, { error: "غير مصرح" });
-      }
+      if (!adminOk && (!session || !session.number)) return sendJson(res, 401, { error: "غير مصرح" });
       const body = parseJsonBody(await readBody(req, 64 * 1024));
       const roomId = String(body.roomId || "").trim().toUpperCase();
       const room = db.callRooms[roomId];
       if (!room) return sendJson(res, 404, { error: "الغرفة غير موجودة" });
-
       const actor = session?.number || "ADMIN";
-      if (!adminOk && room.owner !== actor) {
-        return sendJson(res, 403, { error: "الإدارة متاحة لمضيف الغرفة أو المشرف فقط" });
-      }
+      if (!adminOk && room.owner !== actor) return sendJson(res, 403, { error: "الإدارة متاحة لمضيف الغرفة أو المشرف فقط" });
 
       const action = String(body.action || "");
       const target = cleanNumber(body.target || "");
-
       if (action === "lock") room.locked = true;
       else if (action === "unlock") room.locked = false;
       else if (action === "end") room.active = false;
-      else if (action === "invite" && target && !isReservedAdminNumber(target)) {
-        if (!room.participants.includes(target)) room.participants.push(target);
-      } else if (action === "kick" && target) {
-        room.participants = room.participants.filter((n) => n !== target);
-      } else if (action === "mute" && target) {
-        if (!room.mutedNumbers.includes(target)) room.mutedNumbers.push(target);
-      } else if (action === "unmute" && target) {
-        room.mutedNumbers = room.mutedNumbers.filter((n) => n !== target);
-      } else {
-        return sendJson(res, 400, { error: "إجراء إداري غير صالح" });
-      }
+      else if (action === "invite" && target && !isReservedAdminNumber(target)) { if (!room.participants.includes(target)) room.participants.push(target); }
+      else if (action === "kick" && target) room.participants = room.participants.filter((n) => n !== target);
+      else if (action === "mute" && target) { if (!room.mutedNumbers.includes(target)) room.mutedNumbers.push(target); }
+      else if (action === "unmute" && target) room.mutedNumbers = room.mutedNumbers.filter((n) => n !== target);
+      else return sendJson(res, 400, { error: "إجراء إداري غير صالح" });
 
       persistDB();
       for (const member of room.participants || []) {
-        if (peersSocketMap.has(member)) {
-          for (const sock of peersSocketMap.get(member)) {
-            sendWsJson(sock, { type: "call_room_state", roomId, action, target, room });
-          }
-        }
+        if (peersSocketMap.has(member)) for (const sock of peersSocketMap.get(member)) sendWsJson(sock, { type: "call_room_state", roomId, action, target, room });
       }
       return sendJson(res, 200, { ok: true, room });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message || "تعذر تنفيذ الإجراء الإداري" });
-    }
+    } catch (err) { return sendJson(res, 400, { error: err.message || "تعذر تنفيذ الإجراء الإداري" }); }
   }
 
   if (req.method === "POST" && pathname === "/call-rooms/signal") {
     try {
-      const token = getBearerToken(req);
-      const session = db.sessions[token];
-      if (!session || !session.number || isReservedAdminNumber(session.number)) {
-        return sendJson(res, 401, { error: "يلزم رقم عميل مفعّل" });
-      }
+      const session = db.sessions[getBearerToken(req)];
+      if (!session || !session.number || isReservedAdminNumber(session.number)) return sendJson(res, 401, { error: "يلزم رقم عميل مفعّل" });
       const body = parseJsonBody(await readBody(req, 512 * 1024));
       const roomId = String(body.roomId || "").trim().toUpperCase();
       const room = db.callRooms[roomId];
       if (!room || room.active === false) return sendJson(res, 404, { error: "الغرفة غير نشطة" });
-      if (room.locked && !room.participants.includes(session.number) && room.owner !== session.number) {
-        return sendJson(res, 403, { error: "الغرفة مغلقة إدارياً" });
-      }
-      if (!room.participants.includes(session.number)) {
-        room.participants.push(session.number);
-        persistDB();
-      }
+      if (room.locked && !room.participants.includes(session.number) && room.owner !== session.number) return sendJson(res, 403, { error: "الغرفة مغلقة إدارياً" });
+      if (!room.participants.includes(session.number)) { room.participants.push(session.number); persistDB(); }
       const isMuted = (room.mutedNumbers || []).includes(session.number);
-      const payload = {
-        type: "call_room_signal",
-        roomId,
-        from: session.number,
-        muted: isMuted,
-        action: String(body.action || "signal"),
-        sdp: isMuted ? null : (body.sdp || null),
-        candidate: body.candidate || null,
-        ts: Date.now()
-      };
+      const payload = { type: "call_room_signal", roomId, from: session.number, muted: isMuted, action: String(body.action || "signal"), sdp: isMuted ? null : (body.sdp || null), candidate: body.candidate || null, ts: Date.now() };
       let deliveredCount = 0;
       for (const member of room.participants) {
         if (member === session.number || !peersSocketMap.has(member)) continue;
-        for (const sock of peersSocketMap.get(member)) {
-          sendWsJson(sock, payload);
-          deliveredCount += 1;
-        }
+        for (const sock of peersSocketMap.get(member)) { sendWsJson(sock, payload); deliveredCount += 1; }
       }
       return sendJson(res, 200, { ok: true, deliveredCount, muted: isMuted });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message || "تعذر إرسال إشارة الغرفة" });
-    }
+    } catch (err) { return sendJson(res, 400, { error: err.message || "تعذر إرسال إشارة الغرفة" }); }
   }
 
-  /* تقرير الإيرادات */
+  /* تقرير الإيرادات وتصفير النظام */
   if (req.method === "GET" && pathname === "/admin/revenue") {
     if (!isAuthorizedAdmin(req)) return sendJson(res, 403, { error: "غير مصرح" });
     const paidOrders = db.orders.filter((o) => o.status === "paid");
     const sanadRevenueUsd = Number(paidOrders.reduce((sum, o) => sum + Number(o.priceUsd || 0), 0).toFixed(2));
     const providerCostUsd = Number(db.aiTelemetry?.providerCostUsd || 0);
-    const netMarginUsd = Number((sanadRevenueUsd - providerCostUsd).toFixed(2));
     return sendJson(res, 200, {
-      ok: true,
-      currency: "USD",
-      paidOrdersCount: paidOrders.length,
-      sanadRevenueUsd,
-      aiRequests: Number(db.aiTelemetry?.requests || 0),
-      aiEstimatedTokens: Number(db.aiTelemetry?.tokensEstimated || 0),
-      providerCostUsd,
-      netMarginUsd
+      ok: true, currency: "USD", paidOrdersCount: paidOrders.length, sanadRevenueUsd,
+      aiRequests: Number(db.aiTelemetry?.requests || 0), aiEstimatedTokens: Number(db.aiTelemetry?.tokensEstimated || 0),
+      providerCostUsd, netMarginUsd: Number((sanadRevenueUsd - providerCostUsd).toFixed(2))
     });
   }
 
@@ -1122,113 +911,75 @@ const server = http.createServer(async (req, res) => {
     const prevCount = Number(db.meta?.resetCount || 0);
     db = createFreshDB();
     db.meta.resetCount = prevCount + 1;
-    peersSocketMap.clear();
-    lastSeenMap.clear();
-    activityMap.clear();
-    tabRegistry.clear();
+    peersSocketMap.clear(); lastSeenMap.clear(); activityMap.clear(); tabRegistry.clear();
     flushDBNow();
     return sendJson(res, 200, { ok: true, reset: true, meta: db.meta });
   }
 
+  /* الجلسة والحضور والرسائل والمكالمات */
   if (req.method === "GET" && pathname === "/session/me") {
-    const token = getBearerToken(req);
-    const session = db.sessions[token];
+    const session = db.sessions[getBearerToken(req)];
     if (!session) return sendJson(res, 401, { ok: false, error: "جلسة غير صالحة" });
     const numbers = normalizeSessionNumbers(session);
     if (!session.number) return sendJson(res, 403, { ok: false, error: "لا يوجد رقم عميل نشط" });
     const pref = getPresenceMode(session.number);
-    const pendingInbox = (db.offlineInbox[session.number] || []).length;
     return sendJson(res, 200, {
-      ok: true,
-      number: session.number,
-      numbers,
-      tierId: session.tierId,
-      cloudPlan: session.cloudPlan || "",
-      cloudExpiry: session.cloudExpiry || "",
-      cloudUsedMb: session.cloudUsedMb || 0,
-      aiQuota: getAiQuotaForSession(session),
-      presenceMode: pref.mode,
-      shareReceipts: pref.shareReceipts,
+      ok: true, number: session.number, numbers, tierId: session.tierId,
+      cloudPlan: session.cloudPlan || "", cloudExpiry: session.cloudExpiry || "", cloudUsedMb: session.cloudUsedMb || 0,
+      aiQuota: getAiQuotaForSession(session), presenceMode: pref.mode, shareReceipts: pref.shareReceipts,
       online: peersSocketMap.has(session.number) && pref.mode === "online",
       callReady: peersSocketMap.has(session.number) && pref.mode !== "offline",
       lastSeen: pref.mode === "online" ? (lastSeenMap.get(session.number) || null) : null,
-      pendingInbox
+      pendingInbox: (db.offlineInbox[session.number] || []).length,
+      callHistory: (db.callHistory[session.number] || []).slice(0, 30)
     });
   }
 
   if (req.method === "POST" && pathname === "/session/switch-number") {
     try {
-      const token = getBearerToken(req);
-      const session = db.sessions[token];
+      const session = db.sessions[getBearerToken(req)];
       if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
       const body = parseJsonBody(await readBody(req, 64 * 1024));
       const target = cleanNumber(body.number);
-      if (!target || isReservedAdminNumber(target)) {
-        return sendJson(res, 403, { error: "الرقم محجوز للإدارة ولا يمكن التبديل إليه" });
-      }
+      if (!target || isReservedAdminNumber(target)) return sendJson(res, 403, { error: "الرقم محجوز للإدارة ولا يمكن التبديل إليه" });
       const numbers = normalizeSessionNumbers(session);
-      if (!numbers.includes(target)) {
-        return sendJson(res, 400, { error: "الرقم غير مرتبط بهذه الجلسة" });
-      }
+      if (!numbers.includes(target)) return sendJson(res, 400, { error: "الرقم غير مرتبط بهذه الجلسة" });
       session.number = target;
       persistDB();
       return sendJson(res, 200, { ok: true, number: session.number, numbers });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message || "تعذر تبديل الرقم" });
-    }
+    } catch (err) { return sendJson(res, 400, { error: err.message || "تعذر تبديل الرقم" }); }
   }
 
   if (req.method === "POST" && pathname === "/presence/mode") {
     try {
-      const token = getBearerToken(req);
-      const session = db.sessions[token];
+      const session = db.sessions[getBearerToken(req)];
       if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
       const body = parseJsonBody(await readBody(req, 64 * 1024));
       const mode = String(body.mode || "online");
       if (!VALID_MODES.has(mode)) return sendJson(res, 400, { error: "وضع الحضور غير صالح" });
       const pref = setPresenceMode(session.number, mode, body.shareReceipts);
       return sendJson(res, 200, { ok: true, number: session.number, ...pref });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
-    }
+    } catch (err) { return sendJson(res, 400, { error: err.message || "طلب غير صالح" }); }
   }
 
-  if (req.method === "GET" && pathname === "/presence") {
-    const token = getBearerToken(req);
-    const session = db.sessions[token];
+  if (req.method === "GET" && (pathname === "/presence" || pathname.startsWith("/presence/"))) {
+    const session = db.sessions[getBearerToken(req)];
     if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
-    const targetNum = cleanNumber(urlObj.searchParams.get("number") || "");
+    const targetNum = cleanNumber(pathname === "/presence" ? (urlObj.searchParams.get("number") || "") : pathname.slice("/presence/".length));
     if (!targetNum) return sendJson(res, 400, { error: "رقم غير صالح" });
-    if (isReservedAdminNumber(targetNum)) {
-      return sendJson(res, 404, { error: "الرقم غير متاح للعرض العام" });
-    }
-    return sendJson(res, 200, { ok: true, ...getPeerPresenceSnapshot(targetNum, session.number) });
-  }
-
-  if (req.method === "GET" && pathname.startsWith("/presence/")) {
-    const token = getBearerToken(req);
-    const session = db.sessions[token];
-    if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
-    const targetNum = cleanNumber(pathname.slice("/presence/".length));
-    if (!targetNum) return sendJson(res, 400, { error: "رقم غير صالح" });
-    if (isReservedAdminNumber(targetNum)) {
-      return sendJson(res, 404, { error: "الرقم غير متاح للعرض العام" });
-    }
+    if (isReservedAdminNumber(targetNum)) return sendJson(res, 404, { error: "الرقم غير متاح للعرض العام" });
     return sendJson(res, 200, { ok: true, ...getPeerPresenceSnapshot(targetNum, session.number) });
   }
 
   if (req.method === "GET" && pathname === "/messages/inbox") {
-    const token = getBearerToken(req);
-    const session = db.sessions[token];
+    const session = db.sessions[getBearerToken(req)];
     if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
-    const items = Array.isArray(db.offlineInbox[session.number]) ? db.offlineInbox[session.number] : [];
-    return sendJson(res, 200, { ok: true, items });
+    return sendJson(res, 200, { ok: true, items: Array.isArray(db.offlineInbox[session.number]) ? db.offlineInbox[session.number] : [] });
   }
 
   if (req.method === "POST" && pathname === "/messages/ack") {
     try {
-      const token = getBearerToken(req);
-      const session = db.sessions[token];
+      const session = db.sessions[getBearerToken(req)];
       if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
       const body = parseJsonBody(await readBody(req, 1024 * 1024));
       const ids = Array.isArray(body.ids) ? new Set(body.ids.map(String)) : null;
@@ -1236,36 +987,27 @@ const server = http.createServer(async (req, res) => {
       db.offlineInbox[session.number] = ids ? current.filter((x) => !ids.has(String(x.id))) : [];
       persistDB();
       return sendJson(res, 200, { ok: true, remaining: db.offlineInbox[session.number].length });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
-    }
+    } catch (err) { return sendJson(res, 400, { error: err.message || "طلب غير صالح" }); }
   }
 
   if (req.method === "POST" && pathname === "/messages/read") {
     try {
-      const token = getBearerToken(req);
-      const session = db.sessions[token];
+      const session = db.sessions[getBearerToken(req)];
       if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
-      const pref = getPresenceMode(session.number);
-      if (!pref.shareReceipts) return sendJson(res, 200, { ok: true, suppressed: true });
+      if (!getPresenceMode(session.number).shareReceipts) return sendJson(res, 200, { ok: true, suppressed: true });
       const body = parseJsonBody(await readBody(req, 1024 * 1024));
       const to = cleanNumber(body.to);
       const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
       if (to && !isReservedAdminNumber(to) && peersSocketMap.has(to)) {
-        for (const sock of peersSocketMap.get(to)) {
-          sendWsJson(sock, { type: "read_receipt", from: session.number, to, ids, ts: Date.now() });
-        }
+        for (const sock of peersSocketMap.get(to)) sendWsJson(sock, { type: "read_receipt", from: session.number, to, ids, ts: Date.now() });
       }
       return sendJson(res, 200, { ok: true });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
-    }
+    } catch (err) { return sendJson(res, 400, { error: err.message || "طلب غير صالح" }); }
   }
 
   if (req.method === "POST" && pathname === "/messages/delete") {
     try {
-      const token = getBearerToken(req);
-      const session = db.sessions[token];
+      const session = db.sessions[getBearerToken(req)];
       if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
       const body = parseJsonBody(await readBody(req, 1024 * 1024));
       const msgId = String(body.msgId || body.id || "").trim();
@@ -1278,76 +1020,53 @@ const server = http.createServer(async (req, res) => {
         persistDB();
       }
       if (scope === "both" && to && !isReservedAdminNumber(to) && peersSocketMap.has(to)) {
-        for (const sock of peersSocketMap.get(to)) {
-          sendWsJson(sock, { type: "delete_msg", from: session.number, to, msgId, scope, ts: Date.now() });
-        }
+        for (const sock of peersSocketMap.get(to)) sendWsJson(sock, { type: "delete_msg", from: session.number, to, msgId, scope, ts: Date.now() });
       }
       return sendJson(res, 200, { ok: true, msgId, scope });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
-    }
+    } catch (err) { return sendJson(res, 400, { error: err.message || "طلب غير صالح" }); }
   }
 
   if (req.method === "POST" && pathname === "/calls/signal") {
     try {
-      const token = getBearerToken(req);
-      const session = db.sessions[token];
+      const session = db.sessions[getBearerToken(req)];
       if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
       const body = parseJsonBody(await readBody(req, 1024 * 1024));
       const to = cleanNumber(body.to);
-      if (!to || isReservedAdminNumber(to)) {
-        return sendJson(res, 403, { error: "لا يمكن إرسال إشارة اتصال لهذا الرقم" });
-      }
+      if (!to || isReservedAdminNumber(to)) return sendJson(res, 403, { error: "لا يمكن إرسال إشارة اتصال لهذا الرقم" });
       const signal = {
-        action: String(body.action || "start"),
-        callKind: body.callKind === "video" ? "video" : "audio",
-        callId: String(body.callId || ""),
-        from: session.number,
-        to,
-        sdp: body.sdp || null,
-        candidate: body.candidate || null,
-        ts: Date.now()
+        action: String(body.action || "start"), callKind: body.callKind === "video" ? "video" : "audio",
+        callId: String(body.callId || ""), from: session.number, to, sdp: body.sdp || null, candidate: body.candidate || null, ts: Date.now()
       };
+      if (signal.action === "start") {
+        recordCallLog(session.number, { dir: "out", peer: to, kind: signal.callKind, callId: signal.callId });
+        recordCallLog(to, { dir: "in", peer: session.number, kind: signal.callKind, callId: signal.callId });
+      }
       let delivered = false;
       if (peersSocketMap.has(to)) {
-        for (const sock of peersSocketMap.get(to)) {
-          sendWsJson(sock, { type: "call_signal", signal });
-          delivered = true;
-        }
-      } else {
-        enqueueCallSignal(to, signal);
-      }
+        for (const sock of peersSocketMap.get(to)) { sendWsJson(sock, { type: "call_signal", signal }); delivered = true; }
+      } else enqueueCallSignal(to, signal);
       return sendJson(res, 200, { ok: true, delivered, queued: !delivered, signal });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
-    }
+    } catch (err) { return sendJson(res, 400, { error: err.message || "طلب غير صالح" }); }
   }
 
   if (req.method === "GET" && pathname === "/calls/signals") {
-    const token = getBearerToken(req);
-    const session = db.sessions[token];
+    const session = db.sessions[getBearerToken(req)];
     if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
     const now = Date.now();
-    const list = Array.isArray(db.callSignals[session.number])
-      ? db.callSignals[session.number].filter((s) => s && now - Number(s.ts || 0) <= SIGNAL_TTL_MS)
-      : [];
+    const list = Array.isArray(db.callSignals[session.number]) ? db.callSignals[session.number].filter((s) => s && now - Number(s.ts || 0) <= SIGNAL_TTL_MS) : [];
     db.callSignals[session.number] = [];
     persistDB();
     return sendJson(res, 200, { ok: true, signals: list });
   }
 
-  if (req.method === "GET" && pathname === "/rooms") {
-    return sendJson(res, 200, { ok: true, rooms: db.rooms }, isHead);
-  }
+  if ((req.method === "GET" || isHead) && pathname === "/rooms") return sendJson(res, 200, { ok: true, rooms: db.rooms }, isHead);
 
   if (req.method === "POST" && pathname === "/rooms") {
     try {
-      const token = getBearerToken(req);
-      const session = db.sessions[token];
+      const session = db.sessions[getBearerToken(req)];
       if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
       const body = parseJsonBody(await readBody(req, 1024 * 1024));
-      const rawCode = String(body.code || `ROOM-${crypto.randomInt(1000, 9999)}`).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
-      const code = rawCode || `ROOM-${crypto.randomInt(1000, 9999)}`;
+      const code = String(body.code || `ROOM-${crypto.randomInt(1000, 9999)}`).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") || `ROOM-${crypto.randomInt(1000, 9999)}`;
       const title = String(body.title || "غرفة Sanad").trim().slice(0, 80);
       if (!db.rooms.some((r) => r.code === code)) {
         db.rooms.unshift({ code, title, owner: session.number, createdAt: new Date().toISOString() });
@@ -1355,65 +1074,39 @@ const server = http.createServer(async (req, res) => {
         persistDB();
       }
       return sendJson(res, 200, { ok: true, rooms: db.rooms });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
-    }
+    } catch (err) { return sendJson(res, 400, { error: err.message || "طلب غير صالح" }); }
   }
 
   if (req.method === "POST" && pathname === "/tabs/sync") {
     try {
-      const token = getBearerToken(req);
-      const session = db.sessions[token];
+      const session = db.sessions[getBearerToken(req)];
       if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
       const body = parseJsonBody(await readBody(req, 1024 * 1024));
       const tabId = String(body.tabId || "main").slice(0, 64);
-      tabRegistry.set(`${session.number}:${tabId}`, {
-        tabId,
-        route: String(body.route || "/").slice(0, 120),
-        updatedAt: Date.now()
-      });
+      tabRegistry.set(`${session.number}:${tabId}`, { tabId, route: String(body.route || "/").slice(0, 120), updatedAt: Date.now() });
       return sendJson(res, 200, { ok: true, tabId });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
-    }
+    } catch (err) { return sendJson(res, 400, { error: err.message || "طلب غير صالح" }); }
   }
 
+  /* الطلبات والقسائم */
   if (req.method === "POST" && pathname === "/orders/create") {
     try {
       const body = parseJsonBody(await readBody(req, 64 * 1024));
       const rawType = String(body.itemType || "number").toLowerCase();
       const itemType = rawType === "cloud" ? "cloud" : rawType === "ai" ? "ai" : "number";
-      const itemId = String(
-        body.itemId || (itemType === "cloud" ? "CLOUD_5G" : itemType === "ai" ? "AI_BOOST_100" : "T1")
-      ).trim().toUpperCase();
-      const priceUsd =
-        itemType === "number"
-          ? (TIERS[itemId] ? TIERS[itemId].priceUsd : 1)
-          : itemType === "ai"
-            ? (AI_PACKS[itemId] ? AI_PACKS[itemId].priceUsd : 2)
-            : (CLOUD_PLANS[itemId] ? CLOUD_PLANS[itemId].priceUsd : 5);
-
+      const itemId = String(body.itemId || (itemType === "cloud" ? "CLOUD_5G" : itemType === "ai" ? "AI_BOOST_100" : "T1")).trim().toUpperCase();
+      const priceUsd = itemType === "number" ? (TIERS[itemId]?.priceUsd || 1) : itemType === "ai" ? (AI_PACKS[itemId]?.priceUsd || 2) : (CLOUD_PLANS[itemId]?.priceUsd || 5);
       const orderId = `ORD-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
       const order = {
-        orderId,
-        itemType,
-        itemId,
-        priceUsd,
-        buyerName: String(body.buyerName || "").trim().slice(0, 80),
-        country: String(body.country || "").trim().slice(0, 40),
-        contactEmail: String(body.contactEmail || "").trim().slice(0, 120),
-        status: "pending_payment",
-        proofRef: "",
-        voucherCode: "",
-        createdAt: new Date().toISOString()
+        orderId, itemType, itemId, priceUsd, buyerName: String(body.buyerName || "").trim().slice(0, 80),
+        country: String(body.country || "").trim().slice(0, 40), contactEmail: String(body.contactEmail || "").trim().slice(0, 120),
+        status: "pending_payment", proofRef: "", voucherCode: "", createdAt: new Date().toISOString()
       };
       db.orders.unshift(order);
       db.orders = db.orders.slice(-2000);
       persistDB();
       return sendJson(res, 200, { ok: true, order });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message || "تعذر إنشاء الطلب" });
-    }
+    } catch (err) { return sendJson(res, 400, { error: err.message || "تعذر إنشاء الطلب" }); }
   }
 
   if (req.method === "POST" && pathname === "/orders/submit-proof") {
@@ -1424,31 +1117,16 @@ const server = http.createServer(async (req, res) => {
       if (!orderId || !proofRef) return sendJson(res, 400, { error: "رقم الطلب ورقم المرجع/الحوالة مطلوبان" });
       const order = db.orders.find((o) => o.orderId === orderId);
       if (!order) return sendJson(res, 404, { error: "الطلب غير موجود" });
-      if (order.status !== "paid") {
-        order.proofRef = proofRef;
-        order.status = "pending_verification";
-        order.proofSubmittedAt = new Date().toISOString();
-        persistDB();
-      }
+      if (order.status !== "paid") { order.proofRef = proofRef; order.status = "pending_verification"; order.proofSubmittedAt = new Date().toISOString(); persistDB(); }
       return sendJson(res, 200, { ok: true, order });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message || "تعذر إرسال الإشعار" });
-    }
+    } catch (err) { return sendJson(res, 400, { error: err.message || "تعذر إرسال الإشعار" }); }
   }
 
   if (req.method === "GET" && pathname.startsWith("/orders/status/")) {
     const orderId = decodeURIComponent(pathname.slice("/orders/status/".length)).trim().toUpperCase();
     const order = db.orders.find((o) => o.orderId === orderId);
     if (!order) return sendJson(res, 404, { error: "الطلب غير موجود" });
-    return sendJson(res, 200, {
-      ok: true,
-      orderId: order.orderId,
-      status: order.status,
-      itemType: order.itemType,
-      itemId: order.itemId,
-      priceUsd: order.priceUsd,
-      voucherCode: order.status === "paid" ? order.voucherCode : ""
-    });
+    return sendJson(res, 200, { ok: true, orderId: order.orderId, status: order.status, itemType: order.itemType, itemId: order.itemId, priceUsd: order.priceUsd, voucherCode: order.status === "paid" ? order.voucherCode : "" });
   }
 
   if (req.method === "GET" && pathname === "/admin/orders") {
@@ -1463,26 +1141,15 @@ const server = http.createServer(async (req, res) => {
       const orderId = String(body.orderId || "").trim().toUpperCase();
       const order = db.orders.find((o) => o.orderId === orderId);
       if (!order) return sendJson(res, 404, { error: "الطلب غير موجود" });
-
       if (order.status !== "paid") {
         const prefix = order.itemType === "cloud" ? "SND-CLD" : order.itemType === "ai" ? "SND-AI" : "SND-NUM";
         const code = `${prefix}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
-        order.status = "paid";
-        order.voucherCode = code;
-        order.approvedAt = new Date().toISOString();
-        db.issuedVouchers[code] = {
-          orderId: order.orderId,
-          itemType: order.itemType,
-          itemId: order.itemId,
-          used: false,
-          createdAt: order.approvedAt
-        };
+        order.status = "paid"; order.voucherCode = code; order.approvedAt = new Date().toISOString();
+        db.issuedVouchers[code] = { orderId: order.orderId, itemType: order.itemType, itemId: order.itemId, used: false, createdAt: order.approvedAt };
         persistDB();
       }
       return sendJson(res, 200, { ok: true, order });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message || "تعذر اعتماد الطلب" });
-    }
+    } catch (err) { return sendJson(res, 400, { error: err.message || "تعذر اعتماد الطلب" }); }
   }
 
   if ((req.method === "GET" || isHead) && pathname.startsWith("/uploads/")) {
@@ -1503,24 +1170,17 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "POST" && pathname === "/vouchers/redeem") {
     try {
-      const raw = await readBody(req, 1024 * 1024);
-      const body = parseJsonBody(raw);
+      const body = parseJsonBody(await readBody(req, 1024 * 1024));
       const rawCode = String(body.code || "").trim().toUpperCase();
-      if (rawCode && isReservedAdminNumber(rawCode)) {
-        return sendJson(res, 403, { error: "هذا الرمز/الرقم محجوز للإدارة ولا يُفعل للعملاء" });
-      }
+      if (rawCode && isReservedAdminNumber(rawCode)) return sendJson(res, 403, { error: "هذا الرمز/الرقم محجوز للإدارة ولا يُفعل للعملاء" });
       const code = rawCode || (ALLOW_DEV_VOUCHERS ? `AUTO-${crypto.randomBytes(3).toString("hex").toUpperCase()}` : "");
       const issuedMeta = code ? db.issuedVouchers[code] : null;
       const tierId = issuedMeta && TIERS[issuedMeta.itemId] ? issuedMeta.itemId : body.tierId;
       const tier = TIERS[tierId] || TIERS.T1;
 
-      if (!ALLOW_DEV_VOUCHERS && !issuedMeta && (!code || code.length < 4 || code.length > 64)) {
-        return sendJson(res, 400, { error: "أدخل رمز قسيمة صحيح" });
-      }
+      if (!ALLOW_DEV_VOUCHERS && !issuedMeta && (!code || code.length < 4 || code.length > 64)) return sendJson(res, 400, { error: "أدخل رمز قسيمة صحيح" });
       if (issuedMeta && issuedMeta.used) return sendJson(res, 409, { error: "تم استخدام هذه القسيمة مسبقاً" });
-      if (!ALLOW_DEV_VOUCHERS && !issuedMeta && db.usedVouchers.includes(code)) {
-        return sendJson(res, 409, { error: "تم استخدام هذه القسيمة مسبقاً" });
-      }
+      if (!ALLOW_DEV_VOUCHERS && !issuedMeta && db.usedVouchers.includes(code)) return sendJson(res, 409, { error: "تم استخدام هذه القسيمة مسبقاً" });
 
       const number = generateUniqueNumber(tier.prefix, tier.id);
       const existingToken = getBearerToken(req);
@@ -1534,93 +1194,54 @@ const server = http.createServer(async (req, res) => {
       if (existingSession) {
         const nums = normalizeSessionNumbers(existingSession);
         if (!nums.includes(number)) nums.push(number);
-        existingSession.number = number;
-        existingSession.tierId = tier.id;
+        existingSession.number = number; existingSession.tierId = tier.id;
       } else {
-        db.sessions[token] = {
-          number,
-          numbers: [number],
-          tierId: tier.id,
-          cloudPlan: "",
-          cloudExpiry: "",
-          cloudUsedMb: 0,
-          createdAt: new Date().toISOString()
-        };
+        db.sessions[token] = { number, numbers: [number], tierId: tier.id, cloudPlan: "", cloudExpiry: "", cloudUsedMb: 0, createdAt: new Date().toISOString() };
       }
       db.numbers[number] = { token, tierId: tier.id };
       persistDB();
 
       return sendJson(res, 200, {
-        ok: true,
-        number,
-        numbers: db.sessions[token].numbers,
-        token,
-        tierId: tier.id,
-        priceUsd: tier.priceUsd,
-        aiQuota: getAiQuotaForSession(db.sessions[token])
+        ok: true, number, numbers: db.sessions[token].numbers, token, tierId: tier.id,
+        priceUsd: tier.priceUsd, aiQuota: getAiQuotaForSession(db.sessions[token])
       });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message || "طلب غير صالح" });
-    }
+    } catch (err) { return sendJson(res, 400, { error: err.message || "طلب غير صالح" }); }
   }
 
   if (req.method === "POST" && pathname === "/subscriptions/cloud") {
     try {
-      const token = getBearerToken(req);
-      const session = db.sessions[token];
+      const session = db.sessions[getBearerToken(req)];
       if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة، فعّل رقمك أولاً" });
-
-      const raw = await readBody(req, 1024 * 1024);
-      const body = parseJsonBody(raw);
+      const body = parseJsonBody(await readBody(req, 1024 * 1024));
       const planId = String(body.planId || "CLOUD_5G").trim().toUpperCase();
       const voucherCode = String(body.voucherCode || "").trim().toUpperCase();
-
       if (!CLOUD_PLANS[planId]) return sendJson(res, 400, { error: "باقة سحابة غير معروفة" });
       const issuedMeta = voucherCode ? db.issuedVouchers[voucherCode] : null;
       if (issuedMeta && issuedMeta.used) return sendJson(res, 409, { error: "تم استخدام رمز القسيمة مسبقاً" });
-      if (!ALLOW_DEV_VOUCHERS && !issuedMeta && voucherCode && db.usedVouchers.includes(voucherCode)) {
-        return sendJson(res, 409, { error: "تم استخدام رمز القسيمة مسبقاً" });
-      }
-      if (!isCloudVoucherValid(voucherCode, planId)) {
-        return sendJson(res, 400, { error: "رمز قسيمة السحابة غير مطابق للباقة" });
-      }
+      if (!ALLOW_DEV_VOUCHERS && !issuedMeta && voucherCode && db.usedVouchers.includes(voucherCode)) return sendJson(res, 409, { error: "تم استخدام رمز القسيمة مسبقاً" });
+      if (!isCloudVoucherValid(voucherCode, planId)) return sendJson(res, 400, { error: "رمز قسيمة السحابة غير مطابق للباقة" });
 
       const expiry = new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString();
-      session.cloudPlan = planId;
-      session.cloudExpiry = expiry;
+      session.cloudPlan = planId; session.cloudExpiry = expiry;
       if (issuedMeta) issuedMeta.used = true;
-      if (voucherCode) {
-        db.usedVouchers.push(ALLOW_DEV_VOUCHERS && !issuedMeta ? `${voucherCode}_${Date.now()}` : voucherCode);
-      }
+      if (voucherCode) db.usedVouchers.push(ALLOW_DEV_VOUCHERS && !issuedMeta ? `${voucherCode}_${Date.now()}` : voucherCode);
       persistDB();
-
-      return sendJson(res, 200, {
-        ok: true,
-        cloudPlan: planId,
-        cloudExpiry: expiry,
-        cloudUsedMb: session.cloudUsedMb || 0
-      });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message || "تعذر تفعيل السحابة" });
-    }
+      return sendJson(res, 200, { ok: true, cloudPlan: planId, cloudExpiry: expiry, cloudUsedMb: session.cloudUsedMb || 0 });
+    } catch (err) { return sendJson(res, 400, { error: err.message || "تعذر تفعيل السحابة" }); }
   }
 
+  /* رفع الملفات والتسجيلات الصوتية */
   if (req.method === "POST" && pathname === "/cloud/upload") {
     try {
-      const token = getBearerToken(req);
-      const session = db.sessions[token];
+      const session = db.sessions[getBearerToken(req)];
       if (!session) return sendJson(res, 401, { error: "يلزم تسجيل الدخول برقم Sanad مفعل" });
-
-      const plan = CLOUD_PLANS[session.cloudPlan];
-      const activeExpiry = session.cloudExpiry ? new Date(session.cloudExpiry).getTime() : 0;
-      if (!plan || activeExpiry <= Date.now()) {
-        return sendJson(res, 403, { error: "الرفع السحابي يتطلب اشتراكاً سنوياً نشطاً" });
-      }
-
       const fileBuf = await readBody(req, MAX_UPLOAD_BYTES);
       const sizeMb = Number((fileBuf.length / (1024 * 1024)).toFixed(2));
+      const plan = CLOUD_PLANS[session.cloudPlan];
+      const activeExpiry = session.cloudExpiry ? new Date(session.cloudExpiry).getTime() : 0;
+      const hasPaidCloud = Boolean(plan && activeExpiry > Date.now());
       const nextUsedMb = Number(((session.cloudUsedMb || 0) + sizeMb).toFixed(2));
-      if (nextUsedMb > plan.quotaMb) return sendJson(res, 413, { error: "تم تجاوز سعة الباقة السحابية السنوية" });
+      if (hasPaidCloud && nextUsedMb > plan.quotaMb) return sendJson(res, 413, { error: "تم تجاوز سعة الباقة السحابية السنوية" });
 
       const rawName = decodeURIComponent(String(req.headers["x-file-name"] || "attachment.bin"));
       const cleanName = path.basename(rawName).replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -1629,24 +1250,13 @@ const server = http.createServer(async (req, res) => {
 
       session.cloudUsedMb = nextUsedMb;
       persistDB();
-
-      return sendJson(res, 200, {
-        ok: true,
-        url: `${getSafeOrigin(req)}/uploads/${storedName}`,
-        cloudUsedMb: nextUsedMb
-      });
-    } catch (err) {
-      return sendJson(res, 400, { error: err.message || "فشل رفع الملف" });
-    }
+      return sendJson(res, 200, { ok: true, url: `${getSafeOrigin(req)}/uploads/${storedName}`, cloudUsedMb: nextUsedMb, cloudActive: hasPaidCloud });
+    } catch (err) { return sendJson(res, 400, { error: err.message || "فشل رفع الملف" }); }
   }
 
   if (req.method === "GET" || isHead) {
-    if (pathname === "/" || pathname === "/index.html") {
-      if (serveStaticFile("index.html", res, isHead)) return;
-    }
-    if (pathname.endsWith("/")) {
-      if (serveStaticFile(path.join(pathname, "index.html"), res, isHead)) return;
-    }
+    if (pathname === "/" || pathname === "/index.html") { if (serveStaticFile("index.html", res, isHead)) return; }
+    if (pathname.endsWith("/")) { if (serveStaticFile(path.join(pathname, "index.html"), res, isHead)) return; }
     if (serveStaticFile(pathname, res, isHead)) return;
   }
 
@@ -1658,83 +1268,46 @@ server.on("upgrade", (req, socket) => {
   const num = cleanNumber(urlObj.searchParams.get("num") || "");
   const token = String(urlObj.searchParams.get("token") || "").trim();
   const key = String(req.headers["sec-websocket-key"] || "");
-
   const session = db.sessions[token];
   const sessionNumbers = session ? normalizeSessionNumbers(session) : [];
   if (!key || !num || isReservedAdminNumber(num) || !session || !sessionNumbers.includes(num)) {
     socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
-    socket.destroy();
-    return;
+    return socket.destroy();
   }
 
-  const accept = crypto
-    .createHash("sha1")
-    .update(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")
-    .digest("base64");
-
-  socket.write(
-    [
-      "HTTP/1.1 101 Switching Protocols",
-      "Upgrade: websocket",
-      "Connection: Upgrade",
-      `Sec-WebSocket-Accept: ${accept}`,
-      "\r\n"
-    ].join("\r\n")
-  );
+  const accept = crypto.createHash("sha1").update(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64");
+  socket.write(["HTTP/1.1 101 Switching Protocols", "Upgrade: websocket", "Connection: Upgrade", `Sec-WebSocket-Accept: ${accept}`, "\r\n"].join("\r\n"));
 
   registerSocket(num, socket);
   flushOfflineInboxToSocket(num, socket);
 
   const now = Date.now();
-  const pendingCalls = Array.isArray(db.callSignals[num])
-    ? db.callSignals[num].filter((s) => s && now - Number(s.ts || 0) <= SIGNAL_TTL_MS)
-    : [];
+  const pendingCalls = Array.isArray(db.callSignals[num]) ? db.callSignals[num].filter((s) => s && now - Number(s.ts || 0) <= SIGNAL_TTL_MS) : [];
   if (pendingCalls.length) {
-    for (const sig of pendingCalls) {
-      sendWsJson(socket, { type: "call_signal", signal: sig, queuedDelivery: true });
-    }
+    for (const sig of pendingCalls) sendWsJson(socket, { type: "call_signal", signal: sig, queuedDelivery: true });
     db.callSignals[num] = [];
     persistDB();
   }
 
   let rxBuf = Buffer.alloc(0);
-
   socket.on("data", (chunk) => {
     rxBuf = Buffer.concat([rxBuf, chunk]);
-    const parsed = parseWsFrames(
-      rxBuf,
-      (text) => {
-        try {
-          const pkt = JSON.parse(text);
-          if (pkt.type === "ping") {
-            markSeen(num);
-            sendWsJson(socket, { type: "pong", ts: Date.now() });
-            return;
-          }
-          if (pkt.type === "presence_mode" && VALID_MODES.has(pkt.mode)) {
-            const pref = setPresenceMode(num, pkt.mode, pkt.shareReceipts);
-            sendWsJson(socket, { type: "presence_mode", ...pref });
-            return;
-          }
-          if (
-            pkt.type === "msg" ||
-            pkt.type === "activity" ||
-            pkt.type === "presence" ||
-            pkt.type === "webrtc" ||
-            pkt.type === "call_signal" ||
-            pkt.type === "read_receipt" ||
-            pkt.type === "delete_msg"
-          ) {
-            routeWsPacket(num, socket, pkt);
-          }
-        } catch (_) {}
-      },
-      (pingData) => {
-        if (!socket.destroyed && socket.writable) {
-          socket.write(encodeWsFrame(pingData.toString("utf8"), 0x8a));
+    const parsed = parseWsFrames(rxBuf, (text) => {
+      try {
+        const pkt = JSON.parse(text);
+        if (pkt.type === "ping") { markSeen(num); sendWsJson(socket, { type: "pong", ts: Date.now() }); return; }
+        if (pkt.type === "presence_mode" && VALID_MODES.has(pkt.mode)) {
+          const pref = setPresenceMode(num, pkt.mode, pkt.shareReceipts);
+          sendWsJson(socket, { type: "presence_mode", ...pref });
+          return;
         }
-      }
-    );
+        if (["msg", "activity", "presence", "webrtc", "call_signal", "read_receipt", "delete_msg"].includes(pkt.type)) {
+          routeWsPacket(num, socket, pkt);
+        }
+      } catch (_) {}
+    }, (pingData) => {
+      if (!socket.destroyed && socket.writable) socket.write(encodeWsFrame(pingData.toString("utf8"), 0x8a));
+    });
     rxBuf = parsed.rest;
     if (parsed.close) socket.destroy();
   });
@@ -1749,31 +1322,16 @@ let shuttingDown = false;
 function shutdown(sig) {
   if (shuttingDown) return;
   shuttingDown = true;
-  console.log(`إيقاف السيرفر (${sig}) وحفظ البيانات...`);
   flushDBNow();
-  for (const sock of activeSockets) {
-    try { sock.destroy(); } catch (_) {}
-  }
+  for (const sock of activeSockets) { try { sock.destroy(); } catch (_) {} }
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 4000).unref();
 }
-
-for (const sig of ["SIGINT", "SIGTERM"]) {
-  process.on(sig, () => shutdown(sig));
-}
-
-process.on("uncaughtException", (err) => {
-  console.error("خطأ غير متوقع في سيرفر الجذر:", err.message);
-  flushDBNow();
-});
-
-process.on("unhandledRejection", (reason) => {
-  console.error("وعد مرفوض غير معالج في سيرفر الجذر:", reason);
-});
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => shutdown(sig));
+process.on("uncaughtException", (err) => { console.error("خطأ غير متوقع:", err.message); flushDBNow(); });
+process.on("unhandledRejection", (reason) => { console.error("وعد مرفوض:", reason); });
 
 server.listen(PORT, HOST, () => {
-  console.log(`سيرفر الجذر (Sanad) يعمل على http://${HOST}:${PORT}`);
-  console.log(`جذر التطبيق: ${APP_ROOT}`);
-  console.log(`ملف البيانات: ${DATA_FILE}`);
-  console.log(`وضع التصفير عند الإقلاع: ${RESET_ON_BOOT ? "مفعل" : "معطل"}`);
+  console.log(`سيرفر سند الشامل يعمل على http://${HOST}:${PORT}`);
+  console.log(`جذر التطبيق: ${APP_ROOT} | البيانات: ${DATA_FILE}`);
 });

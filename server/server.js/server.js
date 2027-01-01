@@ -10,6 +10,12 @@ const HOST = process.env.HOST || "0.0.0.0";
 const ALLOW_DEV_VOUCHERS = process.env.ALLOW_DEV_VOUCHERS === "1";
 const RESET_ON_BOOT = process.env.SANAD_RESET_ON_BOOT === "1";
 const ADMIN_KEY = String(process.env.SANAD_ADMIN_KEY || "").trim();
+const CORS_ORIGIN = String(process.env.SANAD_CORS_ORIGIN || "*").trim() || "*";
+const ALLOWED_WS_ORIGINS = String(process.env.SANAD_ALLOWED_ORIGINS || "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+
 const MAX_BODY_BYTES = Number(process.env.SANAD_MAX_BODY_BYTES || 25 * 1024 * 1024);
 const MAX_UPLOAD_BYTES = Number(process.env.SANAD_MAX_UPLOAD_BYTES || 20 * 1024 * 1024);
 
@@ -211,7 +217,7 @@ function flushDBNow() {
   saveTimer = null;
   try {
     fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-    const tmpFile = `${DATA_FILE}.tmp`;
+    const tmpFile = `${DATA_FILE}.${process.pid}.tmp`;
     fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), "utf8");
     fs.renameSync(tmpFile, DATA_FILE);
   } catch (err) {
@@ -245,7 +251,7 @@ function sendJson(res, status, payload, isHead = false) {
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "no-store",
     "Vary": "Origin",
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": CORS_ORIGIN,
     "Access-Control-Allow-Methods": "GET,HEAD,POST,PATCH,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name,X-Admin-Key,X-Sanad-Device"
   });
@@ -283,6 +289,7 @@ function sendHtmlFallback(res, title, message, backHref = "/", backLabel = "ال
   res.writeHead(status, {
     "Content-Type": "text/html; charset=utf-8",
     "Content-Length": Buffer.byteLength(html),
+    "X-Content-Type-Options": "nosniff",
     "Cache-Control": "no-store"
   });
   if (isHead) return res.end();
@@ -874,7 +881,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") {
     res.writeHead(204, {
       "Vary": "Origin",
-      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Origin": CORS_ORIGIN,
       "Access-Control-Allow-Methods": "GET,HEAD,POST,PATCH,OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type,Authorization,X-File-Name,X-Admin-Key,X-Sanad-Device"
     });
@@ -1048,6 +1055,7 @@ const server = http.createServer(async (req, res) => {
     const auth = getSessionFromReq(req);
     if (!auth) return sendJson(res, 401, { error: "جلسة غير صالحة" });
     const roomId = pathname.split("/")[3];
+    if (!db.rooms.some((r) => r.id === roomId)) return sendJson(res, 404, { error: "الغرفة غير موجودة" });
     const after = Number(urlObj.searchParams.get("after") || 0);
     const list = Array.isArray(db.roomMessages[roomId]) ? db.roomMessages[roomId] : [];
     return sendJson(res, 200, { ok: true, messages: list.filter((m) => (m.seq || 0) > after) });
@@ -1058,6 +1066,7 @@ const server = http.createServer(async (req, res) => {
       const auth = getSessionFromReq(req);
       if (!auth) return sendJson(res, 401, { error: "جلسة غير صالحة" });
       const roomId = pathname.split("/")[3];
+      if (!db.rooms.some((r) => r.id === roomId)) return sendJson(res, 404, { error: "الغرفة غير موجودة" });
       const body = parseJsonBody(await readBody(req, 2 * 1024 * 1024));
       const dev = auth.device || Object.values(db.devices || {}).find((d) => d.token === auth.token);
       if (!Array.isArray(db.roomMessages[roomId])) db.roomMessages[roomId] = [];
@@ -1520,22 +1529,8 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, { ok: true, signals: list });
   }
 
-  if ((req.method === "GET" || isHead) && pathname === "/rooms") return sendJson(res, 200, { ok: true, rooms: db.rooms }, isHead);
-
-  if (req.method === "POST" && pathname === "/rooms") {
-    try {
-      const session = db.sessions[getBearerToken(req)];
-      if (!session) return sendJson(res, 401, { error: "جلسة غير صالحة" });
-      const body = parseJsonBody(await readBody(req, 1024 * 1024));
-      const code = String(body.code || `ROOM-${crypto.randomInt(1000, 9999)}`).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "") || `ROOM-${crypto.randomInt(1000, 9999)}`;
-      const title = String(body.title || "غرفة Sanad").trim().slice(0, 80);
-      if (!db.rooms.some((r) => r.code === code)) {
-        db.rooms.unshift({ id: code.toLowerCase(), code, title, owner: session.number, createdAt: new Date().toISOString() });
-        db.rooms = db.rooms.slice(-200);
-        persistDB();
-      }
-      return sendJson(res, 200, { ok: true, rooms: db.rooms });
-    } catch (err) { return sendJson(res, 400, { error: err.message || "طلب غير صالح" }); }
+  if ((req.method === "GET" || isHead) && pathname === "/rooms") {
+    return sendJson(res, 200, { ok: true, rooms: db.rooms }, isHead);
   }
 
   if (req.method === "GET" && pathname === "/tabs/sync") {
@@ -1765,6 +1760,12 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.on("upgrade", (req, socket) => {
+  const origin = String(req.headers.origin || "").trim();
+  if (ALLOWED_WS_ORIGINS.length && origin && !ALLOWED_WS_ORIGINS.includes(origin)) {
+    socket.write("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+    return socket.destroy();
+  }
+
   const urlObj = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const token = String(urlObj.searchParams.get("token") || "").trim();
   const session = db.sessions[token];

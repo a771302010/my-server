@@ -1,5 +1,5 @@
 /* Service Worker — SANAD / سَنَد (public/sw.js) */
-const CACHE_VERSION = 'sanad-sw-v17';
+const CACHE_VERSION = 'sanad-sw-v18';
 const CORE_CACHE_NAME = `${CACHE_VERSION}-core`;
 const RUNTIME_CACHE_NAME = `${CACHE_VERSION}-runtime`;
 const ACTIVE_CACHES = new Set([CORE_CACHE_NAME, RUNTIME_CACHE_NAME]);
@@ -117,6 +117,12 @@ function isCacheableResponse(response) {
   return true;
 }
 
+function isHtmlResponse(response) {
+  if (!response) return false;
+  const ct = (response.headers.get('content-type') || '').toLowerCase();
+  return ct.includes('text/html');
+}
+
 async function trimRuntimeCache(maxEntries = MAX_RUNTIME_ENTRIES) {
   try {
     const cache = await caches.open(RUNTIME_CACHE_NAME);
@@ -165,6 +171,16 @@ async function matchAnyCache(requestOrUrl) {
     (await caches.match(requestOrUrl)) ||
     (pathnameFallback ? await caches.match(pathnameFallback, { cacheName: CORE_CACHE_NAME }) : null) ||
     (pathnameFallback ? await caches.match(pathnameFallback, { cacheName: RUNTIME_CACHE_NAME }) : null)
+  );
+}
+
+function offlineFallbackHtml() {
+  return new Response(
+    '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>سند - وضع غير متصل</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b132b;color:#f0c978;font-family:system-ui,sans-serif;text-align:center;padding:24px}.box{max-width:420px;border:1px solid rgba(212,175,55,.35);border-radius:12px;padding:24px;background:#132043}button{margin-top:14px;padding:9px 18px;border-radius:8px;border:1px solid #d4af37;background:#7a1c24;color:#f0c978;cursor:pointer}</style></head><body><div class="box"><h2>سند غير متصل حاليا</h2><p style="color:#d8e0f0">تعذر الوصول إلى الخادم أو النسخة المخزنة مؤقتا.</p><button onclick="location.reload()">إعادة المحاولة</button></div></body></html>',
+    {
+      status: 503,
+      headers: { 'Content-Type': 'text/html; charset=utf-8' }
+    }
   );
 }
 
@@ -451,7 +467,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetchWithTimeout(request, NAV_TIMEOUT_MS)
         .then((response) => {
-          if (isCacheableResponse(response)) {
+          if (isCacheableResponse(response) && isHtmlResponse(response)) {
             if (url.pathname === '/' || url.pathname === '/index.html') {
               cachePutSafe(CORE_CACHE_NAME, '/index.html', response);
             } else {
@@ -462,18 +478,12 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(async () => {
           const cachedPage =
+            (await matchAnyCache('/index.html')) ||
             (await matchAnyCache(request)) ||
             (await matchAnyCache('/sanad-v136-preview/index.html')) ||
             (await matchAnyCache('/sanad-client-shell.html')) ||
-            (await matchAnyCache('/client.html')) ||
-            (await matchAnyCache('/index.html'));
-          return (
-            cachedPage ||
-            new Response('SANAD Offline', {
-              status: 503,
-              headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-            })
-          );
+            (await matchAnyCache('/client.html'));
+          return cachedPage || offlineFallbackHtml();
         })
     );
     return;

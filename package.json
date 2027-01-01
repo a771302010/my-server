@@ -1,16 +1,14 @@
 {
-  "name": "sanad-core-server",
-  "version": "1.0.0",
-  "description": "سيرفر نظام سند الأساسي للتفعيل والرسائل والرفع السحابي",
+  "name": "my-server",
   "private": true,
-  "main": "server/server.js",
-  "license": "UNLICENSED",
-  "scripts": {
-    "start": "node server/server.js",
-    "start:dev": "ALLOW_DEV_VOUCHERS=1 node server/server.js",
-    "check": "node --check server/server.js"
-  },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node sanad-unified-studio/server/server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "ws": "^8.18.0"
   }
 }

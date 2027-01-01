@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#081226" />
+  <meta name="robots" content="noindex, nofollow" />
   <title>سند — النظام العام</title>
   <style>
     :root {
@@ -213,12 +214,14 @@
       background: rgba(8, 18, 38, 0.9);
     }
     video {
+      display: none;
       width: 120px;
       height: 76px;
       border-radius: 8px;
       background: #000;
       border: 1px solid var(--border);
     }
+    .call-strip.in-call video.active-stream { display: block; }
     .composer {
       display: flex;
       flex-wrap: wrap;
@@ -319,7 +322,7 @@
         <div id="replyBanner" class="reply-banner"></div>
         <div id="messagesFeed" class="messages-feed"></div>
 
-        <div class="call-strip">
+        <div class="call-strip" id="callStrip">
           <span id="callStatusText" class="card-sub" style="margin:0;">لا توجد مكالمة نشطة</span>
           <video id="localVideo" autoplay muted playsinline></video>
           <video id="remoteVideo" autoplay playsinline></video>
@@ -349,6 +352,8 @@
 
   <div id="toastHost" class="toast-host"></div>
 
+  <script src="/sanad-sync-api.js"></script>
+  <script src="/sanad-server-bridge.js"></script>
   <script>
     (() => {
       const STORAGE_KEYS = {
@@ -384,6 +389,8 @@
         replyTo: null,
         ws: null,
         wsConnected: false,
+        httpReachable: false,
+        lastErrorCode: '',
         reconnectTimer: null,
         pingTimer: null,
         pollTimer: null,
@@ -422,8 +429,11 @@
       function logDiag(label, detail) {
         const box = el('inspectorLog');
         if (!box) return;
+        const sig = `${label}:${detail}`;
+        if (box.firstElementChild?.dataset?.sig === sig) return;
         const row = document.createElement('div');
         row.className = 'card';
+        row.dataset.sig = sig;
         row.style.cursor = 'default';
         const time = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
         row.innerHTML = `<div class="card-title"><span>${escapeHtml(label)}</span><span style="font-size:10px;color:var(--gold);">${time}</span></div><div class="card-sub">${escapeHtml(String(detail))}</div>`;
@@ -446,6 +456,25 @@
           localStorage.setItem('sanad_device_id_v1', id);
         }
         return id;
+      }
+
+      function readUnifiedCardSession() {
+        try {
+          const active = JSON.parse(localStorage.getItem('sanad_active_session') || 'null');
+          if (active && (active.cardNumber || active.sanadCode)) {
+            return {
+              token: active.sessionToken || '',
+              user: {
+                id: 'card_' + (active.cardNumber || active.sanadCode),
+                number: String(active.cardNumber || active.sanadCode),
+                displayName: active.subscriberName || `مستخدم_${String(active.cardNumber || active.sanadCode).slice(-4)}`,
+                handle: `sanad_${active.cardNumber || active.sanadCode}`,
+                bio: active.tierTitle || 'بطاقة سند مفعّلة'
+              }
+            };
+          }
+        } catch {}
+        return null;
       }
 
       function openDb() {
@@ -503,22 +532,34 @@
         const headers = {
           'Content-Type': 'application/json',
           'X-Sanad-Device': S.deviceId,
+          'X-Sanad-Client': 'index_v136',
           ...(S.token ? { Authorization: `Bearer ${S.token}` } : {}),
           ...(options.headers || {})
         };
+        const targetUrl = `${S.apiBase.replace(/\/+$/, '')}${path}`;
         try {
-          const res = await fetch(`${S.apiBase.replace(/\/+$/, '')}${path}`, {
+          const fetcher = (window.SanadServerBridge && typeof window.SanadServerBridge.fetch === 'function')
+            ? window.SanadServerBridge.fetch
+            : fetch;
+          const res = await fetcher(targetUrl, {
             method: options.method || 'GET',
             headers,
             body: options.body ? JSON.stringify(options.body) : undefined,
             signal: controller.signal
           });
           clearTimeout(timeout);
+          S.httpReachable = true;
           const data = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(data.error || `HTTP_${res.status}`);
+          if (!res.ok) {
+            const err = new Error(data.error || `HTTP_${res.status}`);
+            err.status = res.status;
+            throw err;
+          }
+          S.lastErrorCode = '';
           return data;
         } catch (err) {
           clearTimeout(timeout);
+          if (err && err.status) S.lastErrorCode = `HTTP_${err.status}`;
           throw err;
         }
       }
@@ -527,10 +568,14 @@
         const dot = el('wsDot');
         const label = el('netLabel');
         const diag = el('diagServer');
-        const online = Boolean(S.wsConnected);
-        if (dot) dot.classList.toggle('online', online);
-        if (label) label.textContent = online ? 'متصل بالخادم' : (navigator.onLine ? 'إعادة اتصال' : 'وضع غير متصل');
-        if (diag) diag.textContent = online ? 'نشط' : 'غير متصل';
+        const live = Boolean(S.wsConnected || S.httpReachable);
+        if (dot) dot.classList.toggle('online', live);
+        if (label) {
+          label.textContent = S.wsConnected
+            ? 'متصل بالخادم'
+            : (S.httpReachable ? 'مزامنة HTTP' : (navigator.onLine ? 'إعادة اتصال' : 'وضع غير متصل'));
+        }
+        if (diag) diag.textContent = S.wsConnected ? 'نشط' : (S.httpReachable ? 'جزئي' : 'غير متصل');
         if (el('diagOutbox')) el('diagOutbox').textContent = String(S.outbox.length);
       }
 
@@ -539,6 +584,7 @@
         if (el('diagDeviceId')) el('diagDeviceId').textContent = S.deviceId;
 
         const savedSession = dbGet(STORAGE_KEYS.session, null);
+        const unifiedSession = readUnifiedCardSession();
         S.rooms = dbGet(STORAGE_KEYS.rooms, [
           { id: 'room_general', title: 'المجلس العام', type: 'group', description: 'غرفة النقاش الرئيسية' },
           { id: 'room_alerts', title: 'قناة التنبيهات', type: 'channel', description: 'بث الإعلانات' }
@@ -548,7 +594,10 @@
         S.users = dbGet(STORAGE_KEYS.users, []);
         S.callLogs = dbGet(STORAGE_KEYS.calls, []);
 
-        if (savedSession && savedSession.token && savedSession.user) {
+        if (unifiedSession && unifiedSession.user) {
+          S.token = unifiedSession.token || savedSession?.token || '';
+          S.user = unifiedSession.user;
+        } else if (savedSession && savedSession.token && savedSession.user) {
           S.token = savedSession.token;
           S.user = savedSession.user;
         }
@@ -560,6 +609,7 @@
               method: 'POST',
               body: {
                 deviceId: S.deviceId,
+                number: S.user?.number || '',
                 displayName: S.user?.displayName || `مستخدم_${S.deviceId.slice(-4)}`,
                 handle: S.user?.handle || `sanad_${S.deviceId.slice(-5)}`,
                 bio: S.user?.bio || 'متصل عبر مسار سند منخفض البيانات',
@@ -585,8 +635,8 @@
             };
           }
 
-          S.token = reg.token;
-          S.user = reg.user;
+          S.token = reg.token || S.token;
+          S.user = reg.user || S.user;
           if (Array.isArray(reg.rooms) && reg.rooms.length) S.rooms = reg.rooms;
           dbSet(STORAGE_KEYS.session, { token: S.token, user: S.user });
           dbSet(STORAGE_KEYS.rooms, S.rooms);
@@ -601,7 +651,8 @@
               bio: 'وضع محلي لحين توفر الخادم'
             };
           }
-          logDiag('تنبيه اتصال', err.message || 'تعذر الوصول للخادم');
+          const code = err?.status ? `HTTP_${err.status}` : (err?.message || 'تعذر الوصول للخادم');
+          logDiag('تنبيه اتصال', code);
         }
 
         connectWs();
@@ -609,7 +660,7 @@
       }
 
       async function syncAll() {
-        if (!S.token) return;
+        if (!S.token && !S.user?.number) return;
         try {
           const session = await api('/api/session');
           S.user = session.user || S.user;
@@ -641,7 +692,9 @@
             await flushOutbox();
             renderAll();
           } catch {
-            logDiag('مزامنة', err.message || 'فشل المزامنة');
+            if (err?.status !== 404) {
+              logDiag('مزامنة', err?.status ? `HTTP_${err.status}` : (err?.message || 'فشل المزامنة'));
+            }
           }
         }
       }
@@ -677,7 +730,7 @@
       }
 
       function connectWs() {
-        if (!S.token) return;
+        if (!S.token && !S.user?.number) return;
         clearTimeout(S.reconnectTimer);
         clearInterval(S.pingTimer);
         try {
@@ -847,6 +900,15 @@
         }
       }
 
+      function setCallStripActive(active, mode) {
+        const strip = el('callStrip');
+        const localV = el('localVideo');
+        const remoteV = el('remoteVideo');
+        strip?.classList.toggle('in-call', Boolean(active));
+        localV?.classList.toggle('active-stream', Boolean(active && mode === 'video'));
+        remoteV?.classList.toggle('active-stream', Boolean(active && mode === 'video'));
+      }
+
       function createPeerConnection(targetUserId) {
         if (S.pc) S.pc.close();
         const pc = new RTCPeerConnection({
@@ -885,6 +947,7 @@
             video: mode === 'video'
           });
           if (el('localVideo')) el('localVideo').srcObject = S.localStream;
+          setCallStripActive(true, mode);
           const pc = createPeerConnection(S.callTargetId);
           const offer = await pc.createOffer();
           await pc.setLocalDescription(offer);
@@ -901,6 +964,7 @@
             }));
           }
         } catch {
+          setCallStripActive(false, 'audio');
           toast('تعذر بدء الاتصال المباشر');
         }
       }
@@ -917,6 +981,7 @@
             });
             if (el('localVideo')) el('localVideo').srcObject = S.localStream;
           } catch {}
+          setCallStripActive(true, S.callMode);
           const pc = createPeerConnection(msg.fromUserId);
           await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
           const answer = await pc.createAnswer();
@@ -959,6 +1024,7 @@
         if (S.localStream) { S.localStream.getTracks().forEach((t) => t.stop()); S.localStream = null; }
         if (el('localVideo')) el('localVideo').srcObject = null;
         if (el('remoteVideo')) el('remoteVideo').srcObject = null;
+        setCallStripActive(false, 'audio');
         if (el('callStatusText')) el('callStatusText').textContent = 'لا توجد مكالمة نشطة';
         if (durationSec > 0 && S.token) {
           try {
@@ -1245,10 +1311,10 @@
         });
 
         window.addEventListener('online', () => { updateNetworkBadge(); flushOutbox(); connectWs(); });
-        window.addEventListener('offline', updateNetworkBadge);
+        window.addEventListener('offline', () => { S.httpReachable = false; updateNetworkBadge(); });
 
         S.pollTimer = setInterval(() => {
-          if (S.token && !S.wsConnected) syncAll();
+          if ((S.token || S.user?.number) && !S.wsConnected) syncAll();
         }, S.privacy.pollIntervalMs);
       }
 

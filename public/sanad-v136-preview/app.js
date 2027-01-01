@@ -3,6 +3,7 @@
 
   const UNIFIED_STORAGE_KEY = "sanad_global_unified_v136_pro";
   const EPOCH_STORAGE_KEY = "sanad_server_epoch_v136";
+  const GREETING_STORAGE_KEY = "sanad_new_year_greeting_v1";
   const LEGACY_STORAGE_KEYS = [
     "sanad_global_unified_v135_pro",
     "sanad_global_unified_v133_pro",
@@ -276,6 +277,20 @@
     setTimeout(() => el.remove(), 3400);
   }
 
+  function maybeShowNewYearGreeting() {
+    const now = new Date();
+    const month = now.getMonth() + 1;
+    const day = now.getDate();
+    const year = now.getFullYear();
+    if (month !== 1 || day > 3) return;
+    const key = `${year}-new-year-greeting`;
+    try {
+      if (localStorage.getItem(GREETING_STORAGE_KEY) === key) return;
+      localStorage.setItem(GREETING_STORAGE_KEY, key);
+    } catch (_) {}
+    showToast(`كل عام وأنتم بخير بمناسبة العام الجديد ${year} — تهانينا من أسرة سند`);
+  }
+
   function escapeHtml(str) {
     return String(str || "")
       .replaceAll("&", "&amp;")
@@ -542,6 +557,7 @@
     document.body.classList.remove("sanad-booting");
     syncCoreBridge();
     renderAll();
+    maybeShowNewYearGreeting();
     checkServerEpoch();
     fetchRtcConfig();
     connectSignaling();
@@ -638,7 +654,7 @@
     if (!target || target.length < 6) return { ok: false, reason: "رقم غير صالح" };
     if (isReservedAdminNumber(target)) return { ok: false, reason: "رقم إداري محجوز" };
     const apiBase = getApiBase();
-    if (!apiBase || !state.session.token) return { ok: true, peer: { number: target, state: "local" } };
+    if (!apiBase || !state.session.token) return { ok: true, peer: { number: target, state: "local", callReady: true } };
     try {
       const res = await fetch(`${apiBase}/presence/${encodeURIComponent(target)}`, {
         headers: { Authorization: `Bearer ${state.session.token}` }
@@ -682,9 +698,10 @@
       } catch (_) {
         return showToast("تعذر الاتصال بالسيرفر لتفعيل القسيمة");
       }
+    } else {
+      issuedNumber = generateUniqueNumber(tier.prefix, tier.id);
     }
 
-    if (!issuedNumber) issuedNumber = generateUniqueNumber(tier.prefix, tier.id);
     if (isReservedAdminNumber(issuedNumber)) return showToast("تم رفض رقم إداري محجوز");
 
     state.usedVouchers.push(cleanCode);
@@ -1090,6 +1107,7 @@
           state: data.state || "offline",
           mode: data.mode || "online",
           online: Boolean(data.online),
+          callReady: Boolean(data.callReady),
           lastSeen: data.lastSeen || null,
           activity: keepFresh ? prev.activity : (data.activity ? data.activity.activity : "idle"),
           updatedAt: Date.now()
@@ -1122,10 +1140,10 @@
   function setPeerActivity(fromNum, activity) {
     const clean = cleanNumber(fromNum);
     if (!clean) return;
-    const current = peerPresenceCache.get(clean) || { state: "online", mode: "online", online: true, lastSeen: null, activity: "idle", updatedAt: Date.now() };
+    const current = peerPresenceCache.get(clean) || { state: "online", mode: "online", online: true, callReady: true, lastSeen: null, activity: "idle", updatedAt: Date.now() };
     current.activity = activity || "idle";
     current.updatedAt = Date.now();
-    if (activity && activity !== "idle") { current.state = "online"; current.online = true; }
+    if (activity && activity !== "idle") { current.state = "online"; current.online = true; current.callReady = true; }
     peerPresenceCache.set(clean, current);
     clearTimeout(activityIdleTimers.get(`peer_${clean}`));
     if (activity && activity !== "idle") {
@@ -1150,11 +1168,26 @@
     return `${base} - متصل الآن`;
   }
 
+  function syncCallButtonsState(conv) {
+    const peerNum = cleanNumber(conv?.peerNumber);
+    const cached = peerNum ? peerPresenceCache.get(peerNum) : null;
+    const ready = Boolean(peerNum && !isReservedAdminNumber(peerNum) && (cached?.callReady ?? true));
+    if (dom.btnAudioCall) {
+      dom.btnAudioCall.disabled = !ready;
+      dom.btnAudioCall.title = ready ? "اتصال صوتي" : "الطرف غير جاهز للمكالمة";
+    }
+    if (dom.btnVideoCall) {
+      dom.btnVideoCall.disabled = !ready;
+      dom.btnVideoCall.title = ready ? "اتصال فيديو" : "الطرف غير جاهز للمكالمة";
+    }
+  }
+
   function renderThreadHeader() {
     const conv = getActiveConversation();
     if (!dom.threadTitle || !dom.threadSubtitle) return;
     dom.threadTitle.textContent = conv ? conv.title : "اختر محادثة";
     dom.threadSubtitle.textContent = conv ? formatPresenceSubtitle(conv) : "";
+    syncCallButtonsState(conv);
   }
 
   async function syncInboxFromServer() {
@@ -1225,7 +1258,7 @@
     for (const conv of list) {
       const peerNum = cleanNumber(conv.peerNumber);
       const cached = peerNum ? peerPresenceCache.get(peerNum) : null;
-      const dot = cached?.online && cached.state === "online" ? '<span style="color:#22c55e;margin-left:6px">●</span>' : "";
+      const dot = cached?.online && cached.state === "online" ? '<span style="color:#f0c978;margin-left:6px">●</span>' : "";
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `btn btn-ghost ${conv.id === state.activeConversationId ? "btn-secondary" : ""}`;
@@ -1258,6 +1291,18 @@
     }
   }
 
+  async function deleteMessageFromServer(msgId, peerNum, scope = "me") {
+    const apiBase = getApiBase();
+    if (!apiBase || !state.session.token || !msgId) return;
+    try {
+      await fetch(`${apiBase}/messages/delete`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${state.session.token}` },
+        body: JSON.stringify({ msgId, to: cleanNumber(peerNum), scope })
+      });
+    } catch (_) {}
+  }
+
   function renderMessages() {
     const conv = getActiveConversation();
     if (!dom.messagesList) return;
@@ -1273,7 +1318,13 @@
       let bodyHtml = `<p style="margin:4px 0 0">${escapeHtml(msg.text || "")}</p>`;
       if (msg.kind === "audio" && msg.audioDataUrl) bodyHtml += `<audio controls data-msg-id="${escapeHtml(msg.id)}" src="${msg.audioDataUrl}" style="width:100%;margin-top:8px"></audio>`;
       else if (msg.kind === "file" && msg.fileName) bodyHtml += `<div class="muted" style="margin-top:6px">مرفق: ${escapeHtml(msg.fileName)}${msg.fileUrl ? ` - ${escapeHtml(msg.fileUrl)}` : ""}</div>`;
-      item.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><strong>${escapeHtml(msg.sender || "مستخدم")}</strong><span class="muted">${timeText} ${statusText}</span></div>${bodyHtml}`;
+      item.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>${escapeHtml(msg.sender || "مستخدم")}</strong><span class="muted">${timeText} ${statusText} <button type="button" class="btn btn-ghost" data-del-msg="${escapeHtml(msg.id)}" style="padding:2px 6px;font-size:12px">حذف</button></span></div>${bodyHtml}`;
+      item.querySelector("[data-del-msg]")?.addEventListener("click", () => {
+        conv.messages = (conv.messages || []).filter((m) => m.id !== msg.id);
+        saveState();
+        renderMessages();
+        deleteMessageFromServer(msg.id, conv.peerNumber, "both");
+      });
       dom.messagesList.appendChild(item);
     }
 
@@ -1843,7 +1894,7 @@
       state.settings.language = dom.settingLanguage?.value || "ar";
       state.settings.relayOnly = Boolean(dom.settingRelayOnly?.checked);
       if (presenceSelect) state.settings.presenceMode = presenceSelect.value || "online";
-      if (shareReceiptsCheckbox) state.settings.shareReceipts = Boolean(shareReceiptsCheckbox.checked);
+      if (shareReceiptsCheckbox) shareReceiptsCheckbox.checked = Boolean(shareReceiptsCheckbox.checked);
       saveState(); syncCoreBridge(); renderAll(); fetchRtcConfig(); syncPresenceModeToServer(); connectSignaling();
       dom.settingsModal?.classList.add("is-hidden"); showToast("تم حفظ الاعدادات");
     });

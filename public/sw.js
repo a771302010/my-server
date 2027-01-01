@@ -1,10 +1,10 @@
 /* Service Worker — SANAD / سَنَد (public/sw.js) */
-const CACHE_VERSION = 'sanad-sw-v18';
+const CACHE_VERSION = 'sanad-sw-v19';
 const CORE_CACHE_NAME = `${CACHE_VERSION}-core`;
 const RUNTIME_CACHE_NAME = `${CACHE_VERSION}-runtime`;
 const ACTIVE_CACHES = new Set([CORE_CACHE_NAME, RUNTIME_CACHE_NAME]);
 const NAV_TIMEOUT_MS = 6500;
-const MAX_RUNTIME_ENTRIES = 140;
+const MAX_RUNTIME_ENTRIES = 160;
 const TAB_TTL_MS = 1000 * 60 * 30;
 
 const CORE_ASSETS = [
@@ -75,7 +75,16 @@ const BYPASS_PREFIXES = [
   '/rtc',
   '/webrtc',
   '/stream',
-  '/live'
+  '/live',
+  '/rooms',
+  '/messages/',
+  '/calls/',
+  '/call-rooms',
+  '/contacts',
+  '/stories',
+  '/ai/',
+  '/orders/',
+  '/presence'
 ];
 
 const MEDIA_EXT_RE = /\.(mp4|webm|m3u8|mpd|aac|ogg|opus|mp3|wav|m4a)(\?|$)/i;
@@ -114,6 +123,8 @@ function isCacheableResponse(response) {
   if (response.type !== 'basic' && response.type !== 'default') return false;
   const cacheControl = (response.headers.get('cache-control') || '').toLowerCase();
   if (cacheControl.includes('no-store') || cacheControl.includes('private')) return false;
+  const contentLength = Number(response.headers.get('content-length') || 0);
+  if (response.headers.has('content-length') && contentLength === 0) return false;
   return true;
 }
 
@@ -299,8 +310,21 @@ self.addEventListener('message', (event) => {
 
   if (typeof data !== 'object') return;
 
-  if (data.type === 'SANAD_PING') {
+  if (data.type === 'SANAD_PING' || data.type === 'SANAD_FORCE_HEALTH_PING') {
     replyPort(event, { ok: true, version: CACHE_VERSION, now: Date.now() });
+    return;
+  }
+
+  if (data.type === 'SANAD_SYNC_ALL') {
+    SECURITY_STATE.lastOutboxSyncAt = Date.now();
+    event.waitUntil(
+      broadcastToClients({
+        type: 'SANAD_SYNC_OUTBOX',
+        timestamp: SECURITY_STATE.lastOutboxSyncAt,
+        tabs: getTabsSnapshot()
+      })
+    );
+    replyPort(event, { ok: true, timestamp: SECURITY_STATE.lastOutboxSyncAt });
     return;
   }
 
@@ -716,6 +740,18 @@ self.addEventListener('sync', (event) => {
       broadcastToClients({
         type: 'SANAD_SYNC_OUTBOX',
         timestamp: SECURITY_STATE.lastOutboxSyncAt
+      })
+    );
+  }
+});
+
+self.addEventListener('periodicsync', (event) => {
+  if (event.tag === 'sanad-presence-sync') {
+    event.waitUntil(
+      broadcastToClients({
+        type: 'SANAD_SYNC_OUTBOX',
+        timestamp: Date.now(),
+        periodic: true
       })
     );
   }

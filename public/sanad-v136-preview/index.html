@@ -3,17 +3,43 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#0f172a">
+  <meta name="theme-color" content="#081226">
   <meta name="referrer" content="no-referrer">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
   <title>Sanad</title>
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="sanad-theme.css">
+  <script>
+    (function () {
+      try {
+        var savedTheme = localStorage.getItem("sanad_theme_mode") || "auto";
+        document.documentElement.setAttribute("data-theme", savedTheme);
+      } catch (e) {}
+      window.addEventListener("DOMContentLoaded", function () {
+        setTimeout(function () {
+          document.body.classList.remove("sanad-booting");
+          var mainShell = document.getElementById("main-shell");
+          var lockScreen = document.getElementById("lock-screen");
+          if (mainShell && mainShell.classList.contains("is-hidden") && lockScreen) {
+            lockScreen.classList.remove("is-hidden");
+            lockScreen.classList.add("is-active");
+          }
+        }, 1200);
+      });
+    })();
+  </script>
 </head>
-<body class="sanad-booting" data-theme="auto">
+<body class="sanad-booting bg-arabesque" data-theme="auto" data-client-scope="customers">
+  <noscript>
+    <div style="padding:24px;text-align:center;font-family:system-ui,sans-serif;background:#081226;color:#f6f2e9;">
+      يلزم تفعيل جافاسكربت لتشغيل تطبيق Sanad.
+    </div>
+  </noscript>
+
   <div id="sanad-app" class="app-shell" aria-live="polite">
 
     <!-- شاشة قفل PIN والتحقق المحلي -->
@@ -97,7 +123,7 @@
         <div class="topbar-status">
           <span id="network-indicator" class="pill pill-offline" aria-live="polite" data-i18n="offline">غير متصل</span>
           <span id="sync-indicator" class="pill pill-accent" aria-live="polite" data-i18n="local_sync">مزامنة محلية</span>
-          <span id="auto-update-badge" class="pill" data-i18n="auto_update_ready">تحديث تلقائي</span>
+          <span id="auto-update-badge" class="pill pill-gold" data-i18n="auto_update_ready">تحديث تلقائي</span>
         </div>
 
         <nav class="topbar-actions" data-i18n-aria="quick_tools">
@@ -243,6 +269,20 @@
                   <button id="btn-export-identity" type="button" class="btn btn-secondary" data-i18n="export_identity">حفظ بطاقة الهوية</button>
                 </div>
               </form>
+
+              <div id="sanad-voucher-card" class="card">
+                <h3>تفعيل وإصدار رقم عميل</h3>
+                <div class="field-group">
+                  <label for="voucher-code-input" class="field-label">رمز القسيمة أو التفعيل</label>
+                  <input id="voucher-code-input" type="text" class="text-input" placeholder="SND-NUM-XXXX">
+                </div>
+                <div class="action-row">
+                  <button id="btn-redeem-voucher-card" type="button" class="btn btn-primary btn-sm">تفعيل الرقم</button>
+                  <button id="btn-create-order" type="button" class="btn btn-secondary btn-sm">طلب رقم جديد</button>
+                </div>
+                <div id="sanad-voucher-history" class="muted"></div>
+              </div>
+
               <div id="issued-numbers-list" class="cards-grid"></div>
             </div>
 
@@ -258,7 +298,7 @@
                     <button type="button" class="btn btn-primary btn-sm" data-tier="T10">T10 - $10</button>
                   </div>
                 </div>
-                <div class="card">
+                <div id="sanad-cloud-card" class="card">
                   <h3>السحابة وحصص سند AI</h3>
                   <p class="muted">ترقية فورية للمرفقات السحابية وزيادة الطلبات اليومية للمساعد الذكي.</p>
                   <div class="action-row">
